@@ -13,17 +13,34 @@ const ROWS = [
   { to: '/settings', title: 'Settings', blurb: 'Sound, goals, backup and more', icon: Icons.sliders },
 ] as const;
 
-/** Phone bottom sheet behind the "More" tab. Focus moves in on open and back to `returnFocus` on close. */
+/** Phone bottom sheet behind the "More" tab. Focus moves in on open, Tab stays inside, and focus goes back to `returnFocus` on close. */
 export function MoreSheet({ open, onClose, returnFocus }: { open: boolean; onClose: () => void; returnFocus: React.RefObject<HTMLElement | null> }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const firstRef = useRef<HTMLAnchorElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
     const back = returnFocus.current;
     firstRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab') {
+        // Keep Tab inside the sheet: wrap from the last row to the first and back.
+        const items = [...(dialogRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [])];
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const inside = dialogRef.current?.contains(document.activeElement) ?? false;
+        if (e.shiftKey && (!inside || document.activeElement === first)) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && (!inside || document.activeElement === last)) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -40,6 +57,7 @@ export function MoreSheet({ open, onClose, returnFocus }: { open: boolean; onClo
   return createPortal(
     <div className="fixed inset-0 z-[90] flex animate-fade-in items-end bg-ink-950/75 backdrop-blur-sm lg:hidden" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="More"

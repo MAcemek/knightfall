@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getEnginePool, isAbortError } from '../engine/index.ts';
+import { motionOff } from '../settings.ts';
 import { Button } from '../ui.tsx';
 import type { PuzzleRunner } from './usePuzzleRunner.ts';
 import { explainWrong, fenAfterMove } from './whyLogic.ts';
@@ -11,6 +12,24 @@ type Phase = { kind: 'idle' } | { kind: 'thinking' } | { kind: 'done'; text: str
  * what happens after the move, says it in plain words and shows that position on the board until the
  * solver goes back to the puzzle.
  */
+/**
+ * On phones the explanation sits under the controls, so the solver may have scrolled the board's top out of
+ * view. Scroll the window (never the board's own container, which would shift the squares under the pointer
+ * maths) just enough to bring the board's top edge back under the sticky header.
+ */
+function revealBoard() {
+  requestAnimationFrame(() => {
+    const a8 = document.querySelector('[data-square="a8"]')?.getBoundingClientRect();
+    const h1 = document.querySelector('[data-square="h1"]')?.getBoundingClientRect();
+    if (!a8 || !h1) return;
+    const header = document.querySelector('header');
+    const sticky = header && getComputedStyle(header).position === 'sticky' && getComputedStyle(header).display !== 'none';
+    const upper = sticky ? header.getBoundingClientRect().bottom : 0;
+    const top = Math.min(a8.top, h1.top);
+    if (top < upper) window.scrollBy({ top: top - upper - 8, behavior: motionOff() ? 'instant' : 'smooth' });
+  });
+}
+
 export function WhyWrong({ runner }: { runner: PuzzleRunner }) {
   const { wrongMove, peek, puzzle } = runner;
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
@@ -51,6 +70,7 @@ export function WhyWrong({ runner }: { runner: PuzzleRunner }) {
         if (ctl.signal.aborted) return;
         const r = explainWrong(fenBefore, uci, ev);
         setPhase({ kind: 'done', text: r.text });
+        revealBoard();
         runner.showPeek({
           fen: r.fenAfter,
           lastMove: [uci.slice(0, 2), uci.slice(2, 4)],

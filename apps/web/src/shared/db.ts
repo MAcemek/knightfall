@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
+import type { Assignment } from '../features/assignments/assignLogic.ts';
 import { DEFAULT_GLICKO, type BattleSettings, type GameReport, type GameResult, type Glicko, type Puzzle, type SeriesInfo } from '@knightfall/core';
 
 /** Local-first persistence (IndexedDB). No accounts in v1. */
@@ -245,6 +246,7 @@ export const db = new Dexie('knightfall') as Dexie & {
   selfReviews: EntityTable<SelfReview, 'gameKey'>;
   ratingLog: EntityTable<RatingLogRow, 'id'>;
   coachDays: EntityTable<CoachDay, 'date'>;
+  assignments: EntityTable<Assignment, 'id'>;
 };
 
 db.version(1).stores({
@@ -279,6 +281,11 @@ db.version(5).stores({
   selfReviews: 'gameKey, at',
   ratingLog: 'id, date',
   coachDays: 'date',
+});
+
+// v6: club assignments. Only the NEW table; v1 to v5 stay exactly as they are.
+db.version(6).stores({
+  assignments: 'id, role, createdAt',
 });
 
 export async function getKV<T>(key: string, fallback: T): Promise<T> {
@@ -331,6 +338,8 @@ export const KEYS = {
   botGame: 'botGame',
   /** ISO time a backup file was last saved from this device (shared/backup). Device-only: never in a backup. */
   lastBackupAt: 'lastBackupAt',
+  /** This person's id on club assignment results (string, features/assignments). Not a device key: it survives a restore so a resent result replaces the old one. */
+  assignMemberId: 'assignMemberId',
 } as const;
 
 export interface StreakState {

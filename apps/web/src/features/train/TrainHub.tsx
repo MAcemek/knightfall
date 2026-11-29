@@ -1,5 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
+import { db } from '../../shared/db.ts';
+import { nextIndex } from '../assignments/assignLogic.ts';
 import { formatInterval, useReviewSummary } from '../../shared/progress/index.ts';
 import { THEME_GROUPS, themeLabel } from '../../shared/themes.ts';
 import { sfx } from '../../shared/fx/index.ts';
@@ -43,6 +46,7 @@ function HubCard({ icon, title, text, onOpen }: { icon: (c?: string) => ReactNod
 export function TrainHub() {
   const navigate = useNavigate();
   const summary = useReviewSummary();
+  const todo = useLiveQuery(async () => (await db.assignments.where('role').equals('member').toArray()).filter((a) => nextIndex(a) !== null).length, []) ?? 0;
   const [selected, setSelected] = useState<string[]>(() => readLast().themes);
   const [difficulty, setDifficulty] = useState<Difficulty>(() => readLast().difficulty);
 
@@ -92,6 +96,12 @@ export function TrainHub() {
         <HubCard icon={Icons.bulb} title="Openings" text="Learn the named lines move by move, then get tested on them." onOpen={() => navigate('/train/openings')} />
         <HubCard icon={Icons.trophy} title="Endgames" text="Play key endings against perfect defence." onOpen={() => navigate('/train/endgames')} />
         <HubCard icon={Icons.eye} title="Board vision" text="Find and name squares, plan knight routes. Quick timed drills." onOpen={() => navigate('/train/vision')} />
+        <HubCard
+          icon={Icons.trophy}
+          title="Club assignments"
+          text={todo ? `${todo} to do · set puzzles for your club` : 'Set puzzles for your club and see how everyone did.'}
+          onOpen={() => navigate('/train/assignments')}
+        />
         <HubCard icon={Icons.clock} title="Bot games" text="Slow training games with a blunder check before every move." onOpen={() => navigate('/play')} />
       </div>
 

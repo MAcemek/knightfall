@@ -3,7 +3,7 @@ import { REPORT_VERSION } from '@knightfall/core';
 import { db } from '../db.ts';
 import { BACKUP_FORMAT, sanitizeNameForFile, BACKUP_TABLES, BACKUP_VERSION, DEVICE_KEYS, backupFileName, buildBackup, parseBackup, type TableName } from './backupLogic.ts';
 
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 const move = (ply: number) => ({
   ply, color: ply % 2 === 0 ? 'w' : 'b', moveNumber: Math.floor(ply / 2) + 1, san: 'e4', uci: 'e2e4',
@@ -41,6 +41,7 @@ function rows(): Record<TableName, unknown[]> {
       { key: 'dailyNotes', value: [] },
       { key: 'coachLibrary', value: ['book-1'] },
       { key: 'woodNext', value: ['game-li-a-12'] },
+      { key: 'assignMemberId', value: 'mem12345' },
       { key: 'ratedPending', value: { puzzleId: 'x', puzzleRating: 1500, at: 1 } },
     ],
     attempts: [
@@ -86,6 +87,21 @@ function rows(): Record<TableName, unknown[]> {
     ],
     ratingLog: [{ id: 'chesscom-rapid-2026-11-24', date: '2026-11-24', site: 'chesscom', speed: 'rapid', rating: 1500, user: 'someone' }],
     coachDays: [{ date: '2026-11-24', ticks: ['study'], blitz: [{ at: 8, result: 'loss' }] }],
+    assignments: [
+      {
+        id: 'AbCdEf1234', role: 'owner', title: 'Forks week', by: 'Coach', createdAt: 9, link: 'abc',
+        puzzles: [{ id: 'asg-AbCdEf1234-0', fen: '8/8/8/8/8/8/8/K6k w - - 0 1', moves: ['a1a2'], opponentFirst: false, rating: 1000, themes: ['fork'], source: 'custom' }],
+        results: [{ memberId: 'mem12345', name: 'Sam', results: [{ solved: true, hints: 0, mistakes: 1, timeMs: 12000 }], at: 10, receivedAt: 11 }],
+      },
+      {
+        id: 'ZyXwVu9876', role: 'member', title: 'Pins', by: '', createdAt: 12, link: 'def', sentAt: 20,
+        puzzles: [
+          { id: 'asg-ZyXwVu9876-0', fen: '8/8/8/8/8/8/8/K6k w - - 0 1', moves: ['a1a2'], opponentFirst: false, rating: 1000, themes: [], source: 'custom' },
+          { id: 'asg-ZyXwVu9876-1', fen: '8/8/8/8/8/8/8/K6k w - - 0 1', moves: ['a1b1'], opponentFirst: false, rating: 1100, themes: [], source: 'custom' },
+        ],
+        progress: [{ solved: false, hints: 1, mistakes: 2, timeMs: 5000 }, null],
+      },
+    ],
   };
 }
 
@@ -121,7 +137,7 @@ describe('parseBackup', () => {
     }
     expect(r.summary.skipped).toBe(0);
     const kvKeys = r.backup.tables.kv.map((x) => x.key).sort();
-    expect(kvKeys).toEqual(['achievementsSeeded', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'woodNext']);
+    expect(kvKeys).toEqual(['achievementsSeeded', 'assignMemberId', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'woodNext']);
   });
 
   it('ignores device keys found in a file', () => {
@@ -139,12 +155,34 @@ describe('parseBackup', () => {
   });
 
   it('reads a backup made before version 5: the new tables are simply empty', () => {
-    const { woodSets: _w, selfReviews: _s, ratingLog: _r, coachDays: _c, ...old } = rows();
+    const { woodSets: _w, selfReviews: _s, ratingLog: _r, coachDays: _c, assignments: _a, ...old } = rows();
     const r = parse(wrap(old, { dbVersion: 4 }));
     if (!r.ok) throw new Error(r.error);
     expect(r.summary.skipped).toBe(0);
     expect(r.backup.tables.attempts).toEqual(old.attempts);
-    for (const name of ['woodSets', 'selfReviews', 'ratingLog', 'coachDays'] as const) expect(r.backup.tables[name]).toEqual([]);
+    for (const name of ['woodSets', 'selfReviews', 'ratingLog', 'coachDays', 'assignments'] as const) expect(r.backup.tables[name]).toEqual([]);
+  });
+
+  it('skips damaged assignment rows and a bad member id', () => {
+    const src = rows();
+    const [owner, member] = src.assignments as Record<string, unknown>[];
+    const puzzle = (owner.puzzles as Record<string, unknown>[])[0];
+    const bad = [
+      { ...owner, id: 'short' },
+      { ...owner, id: 'AAAAAAAAA1', role: 'admin' },
+      { ...owner, id: 'AAAAAAAAA2', title: '  ' },
+      { ...owner, id: 'AAAAAAAAA3', puzzles: [] },
+      { ...owner, id: 'AAAAAAAAA4', puzzles: [{ ...puzzle, moves: [] }] },
+      { ...owner, id: 'AAAAAAAAA5', results: [{ memberId: 'mem12345', name: 'Sam', results: [], at: 1, receivedAt: 2 }] },
+      { ...member, id: 'AAAAAAAAA6', progress: [null] },
+      { ...member, id: 'AAAAAAAAA7', progress: [{ solved: 'yes', hints: 0, mistakes: 0, timeMs: 1 }, null] },
+      { ...owner },
+    ];
+    const r = parse(wrap({ assignments: [owner, member, ...bad], kv: [{ key: 'assignMemberId', value: 'x' }] }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.backup.tables.assignments).toEqual([owner, member]);
+    expect(r.backup.tables.kv).toEqual([]);
+    expect(r.summary.skipped).toBe(bad.length + 1);
   });
 
   it('skips damaged rows of the version 5 tables', () => {

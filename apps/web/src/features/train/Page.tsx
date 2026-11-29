@@ -14,6 +14,7 @@ const EndgamesPage = lazy(() => import('../endgames/Page.tsx'));
 const WoodpeckerPage = lazy(() => import('../woodpecker/Page.tsx'));
 const BlunderCheckPage = lazy(() => import('../blundercheck/Page.tsx'));
 const VisionPage = lazy(() => import('../vision/Page.tsx'));
+const AssignmentsPage = lazy(() => import('../assignments/Page.tsx'));
 
 /**
  * Train (all unrated).
@@ -28,6 +29,7 @@ const VisionPage = lazy(() => import('../vision/Page.tsx'));
  *   /train/openings/*      opening trainer
  *   /train/endgames/*      endgame drills (tablebase)
  *   /train/vision/*        board vision drills (find / name the square, knight routes)
+ *   /train/assignments/*   club assignments: puzzle sets shared as links, results sent back as links
  */
 export default function TrainPage() {
   return (
@@ -43,6 +45,7 @@ export default function TrainPage() {
       <Route path="openings/*" element={<OpeningsPage />} />
       <Route path="endgames/*" element={<EndgamesPage />} />
       <Route path="vision/*" element={<VisionPage />} />
+      <Route path="assignments/*" element={<AssignmentsPage />} />
       <Route path="*" element={<Navigate to="/train" replace />} />
     </Routes>
   );

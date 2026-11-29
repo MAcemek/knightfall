@@ -1,4 +1,5 @@
 import { MOVE_CLASSES, REPORT_VERSION } from '@knightfall/core';
+import type { Assignment } from '../../features/assignments/assignLogic.ts';
 import type {
   AchievementRow,
   Attempt,
@@ -47,13 +48,14 @@ export interface TableRows {
   selfReviews: SelfReview;
   ratingLog: RatingLogRow;
   coachDays: CoachDay;
+  assignments: Assignment;
 }
 
 export type TableName = keyof TableRows;
 
 export const BACKUP_TABLES: readonly TableName[] = [
   'kv', 'attempts', 'daily', 'rushRuns', 'battles', 'customPuzzles', 'reviews', 'achievements', 'games', 'analyses', 'openingLines',
-  'woodSets', 'selfReviews', 'ratingLog', 'coachDays',
+  'woodSets', 'selfReviews', 'ratingLog', 'coachDays', 'assignments',
 ];
 
 /**
@@ -297,6 +299,24 @@ function isCoachDay(r: unknown): boolean {
   );
 }
 
+const ASSIGN_ID_RE = /^[A-Za-z0-9]{10}$/;
+const isPuzzleResult = (x: unknown): boolean => isObj(x) && isBool(x.solved) && isNum(x.hints) && isNum(x.mistakes) && isNum(x.timeMs);
+const isResultList = (x: unknown): boolean => Array.isArray(x) && x.every((p) => p === null || isPuzzleResult(p));
+
+/** Pages read an assignment without checking it: its puzzles must be playable and its lists the right length. */
+function isAssignment(r: unknown): boolean {
+  if (!isObj(r) || !isStr(r.id) || !ASSIGN_ID_RE.test(r.id) || (r.role !== 'owner' && r.role !== 'member')) return false;
+  if (!isStr(r.title) || !r.title.trim() || !isStr(r.by) || !isNum(r.createdAt) || !isStr(r.link)) return false;
+  if (!Array.isArray(r.puzzles) || r.puzzles.length < 1 || !r.puzzles.every((p) => isPuzzle(p) && (p.moves as string[]).length > 0)) return false;
+  const n = r.puzzles.length;
+  return (
+    opt(r.progress, (x) => isResultList(x) && (x as unknown[]).length === n) && opt(r.sentAt, isNum) &&
+    opt(r.results, (x) =>
+      Array.isArray(x) &&
+      x.every((m) => isObj(m) && isStr(m.memberId) && isStr(m.name) && isNum(m.at) && isNum(m.receivedAt) && isResultList(m.results) && (m.results as unknown[]).length === n))
+  );
+}
+
 const SPECS: { [T in Exclude<TableName, 'kv'>]: { valid: (r: unknown) => boolean; key: (r: TableRows[T]) => string | number } } = {
   attempts: { valid: isAttempt, key: (r) => r.id as number },
   daily: { valid: isDaily, key: (r) => r.date },
@@ -312,6 +332,7 @@ const SPECS: { [T in Exclude<TableName, 'kv'>]: { valid: (r: unknown) => boolean
   selfReviews: { valid: isSelfReview, key: (r) => r.gameKey },
   ratingLog: { valid: isRatingLog, key: (r) => r.id },
   coachDays: { valid: isCoachDay, key: (r) => r.date },
+  assignments: { valid: isAssignment, key: (r) => r.id },
 };
 
 /** A known kv value is checked; other keys pass through (their readers sanitise: settings, analysisPrefs, recentOpponents, endgameProgress, visionBest, openingFamilies). */
@@ -329,6 +350,8 @@ function kvValueOk(key: string, v: unknown): boolean {
       return isNum(v) && v >= 0;
     case 'achievementsSeeded':
       return isBool(v);
+    case 'assignMemberId':
+      return isStr(v) && /^[A-Za-z0-9]{8}$/.test(v);
     // Training plan values: only the shape is checked here, their readers sanitise the rest.
     case 'woodNext':
     case 'coachLibrary':

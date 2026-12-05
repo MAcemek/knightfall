@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { isReaction, REACTION_COOLDOWN_MS, type ReactionId } from '@knightfall/core';
+import { haptic } from '../fx/haptics.ts';
 import * as conn from './connection.ts';
 import { serverSupports } from './connectionLogic.ts';
 
@@ -16,7 +17,8 @@ export interface ReactionItem {
   at: number;
 }
 
-export const REACTION_TTL_MS = 3500;
+/** Long enough to notice a bubble that appears while you are reading the score. */
+export const REACTION_TTL_MS = 5000;
 
 /** Pure: may a reaction be sent now? */
 export function cooldownPassed(now: number, lastSentAt: number | null, cooldownMs: number = REACTION_COOLDOWN_MS): boolean {
@@ -60,7 +62,9 @@ function add(reaction: ReactionId, from: string | null): void {
 conn.subscribe((ev) => {
   if (ev.type !== 'message') return;
   const r = incomingReaction(ev.msg);
-  if (r) add(r.reaction, r.from);
+  if (!r) return;
+  add(r.reaction, r.from);
+  haptic('correct');
 });
 
 export const getReactions = (): readonly ReactionItem[] => items;

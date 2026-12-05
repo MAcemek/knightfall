@@ -22,6 +22,9 @@ import { newId, sanitizePlayer, type Participant } from './participant.ts';
 import { Room, type MatchedExtras } from './room.ts';
 import { isDefaultSettings, resultFor, sanitizeSeries, sanitizeSettings } from './rules.ts';
 
+/** How much earlier than the app's own reaction cooldown a reaction may arrive (network jitter). */
+const REACTION_NETWORK_SLACK_MS = 500;
+
 /** A connected human. The transport (WebSocket) is hidden behind `send`. */
 export class Session implements Participant {
   readonly id = newId('p');
@@ -584,7 +587,8 @@ export class BattleHub {
     if (!isReaction(reaction)) return;
     const now = Date.now();
     const lastAt = this.lastReaction.get(s.id);
-    if (lastAt !== undefined && now - lastAt < REACTION_COOLDOWN_MS) return;
+    // The app already waits REACTION_COOLDOWN_MS between taps; allow for network delay bunching two of them together.
+    if (lastAt !== undefined && now - lastAt < REACTION_COOLDOWN_MS - REACTION_NETWORK_SLACK_MS) return;
     const msg: ServerMessage = { type: 'reaction', reaction, from: s.info.name };
     const room = this.roomOf.get(s.id);
     const opp = room?.opponentOf(s.id);

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { REACTIONS, REACTION_COOLDOWN_MS, REACTION_EMOJI, REACTION_LABEL } from '@knightfall/core';
 import { useConnection } from '../../shared/battle/connection.ts';
 import { serverSupports } from '../../shared/battle/connectionLogic.ts';
@@ -42,17 +43,29 @@ export function Reactions() {
       <div className="mt-1 h-4 text-center text-xs font-semibold text-ink-400" aria-hidden>
         {cooling ? 'Sent' : ''}
       </div>
-      <div className="flex min-h-9 flex-col items-center gap-1" aria-live="polite" data-testid="reaction-bubbles">
-        {items.map((it) => (
-          <div
-            key={it.id}
-            data-testid="reaction-bubble"
-            className="animate-rise rounded-full bg-ink-700 px-3 py-1 text-sm font-semibold text-ink-100 shadow-lg shadow-black/30"
-          >
-            {it.from ?? 'You'}: {REACTION_EMOJI[it.reaction]} <span className="sr-only">{REACTION_LABEL[it.reaction]}</span>
-          </div>
-        ))}
-      </div>
+      {/* Bubbles float at the top of the screen, so one that arrives while the page is scrolled (a tall end screen
+          on a short phone) is still seen. */}
+      {createPortal(
+        <div
+          className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4.5rem)] z-[85] flex flex-col items-center gap-1.5 px-4"
+          aria-live="polite"
+          data-testid="reaction-bubbles"
+        >
+          {items.map((it) => (
+            <div
+              key={it.id}
+              data-testid="reaction-bubble"
+              className="flex max-w-full animate-rise items-center gap-2 rounded-full border border-ink-600 bg-ink-800/95 py-1.5 pl-2.5 pr-4 font-semibold text-ink-100 shadow-lg shadow-black/40"
+            >
+              <span className="text-2xl leading-none" aria-hidden>{REACTION_EMOJI[it.reaction]}</span>
+              <span className="truncate text-sm">
+                {it.from ?? 'You'}: {REACTION_LABEL[it.reaction]}
+              </span>
+            </div>
+          ))}
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { CLIENT_CAPS, decode, encode, FRIEND_MOVED_MESSAGE, type ClientMessage, 
 import { defaults, getKV, KEYS, setKV } from '../db.ts';
 import { getPlayerName } from '../profile.ts';
 import {
-  BACKOFF_MIN_MS, helloChanged, nextBackoff, statusAfterFailure, WELCOME_TIMEOUT_MS,
+  BACKOFF_MIN_MS, helloChanged, nextBackoff, PING_ANSWER_LIMIT_MS, pingUnanswered, statusAfterFailure, WAKE_PROBE_MS, WELCOME_TIMEOUT_MS,
   type ConnStatus,
 } from './connectionLogic.ts';
 
@@ -85,6 +85,11 @@ let outageStart = 0;
 let offset = 0;
 let bestRtt = Infinity;
 let pingSentAt = 0;
+/** When the server last sent anything on the current socket (0 = nothing yet). */
+let lastHeardAt = 0;
+/** Drops the current socket as dead and reconnects (set while a socket exists). */
+let dropCurrent: (() => void) | null = null;
+let probeTimer: ReturnType<typeof setTimeout> | null = null;
 let me: PlayerInfo = { name: 'Player', rating: defaults.battleRating };
 let lastHello: PlayerInfo | null = null;
 let stored: { code: string | null; token: string | null } = { code: null, token: null };
@@ -184,13 +189,18 @@ function connect(): void {
 
   sock.onopen = () => {
     opened = true;
+    lastHeardAt = 0;
+    pingSentAt = 0;
     clearTimeout(attemptTimer);
     backoff = BACKOFF_MIN_MS;
     bestRtt = Infinity;
     lastHello = null;
     setSnap({ socketOpen: true, status: 'connecting', moved: false, serverCaps: [] });
     ping();
-    pinger = setInterval(ping, PING_EVERY_MS);
+    pinger = setInterval(() => {
+      if (pingUnanswered(Date.now(), pingSentAt, lastHeardAt, PING_ANSWER_LIMIT_MS)) dropCurrent?.();
+      else ping();
+    }, PING_EVERY_MS);
     sendHello();
     // Only a server that knows friend play answers `hello` with `welcome`.
     welcomeTimer = setTimeout(() => {
@@ -199,6 +209,7 @@ function connect(): void {
     emit({ type: 'open' });
   };
   sock.onmessage = (e) => {
+    lastHeardAt = Date.now();
     if (typeof e.data !== 'string') return;
     const msg = decode<ServerMessage>(e.data);
     if (!msg) return;
@@ -207,12 +218,14 @@ function connect(): void {
   sock.onerror = () => {
     /* onclose follows and handles both failed attempts and drops */
   };
-  sock.onclose = () => {
+  const onClosed = () => {
     clearTimeout(attemptTimer);
     if (pinger) clearInterval(pinger);
     if (welcomeTimer) clearTimeout(welcomeTimer);
     if (ws !== sock) return;
     ws = null;
+    if (probeTimer) clearTimeout(probeTimer);
+    probeTimer = null;
     if (opened) {
       setSnap({ socketOpen: false, status: 'connecting', serverCaps: [] });
       outageStart = Date.now();
@@ -223,6 +236,34 @@ function connect(): void {
       failed();
     }
   };
+  sock.onclose = onClosed;
+  dropCurrent = () => {
+    if (ws !== sock) return;
+    // The browser may never fire `close` for a socket that died while the page was frozen: stop listening to it
+    // and run the close handling now, so the usual reconnect (and seat resume mid-battle) starts at once.
+    sock.onclose = null;
+    sock.onmessage = null;
+    try {
+      sock.close();
+    } catch {
+      /* already closed */
+    }
+    onClosed();
+  };
+}
+
+/**
+ * The page came back to the screen (phone unlocked, app switched back): ask the server for a sign of life and
+ * reconnect if none comes. iPhone Safari keeps showing a socket as open after freezing the page.
+ */
+function probeAfterWake(): void {
+  if (document.visibilityState !== 'visible' || !ws || ws.readyState !== WebSocket.OPEN || probeTimer) return;
+  const askedAt = Date.now();
+  ping();
+  probeTimer = setTimeout(() => {
+    probeTimer = null;
+    if (lastHeardAt < askedAt) dropCurrent?.();
+  }, WAKE_PROBE_MS);
 }
 
 function failed(): void {
@@ -315,6 +356,8 @@ export function start(): void {
   });
 
   window.addEventListener('online', reconnectNow);
+  document.addEventListener('visibilitychange', probeAfterWake);
+  window.addEventListener('pageshow', probeAfterWake);
 }
 
 /**

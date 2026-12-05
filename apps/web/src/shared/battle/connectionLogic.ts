@@ -9,6 +9,21 @@ export const BACKOFF_MAX_MS = 30_000;
 /** An open socket that never answers `hello` with `welcome` within this long talks to a server without friend play. */
 export const WELCOME_TIMEOUT_MS = 8000;
 
+/** A ping the server has not answered within this long means the socket is dead, even if the browser calls it open. */
+export const PING_ANSWER_LIMIT_MS = 10_000;
+/** After the page comes back to the screen, the server must answer a ping within this long. */
+export const WAKE_PROBE_MS = 5000;
+
+/**
+ * True when the last ping (sent at `pingSentAt`) is still unanswered after `limitMs`. iPhone Safari freezes a page
+ * in the background and often reports its socket as open afterwards although the connection is gone; without this
+ * check the app would wait forever, sending messages (moves, reactions) that never arrive. Measured from the ping,
+ * not from the last message, so a background tab whose timers the browser slows down is not called dead.
+ */
+export function pingUnanswered(now: number, pingSentAt: number, lastHeardAt: number, limitMs: number): boolean {
+  return pingSentAt > 0 && lastHeardAt < pingSentAt && now - pingSentAt > limitMs;
+}
+
 /** Reconnect delay after the previous one: doubles from 1 s up to 30 s. */
 export function nextBackoff(prev: number): number {
   return Math.min(BACKOFF_MAX_MS, Math.max(BACKOFF_MIN_MS, prev * 2));

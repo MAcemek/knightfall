@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACKOFF_MAX_MS, BACKOFF_MIN_MS, helloChanged, nextBackoff, serverSupports, statusAfterFailure } from './connectionLogic.ts';
+import { BACKOFF_MAX_MS, BACKOFF_MIN_MS, helloChanged, nextBackoff, PING_ANSWER_LIMIT_MS, pingUnanswered, serverSupports, statusAfterFailure } from './connectionLogic.ts';
 
 describe('nextBackoff', () => {
   it('doubles from 1 s and caps at 30 s', () => {
@@ -36,5 +36,23 @@ describe('serverSupports', () => {
     expect(serverSupports(['settings', 'club'], 'club')).toBe(true);
     expect(serverSupports(['settings'], 'club')).toBe(false);
     expect(serverSupports([], 'settings')).toBe(false);
+  });
+});
+
+describe('pingUnanswered', () => {
+  it('is false before any ping was sent', () => {
+    expect(pingUnanswered(100_000, 0, 0, PING_ANSWER_LIMIT_MS)).toBe(false);
+  });
+
+  it('is false once the server answered the last ping, however long ago (a background tab with slowed timers)', () => {
+    expect(pingUnanswered(200_000, 100_000, 100_050, PING_ANSWER_LIMIT_MS)).toBe(false);
+  });
+
+  it('is false while the last ping is unanswered but still inside the limit', () => {
+    expect(pingUnanswered(100_000 + PING_ANSWER_LIMIT_MS, 100_000, 90_000, PING_ANSWER_LIMIT_MS)).toBe(false);
+  });
+
+  it('is true when the last ping is still unanswered after the limit (a frozen iPhone page)', () => {
+    expect(pingUnanswered(100_001 + PING_ANSWER_LIMIT_MS, 100_000, 90_000, PING_ANSWER_LIMIT_MS)).toBe(true);
   });
 });

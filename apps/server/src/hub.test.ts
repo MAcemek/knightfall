@@ -923,16 +923,27 @@ describe('reactions', () => {
     expect(ofType(b, 'reaction')).toHaveLength(0);
   });
 
-  it('drops a second reaction inside the cooldown and accepts one after it', () => {
+  it('drops a second reaction well inside the cooldown and accepts one after it', () => {
     const hub = newHub();
     const { a, b } = pair(hub, R, R);
     hub.handle(a.s, { type: 'react', reaction: 'gg' });
-    vi.advanceTimersByTime(REACTION_COOLDOWN_MS - 100);
+    vi.advanceTimersByTime(REACTION_COOLDOWN_MS / 2);
     hub.handle(a.s, { type: 'react', reaction: 'fire' });
     expect(ofType(b, 'reaction')).toHaveLength(1);
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(REACTION_COOLDOWN_MS / 2);
     hub.handle(a.s, { type: 'react', reaction: 'fire' });
     expect(ofType(b, 'reaction').map((m) => m.reaction)).toEqual(['gg', 'fire']);
+  });
+
+  it('accepts a reaction that arrives a little early because the network bunched two taps together', () => {
+    // The app waits the full cooldown between taps, but a slow first message and a fast second one can arrive
+    // closer together than that. Dropping it would show the sender a bubble the opponent never got.
+    const hub = newHub();
+    const { a, b } = pair(hub, R, R);
+    hub.handle(a.s, { type: 'react', reaction: 'gg' });
+    vi.advanceTimersByTime(REACTION_COOLDOWN_MS - 300);
+    hub.handle(a.s, { type: 'react', reaction: 'clap' });
+    expect(ofType(b, 'reaction').map((m) => m.reaction)).toEqual(['gg', 'clap']);
   });
 
   it('ignores invalid reactions without using the cooldown', () => {

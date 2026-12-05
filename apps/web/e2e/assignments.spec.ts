@@ -67,7 +67,7 @@ test('club assignment: an iPhone leader, an Android member, and a result link pa
     await lea.page.getByLabel('Got an assignment or result link? Paste it here.').fill(`Max's result for "Mates, week 1" ${result}`);
     await lea.page.getByRole('button', { name: 'Open', exact: true }).tap();
     await expect(lea.page.getByText("Added Max's result")).toBeVisible();
-    await expect(lea.page.getByText('Max')).toBeVisible();
+    await expect(lea.page.getByText('Max', { exact: true })).toBeVisible();
 
     // Pasting something else says so.
     await lea.page.goto('/train/assignments');

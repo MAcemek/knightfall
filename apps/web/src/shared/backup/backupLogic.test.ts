@@ -42,6 +42,7 @@ function rows(): Record<TableName, unknown[]> {
       { key: 'coachLibrary', value: ['book-1'] },
       { key: 'woodNext', value: ['game-li-a-12'] },
       { key: 'assignMemberId', value: 'mem12345' },
+      { key: 'tourState', value: { status: 'done', at: 1700000000000 } },
       { key: 'ratedPending', value: { puzzleId: 'x', puzzleRating: 1500, at: 1 } },
     ],
     attempts: [
@@ -137,7 +138,7 @@ describe('parseBackup', () => {
     }
     expect(r.summary.skipped).toBe(0);
     const kvKeys = r.backup.tables.kv.map((x) => x.key).sort();
-    expect(kvKeys).toEqual(['achievementsSeeded', 'assignMemberId', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'woodNext']);
+    expect(kvKeys).toEqual(['achievementsSeeded', 'assignMemberId', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'tourState', 'woodNext']);
   });
 
   it('ignores device keys found in a file', () => {
@@ -287,6 +288,7 @@ describe('parseBackup', () => {
           { key: 'puzzleStreak', value: { current: -1, best: 3 } },
           { key: 'playerName', value: 'A' },
           { key: 'achievementsSeeded', value: 'yes' },
+          { key: 'tourState', value: { status: 'later', at: 1 } },
           { key: 'puzzleStreak', value: { current: 1, best: 3 } },
           { key: 7, value: 1 },
         ],
@@ -295,7 +297,7 @@ describe('parseBackup', () => {
     );
     if (!r.ok) throw new Error(r.error);
     expect(r.backup.tables.kv).toEqual([{ key: 'puzzleStreak', value: { current: 1, best: 3 } }]);
-    expect(r.summary.skipped).toBe(6);
+    expect(r.summary.skipped).toBe(7);
     expect(r.summary.puzzleRating).toBeNull();
   });
 

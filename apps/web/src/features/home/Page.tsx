@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { dailyStreak, utcDateKey } from '@knightfall/core';
@@ -13,6 +13,8 @@ import type { StripView } from '../coach/todayText.ts';
 import { homeStrip } from '../coach/todayText.ts';
 import { useToday } from '../coach/todayStore.ts';
 import { CodeCard } from '../battle/CodeCard.tsx';
+import { shouldOfferTour } from '../tour/tourLogic.ts';
+import { getTourState, startTour } from '../tour/tourStore.ts';
 import { isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
 import { TodayCard } from './TodayCard.tsx';
 
@@ -63,6 +65,23 @@ export default function HomePage() {
   const coach = useToday();
   const modes = coach && !coach.plan ? [...MODES, COACH_MODE] : MODES;
   const rating = profile?.puzzleRating.rating;
+  // A new player is offered the tour once, after the page has faded in. Nowhere else starts it by itself.
+  const tourAsked = useRef(false);
+  const newPlayer = !!stats && !returning;
+  useEffect(() => {
+    if (!newPlayer || tourAsked.current) return;
+    tourAsked.current = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    void getTourState().then((tourState) => {
+      if (cancelled || !shouldOfferTour({ tourState, returning: false })) return;
+      timer = setTimeout(startTour, 400);
+    });
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [newPlayer]);
   useEffect(() => {
     if (rating !== undefined) prefetchAround(rating);
   }, [rating]);
@@ -105,6 +124,9 @@ export default function HomePage() {
             Play Rush
           </Link>
         </div>
+        <button type="button" onClick={startTour} className="mt-3 rounded-lg py-1 text-sm font-semibold text-ink-300 underline-offset-4 transition hover:text-ink-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400">
+          Take the tour
+        </button>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3">
           <HeroStat label="Puzzle rating" value={profile ? Math.round(profile.puzzleRating.rating) : '—'} />
           <HeroStat label="Streak" value={profile ? `${profile.puzzleStreak.current} 🔥` : '—'} />

@@ -340,6 +340,8 @@ export const KEYS = {
   lastBackupAt: 'lastBackupAt',
   /** This person's id on club assignment results (string, features/assignments). Not a device key: it survives a restore so a resent result replaces the old one. */
   assignMemberId: 'assignMemberId',
+  /** Whether the first-visit tour was finished or skipped (features/tour): { status, at }. Not a device key. */
+  tourState: 'tourState',
 } as const;
 
 export interface StreakState {

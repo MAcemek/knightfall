@@ -13,6 +13,7 @@ import { startBattleNetwork } from './shared/battle/store.ts';
 import { phoneTabIndex, viewKey } from './shared/routeView.ts';
 import { SideNavMarker } from './shared/SideNavMarker.tsx';
 import { MoreSheet } from './features/home/MoreSheet.tsx';
+import { useTourOpen } from './features/tour/tourStore.ts';
 
 /**
  * Each mode lives in src/features/<mode>/ and default-exports its page from Page.tsx.
@@ -31,6 +32,10 @@ const Play = lazy(() => import('./features/play/Page.tsx'));
 const Coach = lazy(() => import('./features/coach/Page.tsx'));
 const Stats = lazy(() => import('./features/stats/Page.tsx'));
 const Settings = lazy(() => import('./features/settings/Page.tsx'));
+const Tour = lazy(() => import('./features/tour/Tour.tsx'));
+
+/** The data-tour value of a navigation item (features/tour spotlights it). */
+const tourId = (to: string) => (to === '/' ? 'home' : to.slice(1));
 
 /** Main modes for the desktop sidebar. The phone bottom bar uses PHONE_TABS instead. */
 const NAV = [
@@ -88,6 +93,7 @@ export function App() {
   const view = viewKey(pathname);
   const activeTab = phoneTabIndex(pathname);
   const [moreOpen, setMoreOpen] = useState(false);
+  const tourOpen = useTourOpen();
   const moreRef = useRef<HTMLButtonElement>(null);
   const toggleSound = () => setSetting('sound', !settings.sound);
 
@@ -121,7 +127,7 @@ export function App() {
         <nav className="relative flex flex-col gap-1">
           <SideNavMarker pathname={pathname} />
           {[NAV[0], COACH, ...NAV.slice(1)].map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={sideLink}>
+            <NavLink key={n.to} to={n.to} end={n.end} className={sideLink} data-tour={tourId(n.to)}>
               <span className="transition-transform duration-150 group-hover:scale-110">{n.icon('h-5 w-5')}</span>
               {n.label}
               {n.to === '/train' && due > 0 && (
@@ -133,7 +139,7 @@ export function App() {
           ))}
           <div className="my-2 border-t border-ink-800" />
           {MORE.map((n) => (
-            <NavLink key={n.to} to={n.to} className={sideLink}>
+            <NavLink key={n.to} to={n.to} className={sideLink} data-tour={tourId(n.to)}>
               <span className="transition-transform duration-150 group-hover:scale-110">{n.icon('h-5 w-5')}</span>
               {n.label}
             </NavLink>
@@ -226,6 +232,7 @@ export function App() {
             key={n.to}
             to={n.to}
             end={n.end}
+            data-tour={tourId(n.to)}
             className={({ isActive }) => `relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-[11px] font-semibold leading-tight transition-colors ${isActive ? 'text-ember-400' : 'text-ink-400'}`}
           >
             {n.icon('h-5 w-5')}
@@ -236,6 +243,7 @@ export function App() {
         <button
           ref={moreRef}
           type="button"
+          data-tour="more"
           aria-haspopup="dialog"
           aria-expanded={moreOpen}
           onClick={() => setMoreOpen(true)}
@@ -250,6 +258,11 @@ export function App() {
       <ToastHost />
       <UpdateWatcher />
       <ChallengeInbox />
+      {tourOpen && (
+        <Suspense fallback={null}>
+          <Tour />
+        </Suspense>
+      )}
       <FxLayer />
     </div>
   );

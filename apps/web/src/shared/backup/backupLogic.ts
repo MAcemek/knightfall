@@ -352,6 +352,8 @@ function kvValueOk(key: string, v: unknown): boolean {
       return isBool(v);
     case 'assignMemberId':
       return isStr(v) && /^[A-Za-z0-9]{8}$/.test(v);
+    case 'tourState':
+      return isObj(v) && (v.status === 'done' || v.status === 'skipped') && isNum(v.at);
     // Training plan values: only the shape is checked here, their readers sanitise the rest.
     case 'woodNext':
     case 'coachLibrary':

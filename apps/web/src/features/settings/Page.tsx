@@ -8,6 +8,7 @@ import { resetSettings, setSetting, useSettings } from '../../shared/settings.ts
 import { ANIM_SPEEDS, BOARD_THEMES, DAILY_GOALS, SELF_REVIEW_MODES, type DailyGoal } from '../../shared/settingsLogic.ts';
 import { toast } from '../../shared/toast.tsx';
 import { Button, Icons, PageHeader, Panel, Segmented, Switch } from '../../shared/ui.tsx';
+import { startTour } from '../tour/tourStore.ts';
 import { BackupPanel } from './BackupPanel.tsx';
 
 type DailyGoalId = `${(typeof DAILY_GOALS)[number]}`;
@@ -174,6 +175,18 @@ export default function SettingsPage() {
           <h2 className="text-lg font-extrabold">Game Review</h2>
           <Segmented label="Review a game yourself first" options={SELF_REVIEW_MODES} value={s.selfReview} onChange={(v) => setSetting('selfReview', v)} />
           <p className="text-sm text-ink-400">Before Stockfish runs, mark where the game turned yourself. Slow games are rapid, Daily, classical and bot games.</p>
+        </Panel>
+      </div>
+
+      <div className="animate-rise" style={{ animationDelay: '190ms' }}>
+        <Panel className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <h2 className="text-lg font-extrabold">Tour of the app</h2>
+            <p className="text-sm text-ink-400">See where everything is.</p>
+          </div>
+          <Button className="shrink-0" onClick={startTour}>
+            Take the tour
+          </Button>
         </Panel>
       </div>
 

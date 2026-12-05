@@ -10,7 +10,7 @@ game review for your own Lichess and chess.com games.
 
 ## Modes
 
-On phones the bottom bar has Home, Puzzles, Train, Battle and More (Daily, Rush, Custom, Review, Coach, Stats, Settings). Home shows new players a quick start, and returning players today's goal ring, the Daily, a code box for battles and their stats.
+On phones the bottom bar has Home, Puzzles, Train, Battle and More (Daily, Rush, Custom, Review, Coach, Stats, Settings). Home shows new players a quick start and a short guided tour of the app (it can be taken again from Settings), and returning players today's goal ring, the Daily, a code box for battles and their stats.
 
 | Mode | Route | What it is |
 | --- | --- | --- |

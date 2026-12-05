@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 import { Chess } from 'chess.js';
 import { expect, type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page } from '@playwright/test';
 import {
@@ -259,6 +260,26 @@ export async function myStrikes(page: Page): Promise<number> {
   return Number(/^(\d+)/.exec(label)?.[1] ?? NaN);
 }
 
+/** The puzzles packed in an assignment link (the part after `#`), read the way the app reads them. */
+export function assignmentPuzzles(link: string): Puzzle[] {
+  const payload = link.slice(link.indexOf('#') + 1);
+  const raw = JSON.parse(inflateRawSync(Buffer.from(payload, 'base64url')).toString('utf8')) as { p: [string, string, number, number, string][] };
+  return raw.p.map(([fen, moves, opponentFirst, rating, themes], i) => ({
+    id: `asg-${i}`, fen, moves: moves.split(' '), opponentFirst: opponentFirst === 1, rating, themes: themes.split(' ').filter(Boolean), source: 'custom',
+  }));
+}
+
+/** Play the puzzle's solution on the board in any mode, watching the board for each reply. */
+export async function playSolution(page: Page, puzzle: Puzzle): Promise<void> {
+  const chess = puzzle.opponentFirst ? afterSetup(puzzle) : new Chess(puzzle.fen);
+  for (let i = puzzle.opponentFirst ? 1 : 0; i < puzzle.moves.length; i += 2) {
+    await waitForPlacement(page, chess, i < 2 ? `the start of ${puzzle.id}` : `the reply to move ${i}`);
+    await clickMove(page, puzzle.moves[i]);
+    chess.move(uciToMove(puzzle.moves[i]));
+    if (i + 1 < puzzle.moves.length) chess.move(uciToMove(puzzle.moves[i + 1]));
+  }
+}
+
 /**
  * Solve the puzzle on the page by clicking its solution (from-square, then to-square) and wait until the
  * score has gone up by one. The page's replies are observed on the board itself, never waited out blindly.
@@ -266,13 +287,7 @@ export async function myStrikes(page: Page): Promise<number> {
  */
 export async function solvePuzzle(page: Page, puzzle: Puzzle, opts: { ends?: boolean } = {}): Promise<void> {
   const before = await myScore(page);
-  const chess = afterSetup(puzzle);
-  for (let i = 1; i < puzzle.moves.length; i += 2) {
-    await waitForPlacement(page, chess, i === 1 ? `the position after ${puzzle.id}'s setup move` : `the reply to move ${i}`);
-    await clickMove(page, puzzle.moves[i]);
-    chess.move(uciToMove(puzzle.moves[i]));
-    if (i + 1 < puzzle.moves.length) chess.move(uciToMove(puzzle.moves[i + 1]));
-  }
+  await playSolution(page, puzzle);
   if (opts.ends) return;
   await expect(page.getByTestId('my-score'), `score after solving ${puzzle.id}`).toHaveText(String(before + 1));
 }

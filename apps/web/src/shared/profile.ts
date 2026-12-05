@@ -14,6 +14,13 @@ export async function getPlayerName(): Promise<string> {
   return name;
 }
 
+const GENERATED_RE = new RegExp(`^(${ADJ.join('|')})(${NOUN.join('|')})[0-9]{2}$`);
+
+/** True for the random name a new player starts with (they have not chosen one yet). */
+export function isGeneratedName(name: string): boolean {
+  return GENERATED_RE.test(name);
+}
+
 /** Normalise a display name: trimmed, single spaces, max 20 chars. Returns null when nothing usable is left. */
 export function cleanPlayerName(raw: string): string | null {
   const name = raw.replace(/\s+/g, ' ').trim().slice(0, 20).trim();

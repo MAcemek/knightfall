@@ -98,7 +98,7 @@ export function AssignmentResults() {
             Copy link
           </Button>
         </div>
-        <p className="text-sm text-ink-400">Members open this link, solve the puzzles and send you a result link. Open each result link on this device.</p>
+        <p className="text-sm text-ink-400">Members open this link, solve the puzzles and send you a result link. Open each result link on this device. If a link opens in your browser instead of the app, paste it into Club assignments.</p>
       </Panel>
 
       <Panel className="space-y-3">

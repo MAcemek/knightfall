@@ -11,6 +11,7 @@ import { MOVED_TEXT } from '../../shared/battle/challengeLogic.ts';
 import { forgetOpponent, sendChallenge, useChallenges } from '../../shared/battle/store.ts';
 import { ClubCard } from './ClubCard.tsx';
 import { CodeCard } from './CodeCard.tsx';
+import { NameCard } from './NameCard.tsx';
 import { clubLabel } from './clubLogic.ts';
 import { sanitizeRecent } from './recentOpponents.ts';
 import { SettingsDisclosure } from './SettingsControls.tsx';
@@ -79,6 +80,7 @@ export function Lobby({ api }: { api: BattleApi }) {
           </div>
         )}
 
+        {!searching && <NameCard />}
         {!searching && <CodeCard prefs={prefs} />}
 
         <Panel className="relative overflow-hidden p-0">

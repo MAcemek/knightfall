@@ -1,4 +1,4 @@
-// Install-prompt state for the "Install Knightfall" section in Settings. Pure logic, no DOM access.
+// Install-prompt state for the install card on Home and the "Install Knightfall" section in Settings. Pure logic, no DOM access.
 
 /** The non-standard event Chromium fires when the app is installable. */
 export interface InstallPromptEvent extends Event {
@@ -42,7 +42,7 @@ export function isIosSafari(userAgent: string, maxTouchPoints = 0): boolean {
   return !/CriOS|FxiOS|EdgiOS|OPiOS/.test(userAgent) && /Safari/.test(userAgent);
 }
 
-/** What the Settings section should show. */
+/** What the install card and the Settings section should show. */
 export type InstallView = 'installed' | 'prompt' | 'ios-hint' | 'none';
 
 export function installView(state: InstallState, iosSafari: boolean): InstallView {
@@ -51,3 +51,6 @@ export function installView(state: InstallState, iosSafari: boolean): InstallVie
   if (iosSafari) return 'ios-hint';
   return 'none';
 }
+
+/** How to install on an iPhone or iPad (Safari has no install prompt). On newer iOS the Share button sits in the ⋯ menu. */
+export const IOS_INSTALL_STEPS = 'In Safari, tap Share (on newer iPhones it is in the ⋯ menu), then Add to Home Screen.';

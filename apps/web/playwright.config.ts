@@ -1,8 +1,9 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Battle tests: real Chrome windows play a friend battle and a club race against a real battle server.
+ * Battle tests: real Chrome and WebKit (Safari engine) windows play friend battles, club races and a club assignment
+ * against a real battle server.
  * Everything runs on its own ports (battle server 8788, built web app 4174), so `npm run dev` (5173/8787)
  * can stay open. Run from the repo root with `npm run e2e`.
  */
@@ -23,24 +24,29 @@ export default defineConfig({
   reporter: ci ? [['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${WEB_PORT}`,
-    channel: 'chrome',
     serviceWorkers: 'block',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', testIgnore: 'phone.spec.ts', use: { viewport: { width: 1280, height: 800 } } },
+    { name: 'desktop', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { channel: 'chrome', viewport: { width: 1280, height: 800 } } },
     {
       name: 'phone',
       testMatch: 'phone.spec.ts',
-      use: { viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+      use: { channel: 'chrome', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
     },
     {
       // A small phone (360x640): the same flow, to catch what only breaks on the shortest screens.
       name: 'phone-small',
       testMatch: 'phone.spec.ts',
-      use: { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
+      use: { channel: 'chrome', viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
     },
+    // iPhone: Safari's engine (WebKit) with an iPhone 13 screen, the same phone flow.
+    { name: 'iphone', testMatch: 'phone.spec.ts', use: { ...devices['iPhone 13'] } },
+    // The desktop flows on WebKit too, so every battle and club path is checked in Safari's engine.
+    { name: 'webkit', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { browserName: 'webkit', viewport: { width: 1280, height: 800 } } },
+    // An Android phone (Chrome) and an iPhone (WebKit) together: a battle, a club race, a club assignment.
+    { name: 'android-vs-iphone', testMatch: ['cross-device.spec.ts', 'assignments.spec.ts'] },
   ],
   webServer: [
     {

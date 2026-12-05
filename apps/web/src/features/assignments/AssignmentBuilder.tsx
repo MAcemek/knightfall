@@ -123,7 +123,11 @@ export function AssignmentBuilder() {
       if (by.length >= 2) await setPlayerName(by.slice(0, 20));
       navigate(`/train/assignments/${id}`);
     } catch {
-      setError('Could not make the link. Please try again.');
+      setError(
+        typeof CompressionStream === 'undefined'
+          ? 'This browser is too old to make assignment links. Update your phone (iOS 16.4 or newer) or Chrome and try again.'
+          : 'Could not make the link. Please try again.',
+      );
     } finally {
       setBusy(false);
     }

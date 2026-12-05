@@ -1,9 +1,9 @@
+import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, EmptyState, Icons, PageHeader, Panel, Pill } from '../../shared/ui.tsx';
-import { nextIndex, type Assignment } from './assignLogic.ts';
-import { sendResult } from './shareResult.ts';
-import { getPlayerName, listAssignments } from './store.ts';
+import { linkPath, nextIndex } from './assignLogic.ts';
+import { listAssignments } from './store.ts';
 
 const date = (ms: number) => new Date(ms).toLocaleDateString();
 
@@ -14,11 +14,6 @@ export function AssignmentsHub() {
   const todo = (rows ?? []).filter((a) => a.role === 'member');
   const mine = (rows ?? []).filter((a) => a.role === 'owner');
 
-  const send = async (a: Assignment) => {
-    const name = await getPlayerName();
-    if (name.trim().length < 2) navigate(`/train/assignments/${a.id}/play`);
-    else await sendResult(a, name);
-  };
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -37,6 +32,8 @@ export function AssignmentsHub() {
           {Icons.pencil('h-4 w-4')} New assignment
         </Button>
       </div>
+
+      <PasteLink />
 
       {rows && !rows.length && (
         <EmptyState icon={Icons.trophy('h-6 w-6')} title="No assignments yet">
@@ -61,7 +58,7 @@ export function AssignmentsHub() {
                   </div>
                 </div>
                 {finished ? (
-                  <Button variant="primary" size="sm" onClick={() => void send(a)}>
+                  <Button variant="primary" size="sm" onClick={() => navigate(`/train/assignments/${a.id}/play`)}>
                     {Icons.share('h-4 w-4')} Send result
                   </Button>
                 ) : (
@@ -98,5 +95,58 @@ export function AssignmentsHub() {
         </section>
       )}
     </div>
+  );
+}
+
+/**
+ * Open an assignment or result link inside the app. Needed on iPhones: links from chats open in Safari, and the app on
+ * the home screen keeps its own storage apart from Safari.
+ */
+function PasteLink() {
+  const navigate = useNavigate();
+  const [text, setText] = useState('');
+  const [error, setError] = useState(false);
+  const open = () => {
+    const path = linkPath(text);
+    if (!path) return setError(true);
+    navigate(path);
+  };
+  return (
+    <Panel className="mb-5">
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          open();
+        }}
+      >
+        <label htmlFor="assignment-link" className="text-sm font-semibold text-ink-300">
+          Got an assignment or result link? Paste it here.
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="assignment-link"
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value);
+              setError(false);
+            }}
+            placeholder="Paste a link"
+            autoComplete="off"
+            aria-invalid={error}
+            aria-describedby={error ? 'assignment-link-error' : undefined}
+            className="h-11 min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-900 px-3 text-ink-100 outline-none focus:border-ember-500"
+          />
+          <Button type="submit" variant="secondary" disabled={!text.trim()}>
+            Open
+          </Button>
+        </div>
+        {error && (
+          <p id="assignment-link-error" className="text-sm text-ember-400">
+            That is not an assignment or result link.
+          </p>
+        )}
+      </form>
+    </Panel>
   );
 }

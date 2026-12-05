@@ -63,6 +63,7 @@ const URL_SAFE_RE = /^[A-Za-z0-9_-]+$/;
 const NO_ASSIGNMENT = 'This link has no assignment in it.';
 const BAD_ASSIGNMENT = 'This assignment link is damaged or incomplete.';
 const BAD_RESULT = 'This result link is damaged or incomplete.';
+const OLD_BROWSER = 'This browser is too old to open assignments. Update your phone (iOS 16.4 or newer) or Chrome and try again.';
 
 function randomId(length: number, rand: () => number): string {
   let s = '';
@@ -159,6 +160,8 @@ export type DecodedAssignment = Omit<Assignment, 'role' | 'progress' | 'sentAt' 
 export async function decodeAssignment(text: string): Promise<{ ok: true; a: DecodedAssignment } | { ok: false; error: string }> {
   const link = text.trim().replace(/^#/, '');
   if (!link) return { ok: false, error: NO_ASSIGNMENT };
+  // iOS before 16.4 (and other old browsers) cannot unpack the link.
+  if (typeof DecompressionStream === 'undefined') return { ok: false, error: OLD_BROWSER };
   const bad = { ok: false as const, error: BAD_ASSIGNMENT };
   if (link.length > MAX_LINK_CHARS || !URL_SAFE_RE.test(link)) return bad;
 
@@ -358,3 +361,9 @@ export function hardest(a: Assignment): number[] {
 
 export const assignmentPath = (payload: string): string => `/train/assignments/open#${payload}`;
 export const resultPath = (payload: string): string => `/train/assignments/result#${payload}`;
+
+/** The in-app path of an assignment or result link found anywhere in pasted text (a URL or a whole shared message). */
+export function linkPath(text: string): string | null {
+  const m = /\/train\/assignments\/(open|result)#([A-Za-z0-9_-]+)/.exec(text);
+  return m ? `/train/assignments/${m[1]}#${m[2]}` : null;
+}

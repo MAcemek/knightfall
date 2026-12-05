@@ -11,6 +11,7 @@ import {
   encodeAssignment,
   encodeResult,
   hardest,
+  linkPath,
   memberSummary,
   newAssignmentId,
   newMemberId,
@@ -403,5 +404,20 @@ describe('paths', () => {
   it('puts the payload after the hash', () => {
     expect(assignmentPath('abc')).toBe('/train/assignments/open#abc');
     expect(resultPath('xyz')).toBe('/train/assignments/result#xyz');
+  });
+});
+
+describe('linkPath', () => {
+  it('finds an assignment or result link in a pasted URL or a whole shared message', () => {
+    expect(linkPath('https://knightfall.example/train/assignments/open#aB3_-x')).toBe('/train/assignments/open#aB3_-x');
+    expect(linkPath("Ana's result for \"Forks\" https://knightfall.example/train/assignments/result#eyJ2Ijox ")).toBe('/train/assignments/result#eyJ2Ijox');
+    expect(linkPath('/train/assignments/open#abc')).toBe('/train/assignments/open#abc');
+  });
+
+  it('returns null for anything else', () => {
+    expect(linkPath('')).toBeNull();
+    expect(linkPath('https://knightfall.example/battle?club=ABC123')).toBeNull();
+    expect(linkPath('https://knightfall.example/train/assignments/open#')).toBeNull();
+    expect(linkPath('https://knightfall.example/train/assignments/open')).toBeNull();
   });
 });

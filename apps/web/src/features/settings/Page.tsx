@@ -3,6 +3,7 @@ import { readStorageLine } from '../../shared/storage/persist.ts';
 import { Board } from '../../shared/Board/index.ts';
 import { sfx } from '../../shared/fx/index.ts';
 import { useInstall } from '../../shared/pwa/install.ts';
+import { IOS_INSTALL_STEPS } from '../../shared/pwa/installLogic.ts';
 import { setPlayerName, useProfile } from '../../shared/profile.ts';
 import { resetSettings, setSetting, useSettings } from '../../shared/settings.ts';
 import { ANIM_SPEEDS, BOARD_THEMES, DAILY_GOALS, SELF_REVIEW_MODES, type DailyGoal } from '../../shared/settingsLogic.ts';
@@ -206,7 +207,7 @@ export default function SettingsPage() {
               </>
             )}
             {installState === 'installed' && <p className="text-sm font-semibold text-ink-200">Installed</p>}
-            {installState === 'ios-hint' && <p className="text-sm text-ink-400">To install on iPhone or iPad: Share → Add to Home Screen.</p>}
+            {installState === 'ios-hint' && <p className="text-sm text-ink-400">{IOS_INSTALL_STEPS}</p>}
           </Panel>
         </div>
       )}

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useReducer } from 'react';
-import { INITIAL_INSTALL_STATE, installReducer, installView, isIosSafari, type InstallPromptEvent, type InstallView } from './installLogic.ts';
+import { useSyncExternalStore } from 'react';
+import { INITIAL_INSTALL_STATE, installReducer, installView, isIosSafari, type InstallAction, type InstallPromptEvent, type InstallState, type InstallView } from './installLogic.ts';
 
 const standaloneQuery = () => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(display-mode: standalone)') : null);
 
@@ -8,36 +8,43 @@ function isStandalone(): boolean {
   return iosStandalone || (standaloneQuery()?.matches ?? false);
 }
 
-/** Install-prompt state for the Settings page. */
+// One store for the whole app: Chrome fires `beforeinstallprompt` once per page load, so Home's card and the
+// Settings section must share the event instead of each listening for it.
+let state: InstallState = INITIAL_INSTALL_STATE;
+const listeners = new Set<() => void>();
+
+function dispatch(action: InstallAction): void {
+  state = installReducer(state, action);
+  listeners.forEach((fn) => fn());
+}
+
+/** Start listening (called once at startup, before the first render, so an early prompt event is not missed). */
+export function watchInstall(): void {
+  state = { ...state, installed: isStandalone() };
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    dispatch({ type: 'prompt-available', event: e as InstallPromptEvent });
+  });
+  window.addEventListener('appinstalled', () => dispatch({ type: 'installed' }));
+  standaloneQuery()?.addEventListener('change', () => dispatch({ type: 'standalone', value: isStandalone() }));
+}
+
+function subscribe(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+async function install(): Promise<void> {
+  const ev = state.deferred;
+  if (!ev) return;
+  dispatch({ type: 'prompt-used' });
+  await ev.prompt();
+  await ev.userChoice;
+}
+
+/** Install-prompt state for Home's install card and the Settings page. */
 export function useInstall(): { view: InstallView; install: () => Promise<void> } {
-  const [state, dispatch] = useReducer(installReducer, INITIAL_INSTALL_STATE, (s) => ({ ...s, installed: isStandalone() }));
-
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      dispatch({ type: 'prompt-available', event: e as InstallPromptEvent });
-    };
-    const onInstalled = () => dispatch({ type: 'installed' });
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    const mq = standaloneQuery();
-    const onMode = () => dispatch({ type: 'standalone', value: isStandalone() });
-    mq?.addEventListener('change', onMode);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-      mq?.removeEventListener('change', onMode);
-    };
-  }, []);
-
-  const install = useCallback(async () => {
-    const ev = state.deferred;
-    if (!ev) return;
-    dispatch({ type: 'prompt-used' });
-    await ev.prompt();
-    await ev.userChoice;
-  }, [state.deferred]);
-
+  const s = useSyncExternalStore(subscribe, () => state);
   const ios = typeof navigator !== 'undefined' && isIosSafari(navigator.userAgent, navigator.maxTouchPoints);
-  return { view: installView(state, ios), install };
+  return { view: installView(s, ios), install };
 }

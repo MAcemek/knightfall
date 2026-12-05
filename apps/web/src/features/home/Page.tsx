@@ -17,6 +17,7 @@ import { shouldOfferTour } from '../tour/tourLogic.ts';
 import { getTourState, startTour } from '../tour/tourStore.ts';
 import { isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
 import { TodayCard } from './TodayCard.tsx';
+import { InstallCard } from './InstallCard.tsx';
 
 const MODES = [
   { to: '/puzzles', title: 'Puzzles', blurb: 'Rated tactics matched to your level. Build a streak.', icon: Icons.puzzle, tint: 'from-ember-500/25' },
@@ -135,6 +136,8 @@ export default function HomePage() {
         </div>
       </section>
       )}
+
+      <InstallCard />
 
       {stats && !returning && (
         <Panel className="mb-6 animate-rise">

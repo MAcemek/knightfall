@@ -5,7 +5,7 @@ import { Button, EmptyState, Icons, Panel } from '../../shared/ui.tsx';
 import { TrainSession, type TrainSource } from '../train/TrainSession.tsx';
 import { NAME_MAX, memberSummary, nextIndex, recordProgress, type Assignment } from './assignLogic.ts';
 import { sendResult } from './shareResult.ts';
-import { getAssignment, getPlayerName, saveAssignment } from './store.ts';
+import { getAssignment, getMemberId, getPlayerName, saveAssignment } from './store.ts';
 
 /** /train/assignments/:id/play: solve an assignment, unrated. */
 export function AssignmentPlay() {
@@ -79,21 +79,25 @@ function Session({ first }: { first: Assignment }) {
 function Finished({ a }: { a: Assignment }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
+  const [manual, setManual] = useState<string | null>(null);
+  const [memberId, setMemberId] = useState<string | null>(null);
   const sum = memberSummary(a.puzzles.map((_, i) => a.progress?.[i] ?? null));
 
   useEffect(() => {
     let live = true;
     void getPlayerName().then((n) => live && setName((cur) => cur || n));
+    void getMemberId().then((id) => live && setMemberId(id));
     return () => {
       live = false;
     };
   }, []);
 
   const send = async () => {
-    if (busy || !name.trim()) return;
+    if (busy || !name.trim() || !memberId) return;
     setBusy(true);
     try {
-      await sendResult(a, name);
+      const r = await sendResult(a, name, memberId);
+      setManual(typeof r === 'object' ? r.link : null);
     } finally {
       setBusy(false);
     }
@@ -116,9 +120,20 @@ function Finished({ a }: { a: Assignment }) {
           className="h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 text-ink-100 outline-none focus:border-ember-500"
         />
       </label>
-      <Button variant="primary" className="w-full" disabled={busy || !name.trim()} onClick={() => void send()}>
+      <Button variant="primary" className="w-full" disabled={busy || !name.trim() || !memberId} onClick={() => void send()}>
         {Icons.share('h-4 w-4')} Send result{a.by ? ` to ${a.by}` : ''}
       </Button>
+      {manual && (
+        <label className="block">
+          <span className="mb-1 block text-sm font-semibold text-ink-300">Copy this link and send it{a.by ? ` to ${a.by}` : ''}</span>
+          <input
+            readOnly
+            value={manual}
+            onFocus={(e) => e.currentTarget.select()}
+            className="h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 text-ink-100 outline-none focus:border-ember-500"
+          />
+        </label>
+      )}
       {a.sentAt && <p className="text-sm text-ink-400">Last sent {new Date(a.sentAt).toLocaleString()}</p>}
       <Link to="/train/assignments" className="inline-flex min-h-11 items-center font-bold text-ember-400">
         Back to Club assignments

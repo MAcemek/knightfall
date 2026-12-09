@@ -776,6 +776,23 @@ describe('club rooms', () => {
     expect(names(late)).toEqual(['Host', 'Late']);
   });
 
+  it('a late joiner with the late-join cap races the countdown and race in progress', () => {
+    const hub = newHub();
+    const h = connect(hub, 'Host', 1200, { caps: NEW });
+    const roomCode = create(hub, h, MIN1);
+    hub.handle(h.s, { type: 'club-start' });
+    vi.advanceTimersByTime(COUNTDOWN);
+    hub.tick();
+    const late = connect(hub, 'Late', 1200, { caps: [...NEW, 'late-join'] });
+    join(hub, late, roomCode);
+    const st = last(late, 'club-state')!;
+    expect(st.phase).toBe('playing');
+    expect(st.players.map((p) => p.name)).toEqual(['Host', 'Late']);
+    solve(hub, late, 1, 0);
+    flush(hub);
+    expect(last(h, 'club-state')!.players.find((p) => p.name === 'Late')?.solved).toBe(1);
+  });
+
   it('the host passes to the earliest remaining player; an empty room closes at once', () => {
     const hub = newHub();
     const h = connect(hub, 'Host', 1200, { caps: NEW });

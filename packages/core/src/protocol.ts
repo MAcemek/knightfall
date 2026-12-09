@@ -33,8 +33,12 @@ export interface SeriesInfo {
   me: number;
   opp: number;
 }
-/** Capabilities a client announces in `hello`. */
-export const CLIENT_CAPS = ['settings', 'club', 'reconnect', 'react'] as const;
+/**
+ * Capabilities a client announces in `hello`.
+ * 'late-join': joining a club room during the countdown or a race makes me a racer in it (I start at puzzle 1 with
+ * the time that is left). Older clients only know to watch until the next race, so the server keeps them spectators.
+ */
+export const CLIENT_CAPS = ['settings', 'club', 'reconnect', 'react', 'late-join'] as const;
 /**
  * Features this server supports, announced in `welcome` (an older server sends none).
  * 'reconnect': a 1v1 seat is held for BATTLE_RECONNECT_MS after a socket drop, a `hello` with `resume` takes it

@@ -28,6 +28,8 @@ export interface CodeRegistryOptions {
   genCode?: () => string;
   genToken?: () => string;
   reserveMs?: number;
+  /** Codes in use elsewhere (club rooms): never handed out or adopted as a friend code. */
+  taken?: (code: string) => boolean;
 }
 
 /** Maps friend codes to sessions. A code survives reconnects (proved by its token) and is reserved after disconnect. */
@@ -38,6 +40,7 @@ export class CodeRegistry {
   private readonly genCode: () => string;
   private readonly genToken: () => string;
   private readonly reserveMs: number;
+  private readonly taken: (code: string) => boolean;
   private lastSweep = -Infinity;
 
   constructor(o: CodeRegistryOptions = {}) {
@@ -45,6 +48,7 @@ export class CodeRegistry {
     this.genCode = o.genCode ?? randomCode;
     this.genToken = o.genToken ?? randomToken;
     this.reserveMs = o.reserveMs ?? CODE_RESERVE_MS;
+    this.taken = o.taken ?? (() => false);
   }
 
   /**
@@ -75,14 +79,14 @@ export class CodeRegistry {
         this.codeOfSession.set(sessionId, code);
         return { code, token: e.token, ...(displaced ? { displaced } : {}) };
       }
-      if (!e && isValidCode(code) && token.length <= MAX_TOKEN_LENGTH) {
+      if (!e && isValidCode(code) && token.length <= MAX_TOKEN_LENGTH && !this.taken(code)) {
         this.entries.set(code, { sessionId, token, lastSeen: this.now() });
         this.codeOfSession.set(sessionId, code);
         return { code, token };
       }
     }
     let fresh = this.genCode();
-    while (this.entries.has(fresh)) fresh = this.genCode();
+    while (this.entries.has(fresh) || this.taken(fresh)) fresh = this.genCode();
     const entry: CodeEntry = { sessionId, token: this.genToken(), lastSeen: this.now() };
     this.entries.set(fresh, entry);
     this.codeOfSession.set(sessionId, fresh);

@@ -60,8 +60,8 @@ export function clubReducer(s: ClubUiState, a: ClubAction): ClubUiState {
       const m = a.msg;
       if (m.type === 'club-error') return { room: s.room, pending: null, error: clubErrorText(m.reason), reconnecting: s.reconnecting };
       if (m.type !== 'club-state') return s;
-      const prev = s.room && s.room.code === m.code ? s.room : null;
-      const participating = m.phase === 'lobby' ? true : prev ? prev.participating : false;
+      // The server lists racers only, spectators never: I race when I am in the list (also when I joined late).
+      const participating = m.phase === 'lobby' || m.players.some((p) => p.id === m.you);
       return {
         room: {
           code: m.code, you: m.you, hostId: m.hostId, phase: m.phase, players: m.players, settings: m.settings, participating,

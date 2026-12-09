@@ -208,6 +208,8 @@ export interface ClubRegistryOptions {
   idleMs?: number;
   disconnectMs?: number;
   maxPlayers?: number;
+  /** Codes in use elsewhere (friend codes, also reserved ones): a room never opens on one. */
+  taken?: (code: string) => boolean;
 }
 
 const randomSeed = () => (Math.random() * 0x1_0000_0000) >>> 0;
@@ -223,6 +225,7 @@ export class ClubRegistry {
   private readonly idleMs: number;
   private readonly disconnectMs: number;
   private readonly maxPlayers: number;
+  private readonly taken: (code: string) => boolean;
 
   constructor(o: ClubRegistryOptions = {}) {
     this.now = o.now ?? Date.now;
@@ -232,6 +235,7 @@ export class ClubRegistry {
     this.idleMs = o.idleMs ?? CLUB_IDLE_MS;
     this.disconnectMs = o.disconnectMs ?? CLUB_DISCONNECT_MS;
     this.maxPlayers = o.maxPlayers ?? CLUB_MAX_PLAYERS;
+    this.taken = o.taken ?? (() => false);
   }
 
   get size(): number {
@@ -254,7 +258,7 @@ export class ClubRegistry {
   /** Open a room with `host` in it. The caller leaves the host's previous club first. */
   create(host: ClubJoiner, settings: BattleSettings): Club {
     let code = this.genCode();
-    while (this.clubs.has(code)) code = this.genCode();
+    while (this.clubs.has(code) || this.taken(code)) code = this.genCode();
     const club = new Club(code, settings, host, this.now());
     this.clubs.set(code, club);
     this.byMember.set(host.id, code);
@@ -262,11 +266,12 @@ export class ClubRegistry {
   }
 
   /**
-   * Join by code. During a race the newcomer waits as a spectator for the next one. The caller leaves the previous
-   * club first. A player whose friend code is already a member (their old connection dropped) takes that seat back
+   * Join by code. During the countdown or a race a newcomer whose app `racesLate` (the 'late-join' cap) races it from
+   * puzzle 1 with the time left; others, and anyone joining after the end, wait as spectators for the next one.
+   * The caller leaves the previous club first. A player whose friend code is already a member (their old connection dropped) takes that seat back
    * with score and spectator flag kept; `replaced` is then the old session id.
    */
-  join(rawCode: unknown, p: ClubJoiner): ClubResult {
+  join(rawCode: unknown, p: ClubJoiner, racesLate = false): ClubResult {
     const code = normalizeCode(typeof rawCode === 'string' ? rawCode : '');
     const club = isValidCode(code) ? this.clubs.get(code) : undefined;
     if (!club) return { ok: false, reason: 'Room not found' };
@@ -282,7 +287,7 @@ export class ClubRegistry {
     }
     const phaseChanged = club.advance(now);
     if (club.members.size >= this.maxPlayers) return { ok: false, reason: 'Room is full' };
-    club.addMember(p, club.phase !== 'lobby');
+    club.addMember(p, club.phase === 'ended' || (club.phase !== 'lobby' && !racesLate));
     club.lastActivity = now;
     this.byMember.set(p.id, code);
     return { ok: true, club, phaseChanged };

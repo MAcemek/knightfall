@@ -14,10 +14,10 @@ describe('randomCode', () => {
 });
 
 describe('CodeRegistry', () => {
-  const make = (codes: string[] = ['AAAAAA', 'BBBBBB', 'CCCCCC']) => {
+  const make = (codes: string[] = ['AAAAAA', 'BBBBBB', 'CCCCCC'], taken?: (code: string) => boolean) => {
     let now = 1000;
     let t = 0;
-    const reg = new CodeRegistry({ now: () => now, genCode: seq(...codes), genToken: () => `tok${++t}` });
+    const reg = new CodeRegistry({ now: () => now, genCode: seq(...codes), genToken: () => `tok${++t}`, taken });
     return { reg, advance: (ms: number) => (now += ms) };
   };
 
@@ -106,6 +106,13 @@ describe('CodeRegistry', () => {
     expect(reg.knows(first.code)).toBe(true); // expired, but the last sweep was 1 ms ago
     advance(CODE_SWEEP_EVERY_MS);
     expect(reg.knows(first.code)).toBe(false);
+  });
+
+  it('never hands out or adopts a code that a club room uses', () => {
+    const { reg } = make(['AAAAAA', 'BBBBBB', 'CCCCCC'], (code) => code === 'AAAAAA' || code === '7QXK4M');
+    expect(reg.bind('s1').code).toBe('BBBBBB');
+    // An app that remembers a code the server forgot, now a room code: it gets a fresh one.
+    expect(reg.bind('s2', '7QXK4M', 'old-token').code).toBe('CCCCCC');
   });
 
   it('never frees a code that is bound', () => {

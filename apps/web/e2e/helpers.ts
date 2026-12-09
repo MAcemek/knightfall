@@ -379,3 +379,34 @@ export async function joinClubByLink(p: Player, code: string): Promise<void> {
   await expect(p.page.getByLabel('Enter a code')).toHaveValue(code);
   await p.page.getByRole('button', { name: 'Play', exact: true }).click();
 }
+
+/** Save one past friend battle, so Home shows a returning player's cards (Battle card with the code box included). */
+export async function makeReturning(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('knightfall');
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const tx = open.result.transaction('battles', 'readwrite');
+          tx.objectStore('battles').add({
+            at: Date.now() - 86_400_000,
+            result: 'win',
+            reason: 'time',
+            opponentName: 'Old friend',
+            opponentRating: 1200,
+            you: { solved: 5, strikes: 1 },
+            opponent: { solved: 3, strikes: 3 },
+            ratingBefore: 1200,
+            ratingAfter: 1200,
+            friendly: true,
+          });
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+      }),
+  );
+}

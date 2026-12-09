@@ -4,7 +4,7 @@ import { CLUB_BROADCAST_MS, CLUB_DISCONNECT_MS, ClubRegistry, rankMembers } from
 
 const DURATION = DEFAULT_BATTLE_SETTINGS.durationMs;
 
-const make = (o: { maxPlayers?: number } = {}) => {
+const make = (o: { maxPlayers?: number; taken?: (code: string) => boolean } = {}) => {
   let now = 1_000_000;
   let n = 0;
   const codes = ['AAAAAA', 'BBBBBB', 'CCCCCC'];
@@ -47,6 +47,11 @@ describe('rankMembers', () => {
 });
 
 describe('ClubRegistry lobby', () => {
+  it("never opens a room on a code that is somebody's friend code", () => {
+    const t = make({ taken: (code) => code === 'AAAAAA' });
+    expect(t.reg.create(p('h'), DEFAULT_BATTLE_SETTINGS).code).toBe('BBBBBB');
+  });
+
   it('creates a room whose creator is the host, each room with its own code', () => {
     const { reg } = make();
     const a = reg.create(p('h'), DEFAULT_BATTLE_SETTINGS);
@@ -164,6 +169,24 @@ describe('ClubRegistry race', () => {
     expect(club.phase).toBe('ended');
     expect(reg.newRace('h').ok).toBe(true);
     expect(club.players().map((x) => x.id)).toEqual(['h', 'a', 'b', 'late']);
+  });
+
+  it('a late joiner whose app can race late joins the race in progress: ranked, scores, holds the race open', () => {
+    const { reg, club } = racing();
+    expect(reg.join('AAAAAA', p('late'), true).ok).toBe(true);
+    expect(club.players().map((x) => x.id)).toContain('late');
+    expect(solve(reg, 'late', 1, 0).ok).toBe(true);
+    for (const id of ['h', 'a', 'b']) for (let i = 1; i <= 3; i++) solve(reg, id, 0, i);
+    expect(club.phase).toBe('playing');
+    expect(club.players()[0].id).toBe('late');
+  });
+
+  it('after the race has ended, even such a joiner waits for the next race', () => {
+    const { reg, club } = racing();
+    for (const id of ['h', 'a', 'b']) for (let i = 1; i <= 3; i++) solve(reg, id, 0, i);
+    expect(club.phase).toBe('ended');
+    reg.join('AAAAAA', p('late'), true);
+    expect(club.players().map((x) => x.id)).not.toContain('late');
   });
 
   it('new race: host only, after the end, resets scores and the race fields', () => {

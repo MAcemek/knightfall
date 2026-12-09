@@ -304,6 +304,8 @@ function failOutgoing(status: ChallengeResult): void {
  * Only options that differ from the defaults go on the wire, so plain challenges look as they always did.
  */
 export function sendChallenge(raw: string, settings: BattleSettings = DEFAULT_BATTLE_SETTINGS, series: Series = 1): void {
+  // Home's code box can send before the app shell wires the store (it waits a moment after load): the answer must not be lost.
+  initBattleStore();
   if (state.phase !== 'lobby' && state.phase !== 'ended') return;
   if (outgoing.kind === 'sending' || outgoing.kind === 'waiting') return;
   const code = normalizeCode(raw);

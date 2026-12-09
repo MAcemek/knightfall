@@ -40,8 +40,8 @@ describe('defaults and constants', () => {
   it('default settings are the classic 3 minute normal battle', () => {
     expect(DEFAULT_BATTLE_SETTINGS).toEqual({ durationMs: BATTLE_DURATION_MS, level: 'normal' });
   });
-  it('announces the settings, club, reconnect and react capabilities', () => {
-    expect([...CLIENT_CAPS]).toEqual(['settings', 'club', 'reconnect', 'react']);
+  it('announces the settings, club, reconnect, react and late-join capabilities', () => {
+    expect([...CLIENT_CAPS]).toEqual(['settings', 'club', 'reconnect', 'react', 'late-join']);
   });
   it('club limits', () => {
     expect(CLUB_MAX_PLAYERS).toBe(30);

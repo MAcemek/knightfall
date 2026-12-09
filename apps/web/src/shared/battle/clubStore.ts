@@ -118,6 +118,8 @@ function whenWelcomed(): Promise<void> {
 }
 
 async function request(kind: 'create' | 'join', msg: Parameters<typeof conn.send>[0]): Promise<void> {
+  // Home's Battle card joins without the Battle page open, which is where the store is otherwise wired.
+  initClubStore();
   if (state.room || state.pending) return;
   dispatch({ type: 'pending', kind });
   const [name, rating] = await Promise.all([getPlayerName(), getKV<number>(KEYS.battleRating, defaults.battleRating)]);

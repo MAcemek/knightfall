@@ -22,12 +22,16 @@ describe('clubReducer', () => {
     const s = clubReducer({ ...initialClubState, pending: 'join' }, { type: 'server', msg: { type: 'club-error', reason: 'full' } });
     expect(s).toMatchObject({ pending: null, error: 'That club room is full.' });
   });
-  it('treats a late joiner as a spectator until the next lobby', () => {
-    let s = feed(state('playing', [pl('a', 1)], { seed: 1, startsAt: 5, endsAt: 9 }));
+  it('treats a late joiner the server left out of the players as a spectator until the next lobby', () => {
+    let s = feed(state('playing', [pl('h', 1)], { seed: 1, startsAt: 5, endsAt: 9 }));
     expect(s.room?.participating).toBe(false);
-    s = clubReducer(s, { type: 'server', msg: state('ended', [pl('a', 1, 0, { place: 1 })]) });
+    s = clubReducer(s, { type: 'server', msg: state('ended', [pl('h', 1, 0, { place: 1 })]) });
     expect(s.room?.participating).toBe(false);
-    s = clubReducer(s, { type: 'server', msg: state('lobby', [pl('a', 0)]) });
+    s = clubReducer(s, { type: 'server', msg: state('lobby', [pl('h', 0), pl('a', 0)]) });
+    expect(s.room?.participating).toBe(true);
+  });
+  it('races at once when the server lists a late joiner among the players', () => {
+    const s = feed(state('playing', [pl('h', 3), pl('a', 0)], { seed: 1, startsAt: 5, endsAt: 9 }));
     expect(s.room?.participating).toBe(true);
   });
   it('keeps participating through a race I started in', () => {

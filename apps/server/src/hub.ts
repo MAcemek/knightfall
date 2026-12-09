@@ -70,10 +70,12 @@ export class BattleHub {
   private readonly sessions = new Map<string, Session>();
   /** Sessions that ever said hello (kept after a takeover, so they can still be answered). Old clients never join. */
   private readonly helloed = new Set<string>();
-  private readonly codes = new CodeRegistry();
+  // Friend codes and room codes share one alphabet, and the app's one Play button tries a code as a room first:
+  // each registry skips the other's codes so a code always means one thing.
+  private readonly codes: CodeRegistry = new CodeRegistry({ taken: (code) => this.clubs.get(code) !== null });
   private readonly board = new ChallengeBoard();
   private readonly series = new Map<Room, Series>();
-  private readonly clubs = new ClubRegistry();
+  private readonly clubs: ClubRegistry = new ClubRegistry({ taken: (code) => this.codes.knows(code) });
   /** Sessions of club members, by id (a session replaced by another tab is not in `sessions`). */
   private readonly clubSessions = new Map<string, Session>();
   /** Time of each session's last accepted reaction. */
@@ -623,7 +625,7 @@ export class BattleHub {
     if (here && here.code === normalizeCode(typeof rawCode === 'string' ? rawCode : '')) return this.afterClub(here, true);
     if (!this.clubReady(s)) return;
     this.leaveClub(s.id);
-    const r = this.clubs.join(rawCode, this.clubJoiner(s));
+    const r = this.clubs.join(rawCode, this.clubJoiner(s), s.caps.has('late-join'));
     if (!r.ok) return s.send({ type: 'club-error', reason: r.reason });
     this.clubSessions.set(s.id, s);
     if (r.replaced) this.clubSessions.delete(r.replaced);

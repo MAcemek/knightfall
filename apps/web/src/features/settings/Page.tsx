@@ -11,6 +11,7 @@ import { toast } from '../../shared/toast.tsx';
 import { Button, Icons, PageHeader, Panel, Segmented, Switch } from '../../shared/ui.tsx';
 import { startTour } from '../tour/tourStore.ts';
 import { BackupPanel } from './BackupPanel.tsx';
+import { ReportProblem } from './ReportProblem.tsx';
 
 type DailyGoalId = `${(typeof DAILY_GOALS)[number]}`;
 const DAILY_GOAL_OPTIONS: readonly { id: DailyGoalId; label: string }[] = DAILY_GOALS.map((g) => ({
@@ -189,6 +190,10 @@ export default function SettingsPage() {
             Take the tour
           </Button>
         </Panel>
+      </div>
+
+      <div className="animate-rise" style={{ animationDelay: '195ms' }}>
+        <ReportProblem />
       </div>
 
       <div className="animate-rise" style={{ animationDelay: '200ms' }}>

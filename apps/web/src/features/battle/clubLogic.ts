@@ -98,6 +98,15 @@ export function clubErrorText(reason: string): string {
   }
 }
 
+/**
+ * The code box has one Play button: it tries the code as a club room first. True when the code should then go out
+ * as a friend challenge instead: no room has that code, or the server has no club rooms at all. `reason` is the
+ * server's `club-error` reason (null when the join failed before reaching the server).
+ */
+export function tryAsFriendCode(reason: string | null, serverCaps: readonly string[]): boolean {
+  return reason === 'Room not found' || reason === 'not-found' || !serverCaps.includes('club');
+}
+
 export const isHost = (room: ClubRoom): boolean => room.hostId === room.you;
 
 export interface RankedPlayer {

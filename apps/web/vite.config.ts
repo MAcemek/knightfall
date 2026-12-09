@@ -6,7 +6,11 @@ import { VitePWA } from 'vite-plugin-pwa';
 // The battle server's port. `npm run dev` uses 8787; the Playwright battle tests start their own server elsewhere.
 const serverPort = process.env.KF_SERVER_PORT ?? '8787';
 
+// Shown in "Report a problem": the commit on Vercel, else the build date.
+const build = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? new Date().toISOString().slice(0, 10);
+
 export default defineConfig({
+  define: { 'import.meta.env.VITE_KF_BUILD': JSON.stringify(build) },
   plugins: [
     react(),
     tailwindcss(),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BATTLE_SETTINGS, type ClubPlayer, type ServerMessage } from '@knightfall/core';
-import { CLUB_NO_ANSWER_TEXT, CLUB_OUTDATED_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubErrorText, clubLabel, clubLink, clubReducer, clubRecord, initialClubState, isHost, ordinal, rankPlayers, type ClubRoom } from './clubLogic.ts';
+import { CLUB_NO_ANSWER_TEXT, CLUB_OUTDATED_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubErrorText, clubLabel, clubLink, clubReducer, clubRecord, initialClubState, isHost, ordinal, rankPlayers, tryAsFriendCode, type ClubRoom } from './clubLogic.ts';
 
 const pl = (id: string, solved: number, strikes = 0, extra: Partial<ClubPlayer> = {}): ClubPlayer => ({
   id, name: id, rating: 1200, solved, strikes, out: false, connected: true, ...extra,
@@ -123,5 +123,20 @@ describe('clubBlockedText', () => {
   it('has a bounded reply timeout and its own wording', () => {
     expect(CLUB_REPLY_TIMEOUT_MS).toBe(8000);
     expect(CLUB_NO_ANSWER_TEXT).toBe("The battle server didn't answer. Try again.");
+  });
+});
+
+describe('tryAsFriendCode', () => {
+  it('sends the code as a friend challenge when no room has it', () => {
+    expect(tryAsFriendCode('Room not found', ['club'])).toBe(true);
+    expect(tryAsFriendCode('not-found', ['club'])).toBe(true);
+  });
+  it('also when the server has no club rooms at all', () => {
+    expect(tryAsFriendCode(null, ['settings'])).toBe(true);
+  });
+  it('keeps every other room error on screen', () => {
+    expect(tryAsFriendCode('Room is full', ['club'])).toBe(false);
+    expect(tryAsFriendCode('Finish your battle first', ['club'])).toBe(false);
+    expect(tryAsFriendCode(null, ['club'])).toBe(false);
   });
 });

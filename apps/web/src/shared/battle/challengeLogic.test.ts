@@ -112,6 +112,10 @@ describe('messages', () => {
     for (const t of texts) expect(t.length).toBeGreaterThan(10);
   });
 
+  it('says an unknown code matches neither a room nor a player', () => {
+    expect(resultText('invalid', null)).toBe('No club room or player has that code. Check it and try again.');
+  });
+
   it('names the friend where it knows them', () => {
     expect(resultText('declined', 'Ann')).toBe('Ann declined your challenge.');
     expect(resultText('busy', 'Ann')).toMatch(/^Ann is in a battle/);

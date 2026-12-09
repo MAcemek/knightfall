@@ -179,7 +179,8 @@ export function resultText(status: ChallengeResult, name: string | null): string
     case 'self':
       return "That's your own code. Send it to a friend instead.";
     case 'invalid':
-      return "That code isn't valid. Check it and try again.";
+      // The server's answer for a code nobody holds. Play already tried it as a club room too.
+      return 'No club room or player has that code. Check it and try again.';
     case 'rate-limited':
       return 'Too many challenges in a row. Wait a minute and try again.';
     case 'outdated':

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { normalizeCode } from '@knightfall/core';
 import { Button, Icons, Panel } from '../../shared/ui.tsx';
-import { serverNow, useConnection } from '../../shared/battle/connection.ts';
+import { serverNow } from '../../shared/battle/connection.ts';
 import { codeProblem, formatCodeInput, outgoingMessage } from '../../shared/battle/challengeLogic.ts';
-import { dismissClubError, getClubState, joinClub, useClub } from '../../shared/battle/clubStore.ts';
+import { dismissClubError, joinRoomOrFriend, useClub } from '../../shared/battle/clubStore.ts';
 import { cancelChallenge, dismissChallengeResult, sendChallenge, useChallenges } from '../../shared/battle/store.ts';
 import type { FriendPrefs } from './friendSettings.ts';
 import { useFriendPrefs } from './useFriendPrefs.ts';
@@ -14,13 +14,12 @@ const INPUT_CLASS =
   'h-11 w-full rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-ember-400';
 
 /**
- * "Have a code?": one box for a room code or a friend's code. The two look the same, so the person picks
- * what the code is with the button instead of the app guessing.
+ * "Have a code?": one box and one Play button for a room code or a friend's code. The two look the same, so Play
+ * tries the code as a club room first and sends it as a friend challenge when no room has it.
  * `prefs` lets the Lobby pass its live friend-battle options (a second useFriendPrefs copy would go stale).
  * `bare` drops the card frame and title, for use inside another card (Home's Battle card).
  */
 export function CodeCard({ onDone, prefs: given, bare = false }: { onDone?: () => void; prefs?: FriendPrefs; bare?: boolean }) {
-  const connection = useConnection();
   const club = useClub();
   const { outgoing } = useChallenges();
   const [params] = useSearchParams();
@@ -28,25 +27,26 @@ export function CodeCard({ onDone, prefs: given, bare = false }: { onDone?: () =
   const prefs = given ?? ownPrefs;
   // `/battle?club=CODE` or `?challenge=CODE` prefills the box; the player still presses the button.
   const [input, setInput] = useState(() => formatCodeInput(params.get('club') ?? params.get('challenge') ?? ''));
-  const challengePrimary = !params.get('club') && !!params.get('challenge');
+  const fromChallengeLink = !params.get('club') && !!params.get('challenge');
   useNow(250, outgoing.kind === 'waiting');
 
   const problem = codeProblem(input);
   const typed = normalizeCode(input).length;
   const message = outgoingMessage(outgoing, serverNow());
   const challenging = outgoing.kind === 'waiting' || outgoing.kind === 'sending';
-  const joinBusy = club.pending !== null || challenging;
-  const challengeBusy = challenging || club.pending !== null || connection.moved;
-
-  const join = async () => {
-    if (problem || joinBusy) return;
-    await joinClub(input);
-    if (!getClubState().error) onDone?.();
-  };
+  // A device whose code moved elsewhere can still join a room; sendChallenge explains why it cannot challenge.
+  const busy = challenging || club.pending !== null;
   const challenge = () => {
-    if (problem || challengeBusy) return;
     sendChallenge(input, prefs.settings, prefs.series);
     onDone?.();
+  };
+  // One button for both kinds of code: a club room first, and if no room has it, a friend's code.
+  const play = async () => {
+    if (problem || busy) return;
+    if (fromChallengeLink) return challenge();
+    const r = await joinRoomOrFriend(input);
+    if (r === 'joined') onDone?.();
+    else if (r === 'friend') challenge();
   };
 
   const Frame = bare ? 'div' : Panel;
@@ -57,8 +57,7 @@ export function CodeCard({ onDone, prefs: given, bare = false }: { onDone?: () =
         className="flex flex-col gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          if (challengePrimary) challenge();
-          else void join();
+          void play();
         }}
       >
         <label htmlFor="battle-code" className="text-xs font-semibold text-ink-400">
@@ -93,26 +92,9 @@ export function CodeCard({ onDone, prefs: given, bare = false }: { onDone?: () =
             </Button>
           </div>
         ) : (
-          <div className="flex gap-2">
-            <Button
-              type={challengePrimary ? 'button' : 'submit'}
-              variant={challengePrimary ? 'secondary' : 'primary'}
-              className="min-h-11 flex-1"
-              disabled={!!problem || joinBusy}
-              onClick={challengePrimary ? () => void join() : undefined}
-            >
-              {club.pending === 'join' ? 'Joining…' : 'Join room'}
-            </Button>
-            <Button
-              type={challengePrimary ? 'submit' : 'button'}
-              variant={challengePrimary ? 'primary' : 'secondary'}
-              className="min-h-11 flex-1"
-              disabled={!!problem || challengeBusy}
-              onClick={challengePrimary ? undefined : challenge}
-            >
-              Challenge
-            </Button>
-          </div>
+          <Button type="submit" variant="primary" className="min-h-11 w-full" disabled={!!problem || busy}>
+            {club.pending === 'join' ? 'Checking the code…' : 'Play'}
+          </Button>
         )}
       </form>
       {outgoing.kind === 'result' && message && (

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_BATTLE_SETTINGS, normalizeCode, isValidCode, type BattleSettings } from '@knightfall/core';
 import { db, defaults, getKV, KEYS } from '../db.ts';
 import { getPlayerName } from '../profile.ts';
-import { CLUB_NO_ANSWER_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubReducer, clubRecord, initialClubState, raceKey, type ClubAction, type ClubUiState } from '../../features/battle/clubLogic.ts';
+import { CLUB_NO_ANSWER_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubReducer, clubRecord, initialClubState, raceKey, tryAsFriendCode, type ClubAction, type ClubUiState } from '../../features/battle/clubLogic.ts';
 import * as conn from './connection.ts';
 import { WELCOME_TIMEOUT_MS } from './connectionLogic.ts';
 
@@ -19,6 +19,8 @@ let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 const REJOIN_WINDOW_MS = 55_000;
 let rejoinDeadline: ReturnType<typeof setTimeout> | null = null;
 let rejoinAnswer: ReturnType<typeof setTimeout> | null = null;
+/** The server's reason for the last `club-error`, for joinRoomOrFriend. */
+let lastReason: string | null = null;
 
 function dispatch(a: ClubAction): void {
   const next = clubReducer(state, a);
@@ -84,6 +86,7 @@ function onEvent(ev: conn.ConnEvent): void {
   }
   if (ev.msg.type !== 'club-state' && ev.msg.type !== 'club-error') return;
   if (ev.msg.type === 'club-error' && state.reconnecting) return dispatch({ type: 'rejoin-failed' });
+  if (ev.msg.type === 'club-error') lastReason = ev.msg.reason;
   dispatch({ type: 'server', msg: ev.msg });
   saveRace();
 }
@@ -144,6 +147,29 @@ export function joinClub(raw: string): Promise<void> {
     return Promise.resolve();
   }
   return request('join', { type: 'club-join', code });
+}
+
+/**
+ * The code box's Play button: join the room with this code and wait for the answer. 'friend' means no room has the
+ * code (that error is cleared again), so the caller sends it as a friend's code. 'failed' leaves the error on screen.
+ */
+export async function joinRoomOrFriend(raw: string): Promise<'joined' | 'friend' | 'failed'> {
+  lastReason = null;
+  await joinClub(raw);
+  await new Promise<void>((resolve) => {
+    if (!state.pending) return resolve();
+    const off = subscribe(() => {
+      if (state.pending) return;
+      off();
+      resolve();
+    });
+  });
+  if (state.room) return 'joined';
+  if (state.error && tryAsFriendCode(lastReason, conn.getSnapshot().serverCaps)) {
+    dispatch({ type: 'clear-error' });
+    return 'friend';
+  }
+  return 'failed';
 }
 
 export function leaveClub(): void {

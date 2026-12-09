@@ -338,10 +338,10 @@ export async function chooseFriendSettings(page: Page, choice: FriendChoice): Pr
   if (choice.series) await pick('Series', choice.series);
 }
 
-/** Type a friend's code into the "Have a code?" box and press Challenge. */
+/** Type a friend's code into the "Have a code?" box and press Play (no room has the code, so it goes out as a challenge). */
 export async function sendChallenge(page: Page, code: string): Promise<void> {
   await page.getByLabel('Enter a code').fill(code);
-  await page.getByRole('button', { name: 'Challenge', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Play', exact: true }).first().click();
 }
 
 /** The invitation card. */
@@ -373,9 +373,9 @@ export function lobbyRating(page: Page): Locator {
   return page.getByText('Battle rating', { exact: true }).locator('xpath=following-sibling::div[1]');
 }
 
-/** Open the share link `/battle?club=CODE` and press Join. */
+/** Open the share link `/battle?club=CODE` and press Play. */
 export async function joinClubByLink(p: Player, code: string): Promise<void> {
   await p.page.goto(`/battle?club=${code.replace('-', '')}`);
   await expect(p.page.getByLabel('Enter a code')).toHaveValue(code);
-  await p.page.getByRole('button', { name: 'Join room', exact: true }).click();
+  await p.page.getByRole('button', { name: 'Play', exact: true }).click();
 }

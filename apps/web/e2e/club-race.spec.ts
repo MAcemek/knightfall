@@ -29,9 +29,13 @@ test('club race: lobby, same puzzles, live ranking, a late joiner, results and a
   const anaRow = ben.page.getByTestId('club-ranking').getByRole('listitem').filter({ hasText: 'Ana' });
   await expect(anaRow.locator(':scope > span').last()).toHaveText('1');
 
-  // Cai arrives mid-race: a spectator until the next one.
+  // Cai arrives mid-race and types the room code himself: Play finds the room, and he spectates until the next race.
   const cai = await open('Cai');
-  await joinClubByLink(cai, code);
+  await cai.page.getByLabel('Enter a code').fill('ZZZ-ZZ9');
+  await cai.page.getByRole('button', { name: 'Play', exact: true }).click();
+  await expect(cai.page.getByText('No club room or player has that code.')).toBeVisible();
+  await cai.page.getByLabel('Enter a code').fill(code);
+  await cai.page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect(cai.page.getByText('A race is in progress')).toBeVisible();
 
   // Ana strikes out (locked, the race goes on because Ben still plays), then Ben does: the race is over.

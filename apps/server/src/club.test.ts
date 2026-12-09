@@ -181,6 +181,22 @@ describe('ClubRegistry race', () => {
     expect(club.players()[0].id).toBe('late');
   });
 
+  it('a racer who left cannot come back for a fresh start in the same race, only in the next one', () => {
+    const t = make();
+    const club = t.reg.create({ ...p('h'), code: 'HHH222' }, DEFAULT_BATTLE_SETTINGS);
+    t.reg.join('AAAAAA', { ...p('x'), code: 'XXX222' });
+    t.reg.start('h');
+    t.advance(3000);
+    t.reg.tick();
+    for (let i = 1; i <= 3; i++) solve(t.reg, 'x', 0, i);
+    t.reg.leave('x');
+    t.reg.join('AAAAAA', { ...p('x2'), code: 'XXX222' }, true);
+    expect(club.players().map((m) => m.id)).toEqual(['h']);
+    for (let i = 1; i <= 3; i++) solve(t.reg, 'h', 0, i);
+    expect(t.reg.newRace('h').ok).toBe(true);
+    expect(club.players().map((m) => m.id)).toEqual(['h', 'x2']);
+  });
+
   it('after the race has ended, even such a joiner waits for the next race', () => {
     const { reg, club } = racing();
     for (const id of ['h', 'a', 'b']) for (let i = 1; i <= 3; i++) solve(reg, id, 0, i);

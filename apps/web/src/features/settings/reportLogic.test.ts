@@ -21,6 +21,19 @@ describe('deviceLabel', () => {
   });
 });
 
+describe('deviceLabel with client hints', () => {
+  // Chrome on Android freezes the version at 10 and the model at "K" in the user agent; the hints have the real ones.
+  const REDUCED = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+  it('uses the real Android version and model when Chrome gives them', () => {
+    expect(deviceLabel(REDUCED, 5, { platformVersion: '14.0.0', model: 'Pixel 7' })).toBe('Android 14 (Pixel 7)');
+    expect(deviceLabel(REDUCED, 5, { platformVersion: '15.0.0', model: '' })).toBe('Android 15');
+  });
+  it('falls back to the user agent without hints', () => {
+    expect(deviceLabel(REDUCED, 5)).toBe('Android 10');
+    expect(deviceLabel(REDUCED, 5, {})).toBe('Android 10');
+  });
+});
+
 describe('browserLabel', () => {
   it('names the browser, and an app that opened the link in its own browser', () => {
     expect(browserLabel(IPHONE_SAFARI)).toBe('Safari');

@@ -3,11 +3,18 @@
  * them (the app itself sends nothing). Pure, no DOM: Settings passes in what it reads from the browser.
  */
 
+/** Chrome's user-agent client hints (navigator.userAgentData), asked for ahead of time since they come back async. */
+export interface UaHints {
+  platformVersion?: string;
+  model?: string;
+}
+
 export interface ReportInfo {
   build: string;
   at: Date;
   userAgent: string;
   maxTouchPoints: number;
+  hints?: UaHints;
   /** Opened from the home screen (display-mode: standalone). */
   installed: boolean;
   screen: { width: number; height: number };
@@ -17,13 +24,17 @@ export interface ReportInfo {
 }
 
 /** iPhone, iPad, Android, Mac, Windows… with the OS version where the browser tells it. */
-export function deviceLabel(ua: string, maxTouchPoints: number): string {
+export function deviceLabel(ua: string, maxTouchPoints: number, hints: UaHints = {}): string {
   const ios = /iPhone OS (\d+)_(\d+)/.exec(ua);
   if (/iPhone/.test(ua)) return ios ? `iPhone (iOS ${ios[1]}.${ios[2]})` : 'iPhone';
   // iPads ask for desktop pages and say "Macintosh", but have a touch screen.
   if (/iPad/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1)) return 'iPad';
   const android = /Android (\d+(?:\.\d+)?)/.exec(ua);
-  if (android) return `Android ${android[1]}`;
+  if (android) {
+    // Chrome reports every Android phone as "Android 10; K" now: the client hints carry the real version and model.
+    const version = hints.platformVersion ? hints.platformVersion.split('.')[0] : android[1];
+    return hints.model ? `Android ${version} (${hints.model})` : `Android ${version}`;
+  }
   if (/Macintosh/.test(ua)) return 'Mac';
   if (/Windows/.test(ua)) return 'Windows';
   if (/CrOS/.test(ua)) return 'Chromebook';
@@ -66,7 +77,7 @@ export function problemReport(i: ReportInfo): string {
     '---',
     `Version: ${i.build}`,
     `Time: ${time}`,
-    `Device: ${deviceLabel(i.userAgent, i.maxTouchPoints)} · ${browserLabel(i.userAgent)} · ${i.installed ? 'installed app' : 'browser tab'}`,
+    `Device: ${deviceLabel(i.userAgent, i.maxTouchPoints, i.hints)} · ${browserLabel(i.userAgent)} · ${i.installed ? 'installed app' : 'browser tab'}`,
     `Screen: ${i.screen.width}×${i.screen.height}`,
     `Internet: ${i.online ? 'online' : 'offline'} · battle server ${i.server}`,
     `Browser: ${i.userAgent}`,

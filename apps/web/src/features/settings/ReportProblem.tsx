@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useConnection } from '../../shared/battle/connection.ts';
 import { useInstall } from '../../shared/pwa/install.ts';
 import { toast } from '../../shared/toast.tsx';
 import { Button, Panel } from '../../shared/ui.tsx';
-import { problemReport } from './reportLogic.ts';
+import { problemReport, type UaHints } from './reportLogic.ts';
+
+type UaData = { getHighEntropyValues?: (keys: string[]) => Promise<UaHints> };
 
 /**
  * "Report a problem": hands a report of the app version and the device to the share sheet (or the clipboard), so the
@@ -13,6 +15,15 @@ export function ReportProblem() {
   const { status } = useConnection();
   const { view } = useInstall();
   const [manual, setManual] = useState<string | null>(null);
+  const [hints, setHints] = useState<UaHints>({});
+  // Asked for now, not on the tap: anything awaited before navigator.share loses Safari's tap permission.
+  useEffect(() => {
+    const data = (navigator as Navigator & { userAgentData?: UaData }).userAgentData;
+    data?.getHighEntropyValues?.(['platformVersion', 'model']).then(
+      (v) => setHints({ platformVersion: v.platformVersion, model: v.model }),
+      () => {},
+    );
+  }, []);
 
   const report = async () => {
     const text = problemReport({
@@ -20,6 +31,7 @@ export function ReportProblem() {
       at: new Date(),
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints,
+      hints,
       installed: view === 'installed',
       screen: { width: window.screen.width, height: window.screen.height },
       online: navigator.onLine,

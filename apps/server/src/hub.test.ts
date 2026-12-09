@@ -694,6 +694,19 @@ describe('club rooms', () => {
     expect(sa.startsAt).toBe(sh.startsAt);
   });
 
+  it("a code that is no room changes nothing else: the app's one Play button tries every code as a room first", () => {
+    const hub = newHub();
+    const a = connect(hub, 'Ann', 1200, { caps: NEW });
+    const b = connect(hub, 'Ben', 1200, { caps: NEW });
+    const id = invite(hub, a, b);
+    // Ben types Ann's friend code instead of tapping Accept: the room lookup fails, Ann's challenge is still open.
+    join(hub, b, code(a));
+    expect(last(b, 'club-error')).toMatchObject({ reason: 'Room not found' });
+    expect(statuses(a)).toEqual(['sent']);
+    hub.handle(b.s, { type: 'challenge-respond', id, accept: true });
+    expect(last(a, 'matched')).toBeTruthy();
+  });
+
   it('unknown codes get club-error', () => {
     const hub = newHub();
     const a = connect(hub, 'Ann', 1200, { caps: NEW });

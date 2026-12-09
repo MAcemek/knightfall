@@ -621,8 +621,12 @@ export class BattleHub {
   }
 
   private clubJoin(s: Session, rawCode: unknown) {
+    const code = normalizeCode(typeof rawCode === 'string' ? rawCode : '');
     const here = this.clubs.clubOf(s.id);
-    if (here && here.code === normalizeCode(typeof rawCode === 'string' ? rawCode : '')) return this.afterClub(here, true);
+    if (here && here.code === code) return this.afterClub(here, true);
+    // The app's Play button tries every code as a room first: a friend's code must not cancel invitations, leave the
+    // queue or a finished battle on the way (clubReady does all that), since the app sends it as a challenge next.
+    if (!this.clubs.get(code)) return s.send({ type: 'club-error', reason: 'Room not found' });
     if (!this.clubReady(s)) return;
     this.leaveClub(s.id);
     const r = this.clubs.join(rawCode, this.clubJoiner(s), s.caps.has('late-join'));

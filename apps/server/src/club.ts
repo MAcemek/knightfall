@@ -63,6 +63,8 @@ export class Club {
   endsAt?: number;
   hostId: string;
   readonly members = new Map<string, ClubMember>();
+  /** Friend codes of everyone who raced the current race: one who left it may watch, but not start it over. */
+  readonly racedThisRace = new Set<string>();
   lastActivity: number;
   private lastBroadcast = -Infinity;
   private dirty = true;
@@ -267,7 +269,8 @@ export class ClubRegistry {
 
   /**
    * Join by code. During the countdown or a race a newcomer whose app `racesLate` (the 'late-join' cap) races it from
-   * puzzle 1 with the time left; others, and anyone joining after the end, wait as spectators for the next one.
+   * puzzle 1 with the time left; others, anyone joining after the end, and a racer who left this race and comes
+   * back (no fresh start) wait as spectators for the next one.
    * The caller leaves the previous club first. A player whose friend code is already a member (their old connection dropped) takes that seat back
    * with score and spectator flag kept; `replaced` is then the old session id.
    */
@@ -287,7 +290,10 @@ export class ClubRegistry {
     }
     const phaseChanged = club.advance(now);
     if (club.members.size >= this.maxPlayers) return { ok: false, reason: 'Room is full' };
-    club.addMember(p, club.phase === 'ended' || (club.phase !== 'lobby' && !racesLate));
+    const racing = club.phase === 'countdown' || club.phase === 'playing';
+    const raced = !!p.code && club.racedThisRace.has(p.code);
+    club.addMember(p, club.phase === 'ended' || (racing && (!racesLate || raced)));
+    if (racing && racesLate && !raced && p.code) club.racedThisRace.add(p.code);
     club.lastActivity = now;
     this.byMember.set(p.id, code);
     return { ok: true, club, phaseChanged };
@@ -319,6 +325,8 @@ export class ClubRegistry {
     club.startsAt = now + this.countdownMs;
     club.endsAt = club.startsAt + club.settings.durationMs;
     club.phase = 'countdown';
+    club.racedThisRace.clear();
+    for (const m of club.members.values()) if (m.code) club.racedThisRace.add(m.code);
     club.lastActivity = now;
     club.touch();
     return { ok: true, club, phaseChanged: true };
@@ -333,6 +341,7 @@ export class ClubRegistry {
     if (club.phase !== 'ended') return { ok: false, reason: 'The race is not over yet' };
     for (const m of club.members.values()) Object.assign(m, { solved: 0, strikes: 0, reachedAt: null, spectator: false });
     club.phase = 'lobby';
+    club.racedThisRace.clear();
     club.seed = club.startsAt = club.endsAt = undefined;
     club.lastActivity = this.now();
     club.touch();

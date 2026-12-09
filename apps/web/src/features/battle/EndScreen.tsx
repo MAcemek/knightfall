@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { burstAt, confetti, FloatingDelta, haptic, PALETTES, sfx, TickerNumber } from '../../shared/fx/index.ts';
 import { Button, Icons, Panel, Pill } from '../../shared/ui.tsx';
-import { SERIES_NEXT_GAME_MS, seriesAfter, seriesText, type BattleState, type EndInfo, type MatchInfo } from './battleState.ts';
+import { challengeAgain, SERIES_NEXT_GAME_MS, seriesAfter, seriesText, type BattleState, type EndInfo, type MatchInfo } from './battleState.ts';
 import { Kbd } from './Lobby.tsx';
 import { PuzzleChips } from './PuzzleChips.tsx';
 import { Reactions } from './Reactions.tsx';
@@ -25,7 +25,7 @@ function reasonText(end: EndInfo): string {
     case 'claimed':
       return 'Win claimed — your opponent was out of lives';
     case 'resigned':
-      return 'You resigned';
+      return end.result === 'win' ? 'Your opponent resigned' : 'You resigned';
   }
 }
 
@@ -84,8 +84,11 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
     return () => window.removeEventListener('keydown', onKey);
   }, [onRematch, onNewOpponent, onLobby, running]);
 
-  const rematchLabel =
-    state.rematch === 'requested' ? 'Waiting for opponent…' : state.rematch === 'offered' ? 'Opponent wants a rematch!' : state.rematch === 'unavailable' ? 'Rematch unavailable' : 'Rematch';
+  // A friend can always be played again: once the rematch runs out, the button sends a new challenge instead.
+  const again = challengeAgain(state) !== null;
+  const rematchLabel = again
+    ? 'Challenge again'
+    : state.rematch === 'requested' ? 'Waiting for opponent…' : state.rematch === 'offered' ? 'Opponent wants a rematch!' : state.rematch === 'unavailable' ? 'Rematch unavailable' : 'Rematch';
 
   return (
     <div className="mx-auto w-full max-w-2xl">
@@ -104,7 +107,7 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
           <div className="mt-1 text-sm font-semibold text-ink-400">{reasonText(end)}</div>
           {series && (
             <div className="mt-2 rounded-xl bg-ink-800/70 px-4 py-2 text-sm font-bold text-ink-100" role="status" data-testid="series-line">
-              {seriesText(series, end.reason, nextIn)}
+              {seriesText(series, end.reason, nextIn, end.result)}
             </div>
           )}
 
@@ -151,7 +154,7 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
                 <Button
                   variant={state.rematch === 'offered' ? 'good' : 'primary'}
                   onClick={onRematch}
-                  disabled={state.rematch === 'requested' || state.rematch === 'unavailable'}
+                  disabled={state.rematch === 'requested' || (state.rematch === 'unavailable' && !again)}
                   className={`max-sm:col-span-2 ${state.rematch === 'offered' ? 'animate-pulse' : ''}`}
                 >
                   {state.rematch === 'requested' ? <Spinner /> : Icons.retry('h-4 w-4')}

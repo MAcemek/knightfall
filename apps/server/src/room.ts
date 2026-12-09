@@ -50,6 +50,7 @@ export class Room {
   private timer: ReturnType<typeof setTimeout> | null = null;
   /** When each player's last accepted result arrived (null before the first). */
   private leaverIndex = -1;
+  private resigned = false;
   private readonly extras?: [MatchedExtras, MatchedExtras];
   private readonly onEnd?: (room: Room) => void;
   private readonly countdownMs: number;
@@ -113,6 +114,14 @@ export class Room {
     if (!canClaim(this.scores[i], this.scores[1 - i], this.players[1 - i].isBot)) return false;
     this.finish('claimed');
     return true;
+  }
+
+  /** A player gave up mid-game: the other one wins, and both stay in the room (rematch, reactions). */
+  resign(playerId: string): void {
+    const i = this.indexOf(playerId);
+    if (i === -1 || this.ended) return;
+    this.resigned = true;
+    this.finish('opponent-left', i);
   }
 
   /** A player left mid-game: the other one wins. After the end it only marks them as departed. */
@@ -181,6 +190,6 @@ export class Room {
     const you = { ...this.scores[i] };
     const opponent = { ...this.scores[1 - i] };
     const result = this.leaverIndex !== -1 ? 'win' : resultFor(you, opponent);
-    return { type: 'end', result, reason: this.endReason!, you, opponent };
+    return { type: 'end', result, reason: this.endReason!, you, opponent, ...(this.resigned ? { resigned: true as const } : {}) };
   }
 }

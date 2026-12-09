@@ -67,6 +67,9 @@ describe('reconnect', () => {
     expect(SERVER_CAPS).toContain('reconnect');
     expect(CLIENT_CAPS).toContain('reconnect');
   });
+  it("announces 'resign' (a resigner stays on the end screen; older servers only know 'leave')", () => {
+    expect(SERVER_CAPS).toContain('resign');
+  });
   it('round-trips a resuming hello and the resume fields of matched', () => {
     const hello: ClientMessage = { type: 'hello', player: { name: 'A', rating: 1200 }, code: 'ABCDEF', token: 't', caps: ['reconnect'], resume: 'room-1' };
     expect(decode<ClientMessage>(encode(hello))).toEqual(hello);

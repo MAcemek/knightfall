@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures.ts';
 import {
-  backToLobby, chooseFriendSettings, countdown, expectPlaying, expectPuzzle, friendCode, invitation, lobbyRating, mark, missPuzzle, pillText,
+  backToLobby, blip, chooseFriendSettings, countdown, expectPlaying, expectPuzzle, friendCode, invitation, lobbyRating, mark, missPuzzle, pillText,
   puzzleAt, sendChallenge, solvePuzzle, waitForMessage,
 } from './helpers.ts';
 
@@ -135,8 +135,8 @@ test('best of 3: the series score is kept and the next game starts by itself wit
   await expect(ben.page.getByText('Defeat')).toBeVisible();
   await expect(ben.page.getByTestId('series-line')).toHaveText('You left the series at 0–2');
   await expect(ana.page.getByText('Victory!')).toBeVisible();
-  await expect(ana.page.getByText('Your opponent left the battle')).toBeVisible();
-  await expect(ana.page.getByTestId('series-line')).toHaveText('Your opponent left · series ended 2–0');
+  await expect(ana.page.getByText('Your opponent resigned', { exact: true })).toBeVisible();
+  await expect(ana.page.getByTestId('series-line')).toHaveText('Your opponent resigned · series ended 2–0');
 
   // And no third game follows: wait out the pause the server uses between games.
   const anaEnd = mark(ana);
@@ -170,4 +170,60 @@ test('a declined challenge says so, and an opponent who leaves mid-game hands yo
   await expect(ana.page.getByText('Friend battle. Your battle rating is unchanged.')).toBeVisible();
   await backToLobby(ana.page);
   await expect(lobbyRating(ana.page)).toHaveText('1200');
+});
+
+test('the end screen survives a dropped connection, a turned-down rematch says so, and a friend can always be challenged again', async ({ open }) => {
+  const ana = await open('Ana');
+  const ben = await open('Ben');
+  const anaSince = mark(ana);
+  await sendChallenge(ben.page, await friendCode(ana));
+  await invitation(ana.page).getByRole('button', { name: 'Accept' }).click();
+  const matched = await waitForMessage(ana, 'matched', { since: anaSince });
+  await expectPlaying(ana, ben);
+  const puzzles = [0, 1, 2].map((i) => puzzleAt(matched.seed, i, 'normal'));
+  await expectPuzzle(ana.page, 0, puzzles[0]);
+  await solvePuzzle(ana.page, puzzles[0]);
+  await expect(ben.page.getByTestId('opp-score')).toHaveText('1');
+  for (let i = 0; i < 3; i++) {
+    await expectPuzzle(ben.page, i, puzzles[i]);
+    await missPuzzle(ben.page, puzzles[i], { ends: i === 2 });
+  }
+  await expect(ana.page.getByText('Victory!')).toBeVisible();
+  await expect(ben.page.getByText('Defeat')).toBeVisible();
+
+  // Ben's phone locks for a few seconds on the end screen; Ana asks for a rematch meanwhile.
+  const benSince = mark(ben);
+  await blip(ben, 4000, async () => {
+    await ana.page.getByRole('button', { name: 'Rematch' }).click();
+  });
+  await waitForMessage(ben, 'rematch-offered', { since: benSince });
+  await expect(ben.page.getByRole('button', { name: 'Opponent wants a rematch!' })).toBeVisible();
+
+  // Reactions reach both sides after the reconnect.
+  await ana.page.getByRole('button', { name: 'Send GG' }).click();
+  await expect(ben.page.getByTestId('reaction-bubble').filter({ hasText: 'Ana: GG' })).toBeVisible();
+  await ben.page.getByRole('button', { name: 'Send GG' }).click();
+  await expect(ana.page.getByTestId('reaction-bubble').filter({ hasText: 'Ben: GG' })).toBeVisible();
+
+  // Ben goes back to the lobby instead: Ana is told he turned it down, and can challenge him again.
+  await backToLobby(ben.page);
+  await expect(ana.page.getByText('Ben declined the rematch.')).toBeVisible();
+  await ana.page.getByRole('button', { name: 'Challenge again' }).click();
+  await expect(invitation(ben.page)).toContainText('Ana');
+  await invitation(ben.page).getByRole('button', { name: 'Accept' }).click();
+  await expectPlaying(ana, ben);
+
+  // Ben resigns this one: he stays on his end screen, so reactions and the rematch still work both ways.
+  await ben.page.getByRole('button', { name: 'Resign' }).click();
+  await ben.page.getByRole('button', { name: 'Resign', exact: true }).last().click();
+  await expect(ben.page.getByText('You resigned')).toBeVisible();
+  await expect(ana.page.getByText('Your opponent resigned', { exact: true })).toBeVisible();
+  await ben.page.getByRole('button', { name: 'Send GG' }).click();
+  await expect(ana.page.getByTestId('reaction-bubble').filter({ hasText: 'Ben: GG' })).toBeVisible();
+  await ana.page.getByRole('button', { name: 'Send GG' }).click();
+  await expect(ben.page.getByTestId('reaction-bubble').filter({ hasText: 'Ana: GG' })).toBeVisible();
+  await ana.page.getByRole('button', { name: 'Rematch' }).click();
+  await expect(ben.page.getByRole('button', { name: 'Opponent wants a rematch!' })).toBeVisible();
+  await ben.page.getByRole('button', { name: 'Opponent wants a rematch!' }).click();
+  await expectPlaying(ana, ben);
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BATTLE_RECONNECT_MS, type BattleSettings, type ServerMessage } from '@knightfall/core';
+import { BATTLE_RECONNECT_MS, BATTLE_REMATCH_WINDOW_MS, type BattleSettings, type ServerMessage } from '@knightfall/core';
 import { BattleHub, Session } from './hub.ts';
 
 type Client = { s: Session; inbox: ServerMessage[] };
@@ -207,6 +207,123 @@ describe('reconnect grace (1v1)', () => {
     hub.disconnect(a.s);
     hub.handle(a.s, { type: 'progress', index: 1, solved: 2, strikes: 0 }); // a late frame of the dead socket
     expect(ofType(b, 'opponent-progress')).toHaveLength(1);
+  });
+});
+
+describe('the end screen survives a dropped connection (phone locked, app switched)', () => {
+  /** A battle played to the end on time. */
+  function ended() {
+    const t = match();
+    vi.advanceTimersByTime(180_000);
+    expect(last(t.a, 'end')).toBeTruthy();
+    return t;
+  }
+
+  it('the seat is held: the opponent is not told that Ann left, and can still ask for a rematch', () => {
+    const { hub, a, b } = ended();
+    hub.disconnect(a.s);
+    vi.advanceTimersByTime(BATTLE_RECONNECT_MS + 1000);
+    expect(ofType(b, 'opponent-left')).toEqual([]);
+    hub.handle(b.s, { type: 'rematch' });
+    expect(ofType(b, 'opponent-left')).toEqual([]);
+  });
+
+  it("coming back takes the seat again and hears the rematch asked meanwhile; accepting starts the next game", () => {
+    const { hub, a, b, roomId } = ended();
+    hub.disconnect(a.s);
+    vi.advanceTimersByTime(5000);
+    hub.handle(b.s, { type: 'rematch' });
+    const a2 = comeBack(hub, a, roomId);
+    // The result again (the app ignores it when it already shows this end screen), then the rematch request.
+    expect(a2.inbox.map((m) => m.type)).toEqual(['welcome', 'matched', 'start', 'end', 'rematch-offered']);
+    hub.handle(a2.s, { type: 'rematch' });
+    expect(last(a2, 'matched')!.roomId).not.toBe(roomId);
+    expect(ofType(b, 'matched')).toHaveLength(2);
+  });
+
+  it('both asked while Ann is away: the next game waits for her and starts when she is back', () => {
+    const { hub, a, b, roomId } = ended();
+    hub.handle(a.s, { type: 'rematch' });
+    hub.disconnect(a.s);
+    hub.handle(b.s, { type: 'rematch' });
+    expect(ofType(b, 'matched')).toHaveLength(1);
+    const a2 = comeBack(hub, a, roomId);
+    expect(ofType(b, 'matched')).toHaveLength(2);
+    expect(last(a2, 'matched')!.roomId).toBe(last(b, 'matched')!.roomId);
+    expect(last(a2, 'matched')!.roomId).not.toBe(roomId);
+  });
+
+  it('a rematch Ann asked for before the drop still counts after she is back', () => {
+    const { hub, a, b, roomId } = ended();
+    hub.handle(a.s, { type: 'rematch' });
+    hub.disconnect(a.s);
+    comeBack(hub, a, roomId);
+    hub.handle(b.s, { type: 'rematch' });
+    expect(ofType(b, 'matched')).toHaveLength(2);
+  });
+
+  it('reactions reach a player who came back', () => {
+    const { hub, a, b, roomId } = match({ capsA: [...RECONNECT, 'react'], capsB: [...RECONNECT, 'react'] });
+    vi.advanceTimersByTime(180_000);
+    hub.disconnect(a.s);
+    const a2 = comeBack(hub, a, roomId, [...RECONNECT, 'react']);
+    hub.handle(b.s, { type: 'react', reaction: 'gg' });
+    expect(last(a2, 'reaction')).toMatchObject({ reaction: 'gg', from: 'Bob' });
+    vi.advanceTimersByTime(5000);
+    hub.handle(a2.s, { type: 'react', reaction: 'clap' });
+    expect(last(b, 'reaction')).toMatchObject({ reaction: 'clap', from: 'Ann' });
+  });
+
+  it('nobody back by the end of the rematch window: the opponent is told then', () => {
+    const { hub, a, b } = ended();
+    hub.disconnect(a.s);
+    vi.advanceTimersByTime(BATTLE_REMATCH_WINDOW_MS + 1000);
+    expect(last(b, 'opponent-left')).toEqual({ type: 'opponent-left' });
+  });
+
+  it('choosing a new opponent instead of the rematch is a decline, and the opponent is told so', () => {
+    const { hub, a, b } = ended();
+    hub.handle(a.s, { type: 'rematch' });
+    hub.handle(b.s, { type: 'queue', player: { name: 'Bob', rating: 1200 } });
+    expect(last(a, 'opponent-left')).toEqual({ type: 'opponent-left', declined: true });
+  });
+
+  it('a rematch from a connection that is in no room is answered (the app would wait forever otherwise)', () => {
+    const { hub, a } = ended();
+    hub.disconnect(a.s);
+    vi.advanceTimersByTime(BATTLE_REMATCH_WINDOW_MS + 1000);
+    const a2 = comeBack(hub, a, undefined);
+    hub.handle(a2.s, { type: 'rematch' });
+    expect(last(a2, 'opponent-left')).toBeTruthy();
+  });
+
+  it('a resign ends the game but keeps the resigner in the room: reactions and the rematch still work', () => {
+    const caps = [...RECONNECT, 'react'];
+    const { hub, a, b } = match({ capsA: caps, capsB: caps });
+    hub.handle(a.s, { type: 'resign' });
+    expect(last(b, 'end')).toMatchObject({ result: 'win', reason: 'opponent-left', resigned: true });
+    expect(ofType(a, 'end')).toEqual([]);
+    hub.handle(b.s, { type: 'react', reaction: 'gg' });
+    expect(last(a, 'reaction')).toMatchObject({ reaction: 'gg' });
+    hub.handle(a.s, { type: 'react', reaction: 'clap' });
+    expect(last(b, 'reaction')).toMatchObject({ reaction: 'clap' });
+    hub.handle(b.s, { type: 'rematch' });
+    expect(last(a, 'rematch-offered')).toBeTruthy();
+    hub.handle(a.s, { type: 'rematch' });
+    expect(ofType(a, 'matched')).toHaveLength(2);
+  });
+
+  it('a resign after the end, or from nobody in a room, changes nothing', () => {
+    const { hub, a, b } = ended();
+    hub.handle(a.s, { type: 'resign' });
+    expect(ofType(b, 'end')).toHaveLength(1);
+    const lone = connect(hub, 'Cal');
+    hub.handle(lone.s, { type: 'resign' });
+    expect(lone.inbox.map((m) => m.type)).toEqual(['welcome']);
+  });
+
+  it('gives a minute to decide on a rematch', () => {
+    expect(BATTLE_REMATCH_WINDOW_MS).toBe(60_000);
   });
 });
 

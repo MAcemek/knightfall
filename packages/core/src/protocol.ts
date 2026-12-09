@@ -43,8 +43,9 @@ export const CLIENT_CAPS = ['settings', 'club', 'reconnect', 'react', 'late-join
  * Features this server supports, announced in `welcome` (an older server sends none).
  * 'reconnect': a 1v1 seat is held for BATTLE_RECONNECT_MS after a socket drop, a `hello` with `resume` takes it
  * back, and a club member who joins again with the same friend code gets their place back.
+ * 'resign': the server understands `resign` (the resigner stays in the room for the rematch and reactions).
  */
-export const SERVER_CAPS = ['settings', 'club', 'reconnect', 'react'] as const;
+export const SERVER_CAPS = ['settings', 'club', 'reconnect', 'react', 'resign'] as const;
 /** Quick reactions (both sides need the 'react' cap). */
 export const REACTIONS = ['gg', 'clap', 'fire', 'wow', 'oops'] as const;
 export type ReactionId = (typeof REACTIONS)[number];
@@ -61,7 +62,7 @@ export const CLUB_MAX_PLAYERS = 30;
 /** A club room with no activity this long is closed. */
 export const CLUB_IDLE_MS = 30 * 60 * 1000;
 /** Both players must send 'rematch' within this window after the end. */
-export const BATTLE_REMATCH_WINDOW_MS = 20_000;
+export const BATTLE_REMATCH_WINDOW_MS = 60_000;
 /** A friend challenge stays open this long before it expires. */
 export const BATTLE_CHALLENGE_TTL_MS = 60_000;
 /**
@@ -101,6 +102,11 @@ export type ClientMessage =
   | { type: 'rematch' }
   /** Leave the current room. Mid-game the opponent wins ('opponent-left'); the leaver gets no 'end' message. */
   | { type: 'leave' }
+  /**
+   * Give up mid-game: the opponent wins ('opponent-left' with `resigned`) and gets the 'end'; the resigner gets none
+   * but stays in the room, so the rematch and reactions still work. Only to servers with the 'resign' cap.
+   */
+  | { type: 'resign' }
   /** End the battle early as the winner: allowed vs a bot that is out of strikes while you are ahead. */
   | { type: 'claim' }
   | { type: 'ping' }
@@ -161,9 +167,15 @@ export type ServerMessage =
       reason: 'time' | 'strikes' | 'opponent-left' | 'claimed';
       you: BattleScore;
       opponent: BattleScore;
+      /** With 'opponent-left': the opponent resigned and is still on the end screen. Older servers never set it. */
+      resigned?: true;
     }
   | { type: 'rematch-offered' }
-  | { type: 'opponent-left' }
+  /**
+   * The opponent is gone from the end screen, so no rematch. `declined`: they chose to (back to the lobby, a new
+   * opponent, another battle) rather than lost their connection. Older servers never set it.
+   */
+  | { type: 'opponent-left'; declined?: boolean }
   | { type: 'error'; message: string }
   | { type: 'pong'; serverNow: number }
   /** Reply to 'hello' (only clients that sent hello get the messages below). */

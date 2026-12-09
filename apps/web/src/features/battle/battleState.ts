@@ -1,4 +1,5 @@
-import { BATTLE_MAX_STRIKES, BATTLE_REMATCH_WINDOW_MS, eloUpdate, type BattleScore, type BattleSettings, type PlayerInfo, type SeriesInfo, type ServerMessage } from '@knightfall/core';
+import { BATTLE_MAX_STRIKES, BATTLE_REMATCH_WINDOW_MS, DEFAULT_BATTLE_SETTINGS, eloUpdate, type BattleScore, type BattleSettings, type PlayerInfo, type SeriesInfo, type ServerMessage } from '@knightfall/core';
+import type { Series } from './friendSettings.ts';
 
 /**
  * Puzzle Battle client state machine (pure). Server messages and local events go through
@@ -144,6 +145,8 @@ function onServer(s: BattleState, msg: ServerMessage, me: PlayerInfo): BattleSta
     case 'queued':
       return s.phase === 'searching' ? { ...s, queuePosition: msg.position } : s;
     case 'matched':
+      // The repeat of the game this end screen already shows (a reconnect after the end): nothing new.
+      if (isResumeOfFinished(s, msg)) return s;
       // A seat taken back after a drop: the same room goes on from where the client is; only the opponent's score is the server's.
       if (msg.resume && s.match && s.match.roomId === msg.roomId && inMatch(s.phase)) {
         return { ...s, opp: { ...msg.resume.opp }, oppTick: s.oppTick + 1, reconnectingSince: 0, oppAway: false, error: null };
@@ -248,11 +251,32 @@ export function resignText(friendly: boolean | undefined, series?: SeriesInfo): 
 }
 
 /** End-screen line for a series. `nextIn` is whole seconds until the next game starts. */
-export function seriesText(s: SeriesInfo & { over: boolean }, reason: EndInfo['reason'], nextIn: number): string {
+export function seriesText(s: SeriesInfo & { over: boolean }, reason: EndInfo['reason'], nextIn: number, result?: EndInfo['result']): string {
   const score = `${s.me}–${s.opp}`;
   if (reason === 'opponent-left') return `Your opponent left · series ended ${score}`;
-  if (reason === 'resigned') return `You left the series at ${score}`;
+  if (reason === 'resigned') return result === 'win' ? `Your opponent resigned · series ended ${score}` : `You left the series at ${score}`;
   if (s.over) return s.me > s.opp ? `You won the series ${score}` : s.me < s.opp ? `You lost the series ${score}` : `Series drawn ${score}`;
   const lead = s.me > s.opp ? `You lead ${score}` : s.me < s.opp ? `Opponent leads ${score}` : `Tied ${score}`;
   return `Game ${s.game} of ${s.length} · ${lead} · next game in ${Math.max(0, nextIn)}…`;
+}
+
+/** A `matched` that only repeats the room whose end screen is showing (the server sends it after a reconnect). */
+export function isResumeOfFinished(s: BattleState, msg: Extract<ServerMessage, { type: 'matched' }>): boolean {
+  return !!msg.resume && s.phase === 'ended' && s.match?.roomId === msg.roomId;
+}
+
+/**
+ * A friend battle whose rematch ran out (window over, or the friend left the end screen) can still be played again:
+ * the Rematch button sends a new friend challenge with the same settings. Null otherwise (random opponents have no code).
+ */
+export function challengeAgain(s: BattleState): { code: string; settings: BattleSettings; series: Series } | null {
+  const m = s.match;
+  if (s.phase !== 'ended' || s.rematch !== 'unavailable' || !m?.friendly || !m.opponentCode) return null;
+  return { code: m.opponentCode, settings: m.settings ?? DEFAULT_BATTLE_SETTINGS, series: m.series?.length === 3 ? 3 : 1 };
+}
+
+/** Banner text when the opponent chose to leave after I asked for a rematch; null for a lost connection or no request. */
+export function rematchDeclinedText(s: BattleState, msg: Extract<ServerMessage, { type: 'opponent-left' }>): string | null {
+  if (!msg.declined || s.phase !== 'ended' || s.rematch !== 'requested') return null;
+  return `${s.match?.opponent.name ?? 'Your opponent'} declined the rematch.`;
 }

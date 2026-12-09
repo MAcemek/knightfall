@@ -10,6 +10,7 @@ const TYPES: Record<ClientMessage['type'], true> = {
   progress: true,
   rematch: true,
   leave: true,
+  resign: true,
   claim: true,
   ping: true,
   hello: true,

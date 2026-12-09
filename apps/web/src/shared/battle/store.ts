@@ -4,7 +4,7 @@ import { db, defaults, getKV, KEYS, setKV, type BattleRecord } from '../db.ts';
 import { getPlayerName } from '../profile.ts';
 import { toast } from '../toast.tsx';
 import {
-  battleReducer, initialBattleState, missingProgress, ratingAfterBattle, seriesAfter,
+  battleReducer, challengeAgain, initialBattleState, isResumeOfFinished, missingProgress, ratingAfterBattle, rematchDeclinedText, seriesAfter,
   type BattleAction, type BattleState, type EndInfo, type ProgressReport,
 } from '../../features/battle/battleState.ts';
 import { challengeExtras, type Series } from '../../features/battle/friendSettings.ts';
@@ -12,7 +12,7 @@ import { recordOpponentResult, removeOpponent, sanitizeRecent, upsertOpponent, t
 import * as conn from './connection.ts';
 import { serverSupports } from './connectionLogic.ts';
 import {
-  idleOutgoing, incomingReducer, outgoingReducer,
+  idleOutgoing, incomingReducer, outgoingReducer, resultText,
   type ChallengeResult, type IncomingAction, type Invite, type OutgoingAction, type OutgoingState,
 } from './challengeLogic.ts';
 
@@ -190,6 +190,13 @@ export function reportResult(puzzle: { id: string; rating: number }, solved: boo
 
 export function rematch(): void {
   const s = state;
+  // A friend battle whose rematch ran out: challenge the friend again, from the lobby (it shows the wait).
+  const again = challengeAgain(s);
+  if (again) {
+    backToLobby();
+    sendChallenge(again.code, again.settings, again.series);
+    return;
+  }
   if (s.phase !== 'ended' || s.rematch === 'requested' || s.rematch === 'unavailable') return;
   conn.send({ type: 'rematch' });
   dispatch({ type: 'rematch-requested' });
@@ -199,8 +206,10 @@ export function rematch(): void {
 export function resign(): void {
   const s = state;
   if (s.phase !== 'matched' && s.phase !== 'playing') return;
-  conn.send({ type: 'leave' });
-  finish({ result: 'loss', reason: 'resigned', you: s.me, opponent: s.opp }, true);
+  // A server that knows 'resign' keeps me in the room, so the rematch and reactions still work after it.
+  const stays = serverSupports(conn.getSnapshot().serverCaps, 'resign');
+  conn.send({ type: stays ? 'resign' : 'leave' });
+  finish({ result: 'loss', reason: 'resigned', you: s.me, opponent: s.opp }, !stays);
 }
 
 /** Claim the win early (vs a struck-out bot while ahead). */
@@ -353,7 +362,10 @@ function onEvent(ev: conn.ConnEvent): void {
   if (ev.type === 'open') return;
   if (ev.type === 'closed') {
     if ((state.phase === 'matched' || state.phase === 'playing') && serverReconnects) holdBattle();
-    else dispatch({ type: 'connection-lost' });
+    // The end screen stays as it is: the reconnect asks for the seat back (a phone that locked or switched apps).
+    else if (state.phase === 'ended' && serverReconnects) {
+      /* kept */
+    } else dispatch({ type: 'connection-lost' });
     outgoingDispatch({ type: 'connection-lost' });
     incomingDispatch({ type: 'clear' });
     return;
@@ -366,9 +378,14 @@ function onEvent(ev: conn.ConnEvent): void {
       if (!serverReconnects && state.reconnectingSince) dispatch({ type: 'connection-lost' });
       return;
     case 'end':
-      finish({ result: msg.result, reason: msg.reason, you: msg.you, opponent: msg.opponent });
+      finish({ result: msg.result, reason: msg.resigned ? 'resigned' : msg.reason, you: msg.you, opponent: msg.opponent });
       return;
     case 'matched':
+      if (isResumeOfFinished(state, msg)) {
+        // A Rematch tapped while the socket was dead never arrived: send it again (the server ignores a repeat).
+        if (state.rematch === 'requested') conn.send({ type: 'rematch' });
+        return;
+      }
       if (msg.friendly && msg.opponentCode) {
         const { opponentCode: code, opponent } = msg;
         updateRecent((l) => upsertOpponent(l, { code, name: opponent.name, rating: opponent.rating, at: Date.now() }));
@@ -387,6 +404,10 @@ function onEvent(ev: conn.ConnEvent): void {
       return;
     case 'challenge-status': {
       const inFlight = outgoing.kind === 'sending' || outgoing.kind === 'waiting';
+      // A banner on whatever page I am on, not only in the code box on the Battle page.
+      if (inFlight && msg.status === 'declined') {
+        toast({ title: resultText('declined', msg.name ?? (outgoing.kind === 'waiting' ? outgoing.name : null)), icon: 'swords', tone: 'sky' });
+      }
       if (!inFlight && msg.status === 'unavailable') {
         // My Accept came too late (the sender left or is busy).
         toast({ title: 'That challenge is no longer available', body: msg.name ? `${msg.name} can't play right now.` : undefined, icon: 'swords', tone: 'sky' });
@@ -412,6 +433,12 @@ function onEvent(ev: conn.ConnEvent): void {
       }
       dispatch({ type: 'server', msg, me: conn.getPlayer() });
       return;
+    case 'opponent-left': {
+      const declined = rematchDeclinedText(state, msg);
+      if (declined) toast({ title: declined, icon: 'swords', tone: 'sky' });
+      dispatch({ type: 'server', msg, me: conn.getPlayer() });
+      return;
+    }
     default:
       dispatch({ type: 'server', msg, me: conn.getPlayer() });
   }
@@ -421,7 +448,10 @@ function onEvent(ev: conn.ConnEvent): void {
 export function initBattleStore(): void {
   if (wired) return;
   wired = true;
-  conn.setResumeProvider(() => (state.reconnectingSince ? state.match?.roomId : undefined));
+  // Mid-battle, and on the end screen while a rematch is still possible: the server holds the seat for both.
+  conn.setResumeProvider(() =>
+    state.reconnectingSince || (state.phase === 'ended' && state.rematch !== 'unavailable') ? state.match?.roomId : undefined,
+  );
   conn.subscribe(onEvent);
 }
 

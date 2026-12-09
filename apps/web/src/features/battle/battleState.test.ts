@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { battleReducer, initialBattleState, introTagline, missingProgress, ratingAfterBattle, resignText, seriesAfter, seriesText, tugShare, type BattleState, type EndInfo } from './battleState.ts';
+import { BATTLE_REMATCH_WINDOW_MS as BATTLE_WINDOW } from '@knightfall/core';
+import { battleReducer, challengeAgain, initialBattleState, introTagline, isResumeOfFinished, missingProgress, ratingAfterBattle, rematchDeclinedText, resignText, seriesAfter, seriesText, tugShare, type BattleState, type EndInfo } from './battleState.ts';
 
 const me = { name: 'Me', rating: 1200 };
 const run = (s: BattleState, ...actions: Parameters<typeof battleReducer>[1][]) => actions.reduce(battleReducer, s);
@@ -204,5 +205,54 @@ describe('reconnecting mid-battle', () => {
     expect(missingProgress(h, { solved: 3, strikes: 1 })).toEqual([]);
     expect(missingProgress(h, { solved: 0, strikes: 0 })).toHaveLength(4);
     expect(missingProgress([], { solved: 0, strikes: 0 })).toEqual([]);
+  });
+});
+
+describe('the end screen and its rematch', () => {
+  const settings = { durationMs: 60_000 as const, level: 'harder' as const };
+  const friendEnded = (extra: Record<string, unknown> = {}) =>
+    run(
+      initialBattleState,
+      { type: 'server', me, msg: { type: 'matched', roomId: 'r9', seed: 1, opponent: { name: 'Bob', rating: 1 }, friendly: true, opponentCode: 'BOB234', settings, ...extra } },
+      { type: 'ended', end },
+    );
+
+  it('gives a minute for the rematch', () => {
+    expect(BATTLE_WINDOW).toBe(60_000);
+  });
+
+  it('a friend battle whose rematch ran out can be challenged again with the same settings', () => {
+    const s = battleReducer(friendEnded(), { type: 'rematch-expired' });
+    expect(challengeAgain(s)).toEqual({ code: 'BOB234', settings, series: 1 });
+    const bo3 = battleReducer(friendEnded({ series: { length: 3, game: 3, me: 2, opp: 1 } }), { type: 'rematch-expired' });
+    expect(challengeAgain(bo3)?.series).toBe(3);
+  });
+
+  it('not while the rematch is still open, and never for a random opponent (no code)', () => {
+    expect(challengeAgain(friendEnded())).toBeNull();
+    expect(challengeAgain(battleReducer(battleReducer(matched(), { type: 'ended', end }), { type: 'rematch-expired' }))).toBeNull();
+  });
+
+  it('a series ended by a resign reads right on both sides', () => {
+    const s = { length: 3 as const, game: 1, me: 1, opp: 0, over: true };
+    expect(seriesText(s, 'resigned', 0, 'win')).toBe('Your opponent resigned · series ended 1–0');
+    expect(seriesText({ ...s, me: 0, opp: 1 }, 'resigned', 0, 'loss')).toBe('You left the series at 0–1');
+  });
+
+  it('says so when the opponent turns down the rematch I asked for', () => {
+    const asked = battleReducer(friendEnded(), { type: 'rematch-requested' });
+    expect(rematchDeclinedText(asked, { type: 'opponent-left', declined: true })).toBe('Bob declined the rematch.');
+    // A lost connection is not a decline, and nothing was turned down when I had not asked.
+    expect(rematchDeclinedText(asked, { type: 'opponent-left' })).toBeNull();
+    expect(rematchDeclinedText(friendEnded(), { type: 'opponent-left', declined: true })).toBeNull();
+  });
+
+  it('knows the repeat of the room it already finished (sent after a reconnect on the end screen)', () => {
+    const s = friendEnded();
+    const again = { type: 'matched' as const, roomId: 'r9', seed: 1, opponent: { name: 'Bob', rating: 1 }, resume: { me: { solved: 2, strikes: 0 }, opp: { solved: 1, strikes: 1 } } };
+    expect(isResumeOfFinished(s, again)).toBe(true);
+    expect(isResumeOfFinished(s, { ...again, roomId: 'r10' })).toBe(false);
+    expect(isResumeOfFinished(s, { ...again, resume: undefined })).toBe(false);
+    expect(battleReducer(s, { type: 'server', me, msg: again })).toBe(s);
   });
 });

@@ -151,7 +151,7 @@ describe('BattleHub', () => {
 
     vi.advanceTimersByTime(3000 + 180_000);
     hub.handle(y.s, { type: 'leave' });
-    expect(x.inbox.at(-1)).toEqual({ type: 'opponent-left' });
+    expect(x.inbox.at(-1)).toEqual({ type: 'opponent-left', declined: true });
     hub.stop();
   });
 

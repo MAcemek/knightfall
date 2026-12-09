@@ -19,7 +19,7 @@ import { ChallengeBoard, CodeRegistry, type Challenge } from './challenges.ts';
 import { ClubRegistry, type Club } from './club.ts';
 import { Matchmaker } from './matchmaker.ts';
 import { newId, sanitizePlayer, type Participant } from './participant.ts';
-import { Room, type MatchedExtras } from './room.ts';
+import { REMATCH_WINDOW_MS, Room, type MatchedExtras } from './room.ts';
 import { isDefaultSettings, resultFor, sanitizeSeries, sanitizeSettings } from './rules.ts';
 
 /** How much earlier than the app's own reaction cooldown a reaction may arrive (network jitter). */
@@ -150,7 +150,7 @@ export class BattleHub {
         if (room && !room.ended) return s.send({ type: 'error', message: 'Already in a battle' });
         if (this.clubs.clubOf(s.id)) return s.send({ type: 'error', message: 'Leave the club room first' });
         this.cancelOutgoing(s);
-        this.detach(s.id);
+        this.detach(s.id, true);
         s.info = info;
         this.queue.add(s);
         s.send({ type: 'queued', position: this.queue.position(s.id) });
@@ -174,12 +174,15 @@ export class BattleHub {
       case 'claim':
         this.roomOf.get(s.id)?.claim(s.id);
         break;
+      case 'resign':
+        this.roomOf.get(s.id)?.resign(s.id);
+        break;
       case 'rematch':
         this.rematch(s);
         break;
       case 'leave':
         this.queue.remove(s.id);
-        this.detach(s.id);
+        this.detach(s.id, true);
         break;
       case 'club-create':
         this.clubCreate(s, msg.settings);
@@ -232,17 +235,21 @@ export class BattleHub {
   private holdSeat(s: Session): boolean {
     const room = this.roomOf.get(s.id);
     const code = this.codes.codeOf(s.id);
-    if (!room || room.ended || !code || !s.caps.has('reconnect') || !this.sessions.has(s.id) || this.holds.has(s.id)) return false;
+    if (!room || !code || !s.caps.has('reconnect') || !this.sessions.has(s.id) || this.holds.has(s.id)) return false;
+    // After the end the seat is held for the rematch (a phone that locks or switches apps drops its socket), but not
+    // in the pause between the games of a series, which starts the next game by itself.
+    if (room.ended && (!room.rematchOpen() || this.series.get(room)?.timer)) return false;
+    const holdMs = room.ended ? Math.max(0, room.endedAt + REMATCH_WINDOW_MS - Date.now()) : BATTLE_RECONNECT_MS;
     const timer = setTimeout(
       guard('seat hold', () => {
         this.holds.delete(s.id);
         this.log(`away   ${s.info.name} did not come back`);
         this.detach(s.id);
       }, (line) => this.log(line)),
-      BATTLE_RECONNECT_MS,
+      holdMs,
     );
     this.holds.set(s.id, { code, timer });
-    this.tellOpponent(room, s.id, { type: 'opponent-away', graceMs: BATTLE_RECONNECT_MS });
+    if (!room.ended) this.tellOpponent(room, s.id, { type: 'opponent-away', graceMs: BATTLE_RECONNECT_MS });
     this.log(`away   ${s.info.name} dropped, seat held`);
     return true;
   }
@@ -270,6 +277,19 @@ export class BattleHub {
     this.roomOf.delete(oldId);
     this.roomOf.set(s.id, room);
     this.log(`back   ${s.info.name} took the seat back`);
+    if (room.ended) {
+      // After the end: a rematch asked for before the drop still counts, and one the opponent asked for meanwhile
+      // (sent to the dead socket) is told again, after the result (which an app that dropped mid-game never saw).
+      const voted = room.rematchVotes.delete(oldId);
+      for (const m of room.resumeMessages(s.id)) s.send(m);
+      const opp = room.opponentOf(s.id);
+      if (voted) room.rematchVotes.add(s.id);
+      if (opp && room.rematchVotes.has(opp.id)) {
+        if (voted && room.rematchOpen()) this.startRematch(room);
+        else s.send({ type: 'rematch-offered' });
+      }
+      return;
+    }
     this.tellOpponent(room, s.id, { type: 'opponent-back' });
     for (const m of room.resumeMessages(s.id)) s.send(m);
   }
@@ -405,8 +425,8 @@ export class BattleHub {
     }
     this.queue.remove(sender.id);
     this.queue.remove(s.id);
-    this.detach(sender.id);
-    this.detach(s.id);
+    this.detach(sender.id, true);
+    this.detach(s.id, true);
     this.log(`invite ${s.info.name} accepted`);
     this.startRoom(sender, s, { friendly: true, settings: c.settings, series: c.series });
   }
@@ -489,7 +509,8 @@ export class BattleHub {
   }
 
   /** Detach a participant from its current/last room (leave mid-game, or leave the post-game screen). */
-  private detach(id: string) {
+  /** Take a player out of their room. `declined`: they chose to leave (not a lost connection), which the opponent is told. */
+  private detach(id: string, declined = false) {
     const room = this.roomOf.get(id);
     if (!room) return;
     this.roomOf.delete(id);
@@ -497,7 +518,7 @@ export class BattleHub {
     room.leave(id);
     const opp = room.opponentOf(id);
     if (opp) {
-      if (wasOpenForRematch && this.roomOf.get(opp.id) === room) opp.send({ type: 'opponent-left' });
+      if (wasOpenForRematch && this.roomOf.get(opp.id) === room) opp.send({ type: 'opponent-left', ...(declined ? { declined: true } : {}) });
       if (opp instanceof Bot) {
         opp.stop();
         this.roomOf.delete(opp.id);
@@ -516,7 +537,9 @@ export class BattleHub {
 
   private rematch(p: Participant) {
     const room = this.roomOf.get(p.id);
-    if (!room || !room.ended) return;
+    // No room any more (the seat was not held, or the app came back too late): answer, so the app does not wait.
+    if (!room) return void (p instanceof Session && p.send({ type: 'opponent-left' }));
+    if (!room.ended) return;
     // Between the games of a series the next game starts by itself.
     if (this.series.get(room)?.timer) return;
     const opp = room.opponentOf(p.id);
@@ -526,16 +549,18 @@ export class BattleHub {
     }
     if (room.rematchVotes.has(p.id)) return;
     room.rematchVotes.add(p.id);
-    if (room.rematchVotes.has(opp.id)) {
-      const [a, b] = room.players.map((x) => (x instanceof Bot ? this.makeBot(x.info) : x));
-      const old = this.series.get(room);
-      for (const x of room.players) this.roomOf.delete(x.id);
-      this.forget(room);
-      // After a series, a rematch is a new series with the same settings.
-      this.startRoom(a, b, { friendly: room.friendly, settings: old?.settings, series: old?.length });
-    } else {
-      opp.send({ type: 'rematch-offered' });
-    }
+    if (!room.rematchVotes.has(opp.id)) opp.send({ type: 'rematch-offered' });
+    // An opponent whose seat is held (connection down) gets the game when they are back, not while away.
+    else if (!this.holds.has(opp.id)) this.startRematch(room);
+  }
+
+  private startRematch(room: Room) {
+    const [a, b] = room.players.map((x) => (x instanceof Bot ? this.makeBot(x.info) : x));
+    const old = this.series.get(room);
+    for (const x of room.players) this.roomOf.delete(x.id);
+    this.forget(room);
+    // After a series, a rematch is a new series with the same settings.
+    this.startRoom(a, b, { friendly: room.friendly, settings: old?.settings, series: old?.length });
   }
 
   /** A room's game ended: score it, and queue the next game of an undecided series. */
@@ -580,7 +605,7 @@ export class BattleHub {
     this.queue.remove(s.id);
     this.cancelOutgoing(s);
     this.clearChallengesFor(s);
-    this.detach(s.id);
+    this.detach(s.id, true);
     return true;
   }
 

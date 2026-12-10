@@ -1,4 +1,4 @@
-import { BATTLE_MAX_STRIKES, BATTLE_REMATCH_WINDOW_MS, DEFAULT_BATTLE_SETTINGS, eloUpdate, type BattleScore, type BattleSettings, type PlayerInfo, type SeriesInfo, type ServerMessage } from '@knightfall/core';
+import { BATTLE_MAX_STRIKES, DEFAULT_BATTLE_SETTINGS, eloUpdate, type BattleScore, type BattleSettings, type PlayerInfo, type SeriesInfo, type ServerMessage } from '@knightfall/core';
 import type { Series } from './friendSettings.ts';
 
 /**
@@ -8,7 +8,6 @@ import type { Series } from './friendSettings.ts';
 
 /** Shared with the server bot (packages/core protocol.ts) so bots' difficulty tracks what humans see. */
 export { BATTLE_RAMP } from '@knightfall/core';
-export const REMATCH_WINDOW_MS = BATTLE_REMATCH_WINDOW_MS;
 /** The server starts the next game of an undecided series this long after a game ends. */
 export const SERIES_NEXT_GAME_MS = 6000;
 

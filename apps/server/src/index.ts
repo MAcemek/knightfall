@@ -6,12 +6,14 @@ import { isClientMessage } from './clientTypes.ts';
 import { guard } from './guard.ts';
 import { createHttpHandler } from './http.ts';
 import { BattleHub, Session } from './hub.ts';
+import { TransferStore } from './transfer.ts';
 import { MessageRateLimiter } from './rateLimit.ts';
 
 /**
  * Knightfall server, one port:
  *   - WebSocket /ws      Puzzle Battle (matchmaking + authoritative rooms)
  *   - HTTP GET /api/...  small JSON API (chess.com game lookup for Game Review)
+ *   - HTTP /api/transfer progress moving to another device (encrypted, in memory, 15 minutes, read once)
  */
 
 const PORT = Number(process.env.KF_SERVER_PORT ?? (process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ?? 8787);
@@ -24,7 +26,9 @@ process.on('unhandledRejection', (reason) => console.error('[knightfall] unhandl
 const hub = new BattleHub((line) => console.log(`[battle] ${line}`));
 hub.startTicking();
 
-const server = createServer(createHttpHandler({ chesscom: createChesscomLookup({ fetch: (url, init) => fetch(url, init) }) }));
+const server = createServer(
+  createHttpHandler({ chesscom: createChesscomLookup({ fetch: (url, init) => fetch(url, init) }), transfers: new TransferStore() }),
+);
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4 * 1024 });
 const alive = new WeakMap<WebSocket, boolean>();
 

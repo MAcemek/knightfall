@@ -34,13 +34,20 @@ export function socketUrl(): string {
   return BATTLE_URL ?? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
 }
 
+/** An HTTP path on the battle server: same origin (the dev proxy) unless VITE_BATTLE_URL points elsewhere. Throws on a malformed URL. */
+export function battleHttpUrl(path: string): string {
+  if (!BATTLE_URL) return path;
+  const url = new URL(BATTLE_URL.replace(/^ws/, 'http'));
+  url.pathname = path;
+  url.search = '';
+  return url.toString();
+}
+
 /** Nudge a sleeping hosted battle server awake early (opaque request; the response is not needed). */
 export function wakeBattleServer(): void {
   if (!BATTLE_URL) return;
   try {
-    const health = new URL(BATTLE_URL.replace(/^ws/, 'http'));
-    health.pathname = '/api/health';
-    void fetch(health, { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
+    void fetch(battleHttpUrl('/api/health'), { mode: 'no-cors', cache: 'no-store' }).catch(() => {});
   } catch {
     /* malformed VITE_BATTLE_URL: the socket attempt reports offline */
   }

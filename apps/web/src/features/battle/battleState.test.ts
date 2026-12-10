@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { BATTLE_REMATCH_WINDOW_MS as BATTLE_WINDOW } from '@knightfall/core';
 import { battleReducer, challengeAgain, initialBattleState, introTagline, isResumeOfFinished, missingProgress, ratingAfterBattle, rematchDeclinedText, resignText, seriesAfter, seriesText, tugShare, type BattleState, type EndInfo } from './battleState.ts';
 
 const me = { name: 'Me', rating: 1200 };
@@ -216,10 +215,6 @@ describe('the end screen and its rematch', () => {
       { type: 'server', me, msg: { type: 'matched', roomId: 'r9', seed: 1, opponent: { name: 'Bob', rating: 1 }, friendly: true, opponentCode: 'BOB234', settings, ...extra } },
       { type: 'ended', end },
     );
-
-  it('gives a minute for the rematch', () => {
-    expect(BATTLE_WINDOW).toBe(60_000);
-  });
 
   it('a friend battle whose rematch ran out can be challenged again with the same settings', () => {
     const s = battleReducer(friendEnded(), { type: 'rematch-expired' });

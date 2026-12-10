@@ -1,4 +1,5 @@
 import {
+  BATTLE_END_HOLD_MS,
   BATTLE_RECONNECT_MS,
   DEFAULT_BATTLE_SETTINGS,
   FRIEND_MOVED_MESSAGE,
@@ -19,7 +20,7 @@ import { ChallengeBoard, CodeRegistry, type Challenge } from './challenges.ts';
 import { ClubRegistry, type Club } from './club.ts';
 import { Matchmaker } from './matchmaker.ts';
 import { newId, sanitizePlayer, type Participant } from './participant.ts';
-import { REMATCH_WINDOW_MS, Room, type MatchedExtras } from './room.ts';
+import { Room, type MatchedExtras } from './room.ts';
 import { isDefaultSettings, resultFor, sanitizeSeries, sanitizeSettings } from './rules.ts';
 
 /** How much earlier than the app's own reaction cooldown a reaction may arrive (network jitter). */
@@ -132,6 +133,7 @@ export class BattleHub {
         s.send({ type: 'welcome', code: bound.code, token: bound.token, caps: [...SERVER_CAPS] });
         this.log(`hello  ${info.name} (${info.rating}) code ${bound.code}`);
         if (typeof msg.resume === 'string' && s.caps.has('reconnect')) this.resume(s, msg.resume, bound.code, bound.displaced);
+        else this.releaseEndScreenHold(bound.code);
         break;
       }
       case 'challenge':
@@ -239,7 +241,7 @@ export class BattleHub {
     // After the end the seat is held for the rematch (a phone that locks or switches apps drops its socket), but not
     // in the pause between the games of a series, which starts the next game by itself.
     if (room.ended && (!room.rematchOpen() || this.series.get(room)?.timer)) return false;
-    const holdMs = room.ended ? Math.max(0, room.endedAt + REMATCH_WINDOW_MS - Date.now()) : BATTLE_RECONNECT_MS;
+    const holdMs = room.ended ? BATTLE_END_HOLD_MS : BATTLE_RECONNECT_MS;
     const timer = setTimeout(
       guard('seat hold', () => {
         this.holds.delete(s.id);
@@ -258,6 +260,15 @@ export class BattleHub {
   private tellOpponent(room: Room, id: string, msg: ServerMessage) {
     const opp = room.opponentOf(id);
     if (opp instanceof Session && opp.caps.has('reconnect')) opp.send(msg);
+  }
+
+  /** The same friend code is back without asking for its seat (a reload, a closed tab): an end-screen place is given up now. */
+  private releaseEndScreenHold(code: string) {
+    const held = [...this.holds].find(([id, h]) => h.code === code && this.roomOf.get(id)?.ended)?.[0];
+    if (!held) return;
+    clearTimeout(this.holds.get(held)!.timer);
+    this.holds.delete(held);
+    this.detach(held);
   }
 
   /**

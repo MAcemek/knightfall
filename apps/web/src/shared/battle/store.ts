@@ -229,7 +229,6 @@ export function backToLobby(): void {
 
 export const clearError = (): void => dispatch({ type: 'clear-error' });
 export const goPlaying = (): void => dispatch({ type: 'go' });
-export const expireRematch = (): void => dispatch({ type: 'rematch-expired' });
 
 /**
  * The Battle page went away: abandoning a live battle counts as a loss, searches and pending challenges are

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BATTLE_RECONNECT_MS, BATTLE_REMATCH_WINDOW_MS, type BattleSettings, type ServerMessage } from '@knightfall/core';
+import { BATTLE_RECONNECT_MS, BATTLE_END_HOLD_MS, type BattleSettings, type ServerMessage } from '@knightfall/core';
 import { BattleHub, Session } from './hub.ts';
 
 type Client = { s: Session; inbox: ServerMessage[] };
@@ -274,10 +274,12 @@ describe('the end screen survives a dropped connection (phone locked, app switch
     expect(last(b, 'reaction')).toMatchObject({ reaction: 'clap', from: 'Ann' });
   });
 
-  it('nobody back by the end of the rematch window: the opponent is told then', () => {
+  it('nobody back two minutes after the drop: the opponent is told then', () => {
     const { hub, a, b } = ended();
     hub.disconnect(a.s);
-    vi.advanceTimersByTime(BATTLE_REMATCH_WINDOW_MS + 1000);
+    vi.advanceTimersByTime(BATTLE_END_HOLD_MS - 1);
+    expect(ofType(b, 'opponent-left')).toEqual([]);
+    vi.advanceTimersByTime(1);
     expect(last(b, 'opponent-left')).toEqual({ type: 'opponent-left' });
   });
 
@@ -291,7 +293,7 @@ describe('the end screen survives a dropped connection (phone locked, app switch
   it('a rematch from a connection that is in no room is answered (the app would wait forever otherwise)', () => {
     const { hub, a } = ended();
     hub.disconnect(a.s);
-    vi.advanceTimersByTime(BATTLE_REMATCH_WINDOW_MS + 1000);
+    vi.advanceTimersByTime(BATTLE_END_HOLD_MS + 1000);
     const a2 = comeBack(hub, a, undefined);
     hub.handle(a2.s, { type: 'rematch' });
     expect(last(a2, 'opponent-left')).toBeTruthy();
@@ -322,8 +324,32 @@ describe('the end screen survives a dropped connection (phone locked, app switch
     expect(lone.inbox.map((m) => m.type)).toEqual(['welcome']);
   });
 
-  it('gives a minute to decide on a rematch', () => {
-    expect(BATTLE_REMATCH_WINDOW_MS).toBe(60_000);
+  it('a reload (same code, no resume) gives the place up at once: the opponent hears now, not in two minutes', () => {
+    const { hub, a, b } = ended();
+    hub.disconnect(a.s);
+    expect(ofType(b, 'opponent-left')).toEqual([]);
+    comeBack(hub, a, undefined);
+    expect(last(b, 'opponent-left')).toEqual({ type: 'opponent-left' });
+  });
+
+  it('the rematch has no time limit while both stay on the end screen', () => {
+    const { hub, a, b } = ended();
+    vi.advanceTimersByTime(10 * 60_000);
+    hub.handle(a.s, { type: 'rematch' });
+    expect(last(b, 'rematch-offered')).toBeTruthy();
+    hub.handle(b.s, { type: 'rematch' });
+    expect(ofType(a, 'matched')).toHaveLength(2);
+  });
+
+  it('a phone that locks long after the end still keeps its place for two minutes', () => {
+    const { hub, a, b, roomId } = ended();
+    vi.advanceTimersByTime(5 * 60_000);
+    hub.disconnect(a.s);
+    vi.advanceTimersByTime(BATTLE_END_HOLD_MS - 1000);
+    const a2 = comeBack(hub, a, roomId);
+    hub.handle(b.s, { type: 'rematch' });
+    expect(last(a2, 'rematch-offered')).toBeTruthy();
+    expect(BATTLE_END_HOLD_MS).toBe(120_000);
   });
 });
 

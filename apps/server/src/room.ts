@@ -1,9 +1,8 @@
-import { BATTLE_COUNTDOWN_MS, BATTLE_DURATION_MS, BATTLE_REMATCH_WINDOW_MS, type BattleScore, type BattleSettings, type SeriesInfo, type ServerMessage } from '@knightfall/core';
+import { BATTLE_COUNTDOWN_MS, BATTLE_DURATION_MS, type BattleScore, type BattleSettings, type SeriesInfo, type ServerMessage } from '@knightfall/core';
 import { guard } from './guard.ts';
 import type { Participant } from './participant.ts';
 import { acceptProgress, canClaim, emptyScore, endReason, resultFor, type EndReason } from './rules.ts';
 
-export const REMATCH_WINDOW_MS = BATTLE_REMATCH_WINDOW_MS;
 
 /** Extra fields of `matched` for one player (friendly rooms). */
 export interface MatchedExtras {
@@ -161,9 +160,9 @@ export class Room {
     return out;
   }
 
-  /** Remaining time in the rematch window (0 when closed). */
-  rematchOpen(now = Date.now()): boolean {
-    return this.ended && now - this.endedAt <= REMATCH_WINDOW_MS && this.departed.size === 0;
+  /** A rematch can still be agreed: the game is over and nobody has left the end screen. */
+  rematchOpen(): boolean {
+    return this.ended && this.departed.size === 0;
   }
 
   /** Force-stop timers (server shutdown). */

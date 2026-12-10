@@ -93,6 +93,17 @@ export interface BackupSummary {
 
 export type ParseResult = { ok: true; backup: CleanBackup; summary: BackupSummary } | { ok: false; error: string };
 
+/** kv keys a device has before any progress: settings, the name, bookkeeping. Anything else counts as progress. */
+const FRESH_KEYS = new Set([...DEVICE_KEYS, 'settings', 'playerName', 'achievementsSeeded', 'reviewCursor', 'analysisPrefs']);
+
+/**
+ * Nothing on this device would be lost by replacing it: no rows outside kv and no progress key. Only then may a
+ * restore skip the safety backup download (awkward in an iPhone home-screen app, pointless on a new phone).
+ */
+export function isFreshDevice(rowCounts: Partial<Record<TableName, number>>, kvKeys: readonly string[]): boolean {
+  return Object.entries(rowCounts).every(([t, n]) => t === 'kv' || !n) && kvKeys.every((k) => FRESH_KEYS.has(k));
+}
+
 export function isDeviceKey(key: unknown): boolean {
   return typeof key === 'string' && DEVICE_KEYS.includes(key);
 }

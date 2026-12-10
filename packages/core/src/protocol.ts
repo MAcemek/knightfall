@@ -61,8 +61,11 @@ export const BATTLE_RECONNECT_MS = 15_000;
 export const CLUB_MAX_PLAYERS = 30;
 /** A club room with no activity this long is closed. */
 export const CLUB_IDLE_MS = 30 * 60 * 1000;
-/** Both players must send 'rematch' within this window after the end. */
-export const BATTLE_REMATCH_WINDOW_MS = 60_000;
+/**
+ * The rematch stays open while both players are on the end screen (no time limit). A player whose connection drops
+ * there (a phone that locks or switches apps) keeps their place this long after the drop.
+ */
+export const BATTLE_END_HOLD_MS = 120_000;
 /** A friend challenge stays open this long before it expires. */
 export const BATTLE_CHALLENGE_TTL_MS = 60_000;
 /**

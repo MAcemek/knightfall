@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
-import { REMATCH_WINDOW_MS, type BattleState } from './battleState.ts';
+import type { BattleState } from './battleState.ts';
 import { serverNow, wakeBattleServer } from '../../shared/battle/connection.ts';
 import { initClubStore, leaveClub } from '../../shared/battle/clubStore.ts';
 import {
-  backToLobby, cancelSearch, claim, clearError, expireRematch, findOpponent, goPlaying, initBattleStore, leaveBattlePage, rematch,
+  backToLobby, cancelSearch, claim, clearError, findOpponent, goPlaying, initBattleStore, leaveBattlePage, rematch,
   reportResult, resign, useBattleState,
 } from '../../shared/battle/store.ts';
 
@@ -48,14 +48,6 @@ export function useBattle(): BattleApi {
     const t = setTimeout(goPlaying, Math.max(0, startsAt - serverNow()));
     return () => clearTimeout(t);
   }, [state.phase, startsAt]);
-
-  // Rematch offers expire with the server's window.
-  const endedAt = state.end?.endedAt ?? 0;
-  useEffect(() => {
-    if (state.phase !== 'ended' || !endedAt) return;
-    const t = setTimeout(expireRematch, Math.max(0, endedAt + REMATCH_WINDOW_MS - Date.now()));
-    return () => clearTimeout(t);
-  }, [state.phase, endedAt]);
 
   // Leaving the page: abandoning a live battle counts as a loss; the socket itself stays open. Deferred one
   // tick so StrictMode's mount/unmount/mount cycle does not resign a battle that was waiting for this page.

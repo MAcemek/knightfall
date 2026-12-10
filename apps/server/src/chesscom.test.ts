@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { archiveMonths, createChesscomLookup, findInArchive, USER_AGENT, type FetchLike } from './chesscom.ts';
 import { CLIENT_TYPES, isClientMessage } from './clientTypes.ts';
-import { handleApi, matchChesscomRoute } from './http.ts';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createHttpHandler, handleApi, matchChesscomRoute } from './http.ts';
+import { TransferStore } from './transfer.ts';
 import { LruCache } from './lru.ts';
 
 const ID = '184727190848';
@@ -234,5 +237,72 @@ describe('client message types', () => {
     expect(isClientMessage({ type: 'claim' })).toBe(true);
     expect(isClientMessage({ type: 'matched' })).toBe(false);
     expect(isClientMessage(null)).toBe(false);
+  });
+});
+
+describe('transfer routes', () => {
+  const ID = '0123456789abcdef0123456789abcdef';
+  const chesscom = async () => ({ status: 200, body: {} as never });
+  it('stores with PUT and hands back once with GET, with CORS for the app on another origin', async () => {
+    const deps = { chesscom, transfers: new TransferStore() };
+    const put = await handleApi('PUT', `/api/transfer/${ID}`, deps, new Uint8Array([1, 2, 3]));
+    expect(put.status).toBe(201);
+    expect(put.headers?.['Access-Control-Allow-Origin']).toBe('*');
+    const got = await handleApi('GET', `/api/transfer/${ID}`, deps);
+    expect(got.status).toBe(200);
+    expect(got.raw).toEqual(new Uint8Array([1, 2, 3]));
+    expect((await handleApi('GET', `/api/transfer/${ID}`, deps)).status).toBe(200);
+    expect((await handleApi('DELETE', `/api/transfer/${ID}`, deps)).status).toBe(204);
+    expect((await handleApi('GET', `/api/transfer/${ID}`, deps)).status).toBe(404);
+    const pre = await handleApi('OPTIONS', `/api/transfer/${ID}`, deps);
+    expect(pre.status).toBe(204);
+    expect(pre.headers?.['Access-Control-Allow-Methods']).toContain('PUT');
+  });
+  it('answers errors plainly', async () => {
+    const deps = { chesscom, transfers: new TransferStore({ maxTotalBytes: 4 }) };
+    expect((await handleApi('PUT', '/api/transfer/xyz', deps, new Uint8Array([1]))).status).toBe(400);
+    expect((await handleApi('PUT', `/api/transfer/${ID}`, deps, new Uint8Array(5))).status).toBe(503);
+    expect((await handleApi('POST', `/api/transfer/${ID}`, deps)).status).toBe(405);
+  });
+  it('does not exist where there is no store (the stateless Vercel function)', async () => {
+    expect((await handleApi('GET', `/api/transfer/${ID}`, { chesscom })).status).toBe(404);
+    expect((await handleApi('PUT', `/api/transfer/${ID}`, { chesscom }, new Uint8Array([1]))).status).toBe(404);
+  });
+});
+
+describe('transfer uploads over real HTTP', () => {
+  const ID = 'fedcba9876543210fedcba9876543210';
+  async function serve(transfers: TransferStore) {
+    const server = createServer(createHttpHandler({ chesscom: async () => ({ status: 200, body: {} as never }), transfers }));
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/transfer/${ID}`;
+    return { base, close: () => new Promise<void>((r) => server.close(() => r())) };
+  }
+
+  it('stores an upload, hands it back as bytes, and frees the room it held while arriving', async () => {
+    const store = new TransferStore({ maxTotalBytes: 1000 });
+    const { base, close } = await serve(store);
+    try {
+      const put = await fetch(base, { method: 'PUT', body: new Uint8Array(300).fill(5) });
+      expect(put.status).toBe(201);
+      expect(put.headers.get('access-control-allow-origin')).toBe('*');
+      const got = await fetch(base);
+      expect(new Uint8Array(await got.arrayBuffer())).toEqual(new Uint8Array(300).fill(5));
+      expect(store.totalBytes).toBe(300);
+      expect(store.reserve(700)).toBe(true); // nothing left reserved by the finished upload
+    } finally {
+      await close();
+    }
+  });
+
+  it('refuses by the declared size before reading: over the limit, or more than the memory left', async () => {
+    const store = new TransferStore({ maxTotalBytes: 100 });
+    const { base, close } = await serve(store);
+    try {
+      expect((await fetch(base, { method: 'PUT', body: new Uint8Array(200) })).status).toBe(503);
+      expect(store.reserve(100)).toBe(true); // the refused upload holds nothing
+    } finally {
+      await close();
+    }
   });
 });

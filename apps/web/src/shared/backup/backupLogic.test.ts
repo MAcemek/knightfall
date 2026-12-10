@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { REPORT_VERSION } from '@knightfall/core';
 import { db } from '../db.ts';
-import { BACKUP_FORMAT, sanitizeNameForFile, BACKUP_TABLES, BACKUP_VERSION, DEVICE_KEYS, backupFileName, buildBackup, parseBackup, type TableName } from './backupLogic.ts';
+import { BACKUP_FORMAT, sanitizeNameForFile, BACKUP_TABLES, BACKUP_VERSION, DEVICE_KEYS, backupFileName, buildBackup, parseBackup, type TableName, isFreshDevice } from './backupLogic.ts';
 
 const DB_VERSION = 6;
 
@@ -361,5 +361,18 @@ describe('backup file name with a player name', () => {
   });
   it('lastBackupAt is device-only', () => {
     expect(DEVICE_KEYS).toContain('lastBackupAt');
+  });
+});
+
+describe('isFreshDevice', () => {
+  const empty = Object.fromEntries(BACKUP_TABLES.filter((t) => t !== 'kv').map((t) => [t, 0]));
+  it('is fresh with no rows and only settings, the name and device keys', () => {
+    expect(isFreshDevice(empty, ['settings', 'playerName', 'battleCode', 'battleToken', 'achievementsSeeded'])).toBe(true);
+    expect(isFreshDevice(empty, [])).toBe(true);
+  });
+  it('is not fresh with any row or any progress key (so a safety copy is made first)', () => {
+    expect(isFreshDevice({ ...empty, rushRuns: 1 }, [])).toBe(false);
+    expect(isFreshDevice(empty, ['coachPlan'])).toBe(false);
+    expect(isFreshDevice(empty, ['puzzleRating'])).toBe(false);
   });
 });

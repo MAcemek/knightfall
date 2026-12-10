@@ -1,6 +1,6 @@
 import { db, getKV, KEYS, setKV } from '../db.ts';
 import { downloadJson } from '../download.ts';
-import { BACKUP_TABLES, DEVICE_KEYS, backupFileName, buildBackup, type CleanBackup, type TableName } from './backupLogic.ts';
+import { BACKUP_TABLES, DEVICE_KEYS, backupFileName, buildBackup, isFreshDevice, type CleanBackup, type TableName } from './backupLogic.ts';
 
 /** Dexie side of the progress backup. The rules and validation live in backupLogic.ts. */
 
@@ -49,6 +49,13 @@ export async function deviceCounts(): Promise<DeviceCounts> {
     getKV<string | null>(KEYS.playerName, null),
   ]);
   return { attempts, battles, games, customPuzzles, rating: typeof rating?.rating === 'number' ? Math.round(rating.rating) : null, playerName };
+}
+
+/** True when replacing this device's data loses nothing (see isFreshDevice). */
+export async function isThisDeviceFresh(): Promise<boolean> {
+  const counts: Partial<Record<TableName, number>> = {};
+  for (const name of BACKUP_TABLES) if (name !== 'kv') counts[name] = await db.table(name).count();
+  return isFreshDevice(counts, (await db.kv.toCollection().primaryKeys()) as string[]);
 }
 
 /**

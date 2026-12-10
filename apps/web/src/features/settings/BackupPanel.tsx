@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { deviceCounts, restoreBackup, saveBackup, type DeviceCounts } from '../../shared/backup/backup.ts';
+import { deviceCounts, isThisDeviceFresh, restoreBackup, saveBackup, type DeviceCounts } from '../../shared/backup/backup.ts';
+import { forgetTransfer, receiveProgress, sendProgress } from '../../shared/backup/transfer.ts';
+import { formatTransferCode } from '../../shared/backup/transferLogic.ts';
 import { MAX_BACKUP_BYTES, parseBackup, type BackupSummary, type CleanBackup } from '../../shared/backup/backupLogic.ts';
 import { useBackupReminder } from '../../shared/backup/useBackupReminder.ts';
 import { db } from '../../shared/db.ts';
@@ -10,7 +12,16 @@ interface Pending {
   backup: CleanBackup;
   summary: BackupSummary;
   device: DeviceCounts | null;
+  /** Where it came from: a backup file, or another device by transfer code. */
+  source: 'file' | 'device';
+  /** Nothing here to lose: no safety backup download first. */
+  fresh: boolean;
+  /** For progress from another device: the server forgets it once it is restored here. */
+  transferId?: string;
 }
+
+const CODE_INPUT_CLASS =
+  'h-11 w-full max-w-xs rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-ember-400';
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -26,6 +37,11 @@ export function BackupPanel() {
   const [busy, setBusy] = useState(false);
   const [restoreError, setRestoreError] = useState('');
   const reminder = useBackupReminder();
+  const [sentCode, setSentCode] = useState('');
+  const [receiving, setReceiving] = useState(false);
+  const [codeInput, setCodeInput] = useState('');
+  const [moving, setMoving] = useState<'send' | 'receive' | null>(null);
+  const [moveError, setMoveError] = useState('');
 
   useEffect(() => {
     if (window.location.hash === '#backup') document.getElementById('backup')?.scrollIntoView({ block: 'start' });
@@ -67,19 +83,64 @@ export function BackupPanel() {
       setError('Could not read that file.');
       return;
     }
+    await offer(text, 'file', setError);
+  };
+
+  /** Check a backup's text and ask before replacing this device's progress with it. */
+  const offer = async (text: string, source: Pending['source'], fail: (msg: string) => void, transferId?: string) => {
     const r = parseBackup(text, db.verno);
     if (!r.ok) {
-      setError(r.error);
+      fail(r.error);
       return;
     }
     setRestoreError('');
     let device: DeviceCounts | null = null;
+    let fresh = false;
     try {
-      device = await deviceCounts();
+      [device, fresh] = await Promise.all([deviceCounts(), isThisDeviceFresh()]);
     } catch {
-      /* the confirmation just shows the file's numbers */
+      /* the confirmation just shows the backup's numbers, and a safety copy is made */
     }
-    setPending({ backup: r.backup, summary: r.summary, device });
+    setPending({ backup: r.backup, summary: r.summary, device, source, fresh, ...(transferId ? { transferId } : {}) });
+  };
+
+  const send = async () => {
+    setMoving('send');
+    setMoveError('');
+    setSentCode('');
+    setReceiving(false);
+    try {
+      const r = await sendProgress();
+      if (r.ok) setSentCode(r.code);
+      else setMoveError(r.error);
+    } catch {
+      setMoveError('Could not send your progress. Try again.');
+    } finally {
+      setMoving(null);
+    }
+  };
+
+  const receive = async () => {
+    setMoving('receive');
+    setMoveError('');
+    try {
+      const r = await receiveProgress(codeInput);
+      if (r.ok) await offer(r.text, 'device', setMoveError, r.id);
+      else setMoveError(r.error);
+    } catch {
+      setMoveError('Could not receive the progress. Try again.');
+    } finally {
+      setMoving(null);
+    }
+  };
+
+  const copyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(formatTransferCode(sentCode));
+      toast({ title: 'Code copied', icon: 'check', tone: 'good' });
+    } catch {
+      /* the code is on screen to read out */
+    }
   };
 
   const replace = async () => {
@@ -88,7 +149,7 @@ export function BackupPanel() {
     setRestoreError('');
     try {
       // Safety copy of what is on this device now. If it cannot be made, nothing is replaced.
-      await saveBackup();
+      if (!pending.fresh) await saveBackup();
     } catch {
       setRestoreError('Could not save a backup of this device first, so nothing was replaced.');
       setBusy(false);
@@ -101,6 +162,7 @@ export function BackupPanel() {
       setBusy(false);
       return;
     }
+    if (pending.transferId) await forgetTransfer(pending.transferId);
     // A full page load: settings, sound and the battle connection hold in-memory copies of the old data.
     window.location.assign('/settings?restored=1');
   };
@@ -119,6 +181,7 @@ export function BackupPanel() {
 
   const s = pending?.summary;
   const d = pending?.device;
+  const theirs = pending?.source === 'device' ? 'Other device' : 'Backup file';
 
   return (
     <div id="backup">
@@ -129,7 +192,7 @@ export function BackupPanel() {
             {reminder} Press Save backup to keep a copy.
           </p>
         )}
-        <p className="text-sm text-ink-400">Your progress is stored only in this browser. Save a backup file to keep it safe or move it to another device.</p>
+        <p className="text-sm text-ink-400">Your progress is stored only in this browser. Save a backup file to keep it safe.</p>
         <div className="flex flex-wrap gap-3">
           <Button variant="primary" disabled={busy} onClick={() => void save()}>
             Save backup
@@ -151,17 +214,86 @@ export function BackupPanel() {
             {error}
           </p>
         )}
+
+        <div className="space-y-3 border-t border-ink-700/60 pt-4">
+          <h3 className="font-bold">Move to another device</h3>
+          <p className="text-sm text-ink-400">
+            Send your progress with a one-time code, then type the code on the other device, in the browser or the home-screen app.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button disabled={busy || moving !== null} onClick={() => void send()}>
+              {moving === 'send' ? 'Sending…' : 'Send to another device'}
+            </Button>
+            <Button
+              disabled={busy || moving !== null}
+              onClick={() => {
+                setReceiving(true);
+                setSentCode('');
+                setMoveError('');
+              }}
+            >
+              Receive from another device
+            </Button>
+          </div>
+          {moving === 'send' && <p className="text-sm text-ink-400">This can take up to a minute while the server wakes up.</p>}
+          {sentCode && (
+            <div className="space-y-2 rounded-xl border border-good-500/40 bg-good-500/10 p-3" role="status">
+              <p className="text-sm text-ink-200">On your other device, open Settings, press Receive from another device and type:</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <span data-testid="transfer-code" className="font-mono text-2xl font-extrabold tracking-widest text-ink-50">
+                  {formatTransferCode(sentCode)}
+                </span>
+                <Button size="sm" variant="secondary" onClick={() => void copyCode()}>
+                  Copy
+                </Button>
+              </div>
+              <p className="text-xs text-ink-400">The code works for 15 minutes, until your other device has the progress. It also stays on this device.</p>
+            </div>
+          )}
+          {receiving && (
+            <form
+              className="flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void receive();
+              }}
+            >
+              <label className="grid w-full max-w-xs gap-1 text-sm font-semibold text-ink-200">
+                Transfer code
+                <input
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value)}
+                  placeholder="ABCD-EFGH-JKMN"
+                  maxLength={20}
+                  autoCapitalize="characters"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className={CODE_INPUT_CLASS}
+                />
+              </label>
+              <Button type="submit" variant="primary" disabled={busy || moving !== null || !codeInput.trim()}>
+                {moving === 'receive' ? 'Receiving…' : 'Receive'}
+              </Button>
+            </form>
+          )}
+          {moveError && (
+            <p className="text-sm text-bad-400" role="alert">
+              {moveError}
+            </p>
+          )}
+        </div>
       </Panel>
 
       <Modal open={!!pending} onClose={busy ? undefined : () => setPending(null)} label="Replace all progress">
         <h2 className="text-lg font-extrabold">Replace all progress on this device?</h2>
         {s && (
           <div className="mt-3 text-sm text-ink-200">
-            <p>Backup file, made on {formatDate(s.exportedAt)}</p>
+            <p>{pending?.source === 'device' ? 'Sent from your other device' : 'Backup file'}, made on {formatDate(s.exportedAt)}</p>
             <div className="mt-2 grid grid-cols-[1fr_auto_auto] gap-x-4 gap-y-1">
               <span />
               <span className="text-xs font-bold uppercase tracking-wider text-ink-400">This device</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-ink-400">Backup file</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-400">{theirs}</span>
               {[
                 ['Player', d?.playerName ?? '-', s.playerName ?? '-'],
                 ['Puzzle rating', d?.rating ?? '-', s.puzzleRating ?? '-'],
@@ -177,11 +309,15 @@ export function BackupPanel() {
                 </div>
               ))}
             </div>
-            {d && d.attempts > s.attempts && <p className="mt-2 font-semibold text-ember-300">This device has more puzzles than the backup file.</p>}
+            {d && d.attempts > s.attempts && (
+              <p className="mt-2 font-semibold text-ember-300">This device has more puzzles than the {pending?.source === 'device' ? 'other device' : 'backup file'}.</p>
+            )}
             {s.skipped > 0 && <p className="mt-2 text-ink-400">{plural(s.skipped, 'damaged entry', 'damaged entries')} will be skipped</p>}
           </div>
         )}
-        <p className="mt-3 text-sm font-semibold text-bad-400">Everything stored on this device now will be replaced. A backup of this device is downloaded first.</p>
+        <p className="mt-3 text-sm font-semibold text-bad-400">
+          Everything stored on this device now will be replaced.{pending?.fresh ? '' : ' A backup of this device is downloaded first.'}
+        </p>
         {restoreError && (
           <p className="mt-3 text-sm font-semibold text-bad-400" role="alert">
             {restoreError}

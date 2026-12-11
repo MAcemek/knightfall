@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { sfx } from './fx/sound.ts';
 
@@ -219,12 +219,25 @@ export function EmptyState({ icon, title, children, action }: { icon?: ReactNode
  * capped by the viewport height there, so board + dock fit on one phone screen without scrolling.
  */
 /** `fullWidth`: on phones the column is not capped as a whole (the page caps the board itself, so the rest stays wide). */
-export function GameLayout({ board, side, top, dock, wideSide, fullWidth }: { board: ReactNode; side: ReactNode; top?: ReactNode; dock?: ReactNode; wideSide?: boolean; fullWidth?: boolean }) {
+/**
+ * `boardCap`: a CSS length (for example `max(16rem,calc(100dvh-22rem))`). On phones the board then runs edge to edge
+ * (it cancels the page padding) and only the board is capped by that length, so `top` and `dock` keep the page width.
+ * Pick the cap so the dock and the bottom tab bar still fit on one screen. Desktop is not affected.
+ */
+export function GameLayout({ board, side, top, dock, wideSide, fullWidth, boardCap }: { board: ReactNode; side: ReactNode; top?: ReactNode; dock?: ReactNode; wideSide?: boolean; fullWidth?: boolean; boardCap?: string }) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-      <div className={`w-full min-w-0 lg:max-w-[min(78vh,720px)] lg:flex-1 ${dock && !fullWidth ? 'max-lg:mx-auto max-lg:max-w-[max(15rem,calc(100dvh-23rem))]' : ''}`}>
+      <div className={`w-full min-w-0 lg:max-w-[min(78vh,720px)] lg:flex-1 ${dock && !fullWidth && !boardCap ? 'max-lg:mx-auto max-lg:max-w-[max(15rem,calc(100dvh-23rem))]' : ''}`}>
         {top}
-        {board}
+        {boardCap ? (
+          <div className="max-lg:-mx-4">
+            <div className="max-lg:mx-auto max-lg:max-w-(--board-cap)" style={{ '--board-cap': boardCap } as CSSProperties}>
+              {board}
+            </div>
+          </div>
+        ) : (
+          board
+        )}
         {dock}
       </div>
       <div className={`w-full lg:shrink-0 ${wideSide ? "lg:w-[400px]" : "lg:w-[340px]"}`}>{side}</div>

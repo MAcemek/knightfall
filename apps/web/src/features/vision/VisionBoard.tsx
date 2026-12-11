@@ -27,7 +27,7 @@ export const VisionBoard = memo(function VisionBoard({ orientation, marks, knigh
 }) {
   return (
     <div
-      className={`mx-auto w-full lg:max-w-[min(100%,34rem)] ${withAnswers ? 'max-w-[min(100%,max(15rem,calc(100dvh-27rem)))]' : 'max-w-[min(100%,max(16rem,calc(100dvh-23rem)))]'}`}
+      className={`mx-auto w-full lg:max-w-[min(100%,34rem)] ${withAnswers ? 'max-w-[min(100%,max(13rem,calc(100dvh-27rem)))]' : 'max-w-[min(100%,max(16rem,calc(100dvh-22rem)))]'}`}
     >
       <div className="grid aspect-square grid-cols-8 overflow-hidden rounded-md shadow-[0_18px_50px_-12px_rgb(0_0_0/0.65)]" role="grid" aria-label="Board">
         {screenSquares(orientation).map((sq) => {

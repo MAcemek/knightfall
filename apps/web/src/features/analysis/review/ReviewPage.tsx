@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { coachExplainText, parsePgnGame, terminalEval, type MoveClass, type ParsedGame, type PositionEval, type Side } from '@knightfall/core';
 import { addMistakesToPractice, practicePuzzles, useAnalysisPrefs, useAnalysisSession } from '../../../shared/analysis/index.ts';
 import { Board, type BoardArrow } from '../../../shared/Board/index.ts';
@@ -17,12 +17,14 @@ import { ComparisonCard, type EngineState } from '../selfreview/ComparisonCard.t
 import { SelfReviewGate } from '../selfreview/SelfReviewGate.tsx';
 import { cleanSelfReviewRow, needsSelfReview, selfReviewResult } from '../selfreview/selfReviewLogic.ts';
 import { loadGateInputs, useSelfReviewRow } from '../selfreview/selfReviewStore.ts';
+import { EngineLines } from './EngineLines.tsx';
+import { LineStrip } from './LineStrip.tsx';
 import { EvalBar, EvalGraph, ExplorePanel, GRAPH_H, GRAPH_W, MoveBadge, ProgressBar, ReviewHeader, type GraphDot } from './parts.tsx';
-import { ActionRow, PhoneCoach, ReviewNav, ReviewView, type ClassFilterView, type LineView, type ReviewActions, type TipMode } from './ReviewView.tsx';
+import { PhoneCoach, PhoneDock, ReviewView, type ClassFilterView, type LineView, type ReviewActions, type TipMode } from './ReviewView.tsx';
 import { SummaryView } from './SummaryView.tsx';
 import { WoodSlot } from './WoodSlot.tsx';
 import { woodSlotState } from './woodSlotLogic.ts';
-import { moveLabel, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineStep } from './reviewExtras.ts';
+import { exploreWithLine, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
 import { barFraction, graphGeometry, initialPly, lineJump, lineToSan, movesOfClass, playUci, positionInClass, stepInClass } from './reviewLogic.ts';
 import { judgeRetryMove, retryCanMove, retryFinished, retryHint, retryJudge, retryMessage, retryResume, retryStart, type RetryState } from './retryLogic.ts';
 import { MOVE_CLASS_META } from '../../../shared/analysis/index.ts';
@@ -159,10 +161,25 @@ interface Preview {
   kind: 'best' | 'explain';
   startFen: string;
   steps: LineStep[];
-  /** -1 = start, steps.length = holding on the last position. */
+  /** -1 = the start position, steps.length - 1 = the last move. */
   idx: number;
-  /** Stepped by hand (or paused): the timer leaves it where it is. */
+  /** Paused (the default): it only moves when the player steps or presses Play. */
   paused?: boolean;
+}
+
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function safeSet(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode: the choice just is not remembered */
+  }
 }
 
 const ReviewBoard = memo(function ReviewBoard(props: {
@@ -211,8 +228,26 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const [retry, setRetry] = useState<RetryRun | null>(null);
   const [tipMode, setTipMode] = useState<TipMode>('move');
   const [classFilter, setClassFilter] = useState<{ side: Side; cls: MoveClass } | null>(null);
+  /** Phones: the engine-lines strip above the board, and the pace of Explain / Best lines; both are remembered. */
+  const [linesOn, setLinesOn] = useState(() => parseLinesOn(safeGet('kf:review:lines')));
+  const toggleLines = useCallback(() => {
+    setLinesOn((v) => {
+      safeSet('kf:review:lines', v ? 'off' : 'on');
+      return !v;
+    });
+  }, []);
+  const [lineSpeed, setLineSpeed] = useState<LineSpeed>(() => parseLineSpeed(safeGet('kf:review:lineSpeed')));
+  const cycleSpeed = useCallback(() => {
+    setLineSpeed((v) => {
+      const next = nextLineSpeed(v);
+      safeSet('kf:review:lineSpeed', next);
+      return next;
+    });
+  }, []);
 
-  /* URL sync */
+  /* URL sync (replace: stepping through the moves must not fill the history) */
+  const location = useLocation();
+  const navigate = useNavigate();
   useEffect(() => {
     const current = search.get('ply');
     const want = ply === 0 ? null : String(ply);
@@ -224,7 +259,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         else next.set('ply', want);
         return next;
       },
-      { replace: true },
+      { replace: true, state: location.state },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ply]);
@@ -356,6 +391,15 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     [goTo],
   );
 
+  /* Tapping a move of an engine line plays the line on the board up to that move, as a variation */
+  const playEngineLine = useCallback((steps: LineStep[], index: number) => {
+    const { explore: ex, view: v, ply: cur } = latest.current;
+    play(soundKind(steps[index].san));
+    setPreview(null);
+    setTipMode('move');
+    setExplore(exploreWithLine(ex, { fen: v.fen, ply: cur }, steps, index));
+  }, []);
+
   /* Live engine lines while exploring */
   const exploreFen = explore ? view.fen : null;
   useEffect(() => {
@@ -402,24 +446,20 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     };
   }, [exploreFen, engine]);
 
-  /* "Show line": walk the best line, hold, return */
+  /* Explain / Best line: it only plays by itself after Play, at the chosen pace, and stops on the last move */
   useEffect(() => {
     if (!preview || preview.paused) return;
-    const holding = preview.idx >= preview.steps.length;
-    const t = setTimeout(
-      () => {
-        if (holding) {
-          setPreview(null);
-          return;
-        }
-        const next = preview.idx + 1;
-        if (next < preview.steps.length) play(soundKind(preview.steps[next].san));
-        setPreview({ ...preview, idx: next });
-      },
-      (holding ? 1000 : 750) * motionScale(),
-    );
+    if (preview.idx >= preview.steps.length - 1) {
+      setPreview({ ...preview, paused: true });
+      return;
+    }
+    const t = setTimeout(() => {
+      const next = preview.idx + 1;
+      play(soundKind(preview.steps[next].san));
+      setPreview({ ...preview, idx: next });
+    }, LINE_SPEED_MS[lineSpeed] * motionScale());
     return () => clearTimeout(t);
-  }, [preview]);
+  }, [preview, lineSpeed]);
 
   /* Retry: a wrong move stays on the board for a beat, then the position resets */
   const retryWrong = retry?.state.phase === 'wrong';
@@ -435,8 +475,13 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     if (!shownMove || !bestPv || exploreRef.current) return;
     const line = reviewLine('best', shownMove, evals);
     if (line) {
+      // Paused on the better move already played; Next steps through the rest.
+      const idx = lineStartIndex('best');
       setRetry(null);
-      setPreview({ kind: 'best', startFen: line.startFen, steps: line.steps, idx: -1 });
+      setPlaying(false);
+      setTipMode('best');
+      play(soundKind(line.steps[idx].san));
+      setPreview({ kind: 'best', startFen: line.startFen, steps: line.steps, idx, paused: true });
     }
   };
 
@@ -456,7 +501,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     setPlaying(false);
     setTipMode('explain');
     const line = reviewLine('explain', shownMove, evals);
-    setPreview(line ? { kind: 'explain', startFen: line.startFen, steps: line.steps, idx: -1 } : null);
+    setPreview(line ? { kind: 'explain', startFen: line.startFen, steps: line.steps, idx: lineStartIndex('explain'), paused: true } : null);
   };
   const toggleBest = () => {
     if (!canBest) return;
@@ -465,8 +510,6 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
       setTipMode('move');
       return;
     }
-    setPlaying(false);
-    setTipMode('best');
     showLine();
   };
   /* The idea behind each move of the Explain / Best line, listed next to the board and stepped by hand */
@@ -474,9 +517,6 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     () => (shownMove && report && !exploring && !retry && (tipMode === 'explain' || tipMode === 'best') ? reviewLine(tipMode, shownMove, report.evals) : null),
     [shownMove, report, exploring, retry, tipMode],
   );
-  const lineView: LineView | null = lineData
-    ? { kind: lineData.kind, rows: lineData.rows, current: preview ? Math.min(preview.idx, lineData.rows.length - 1) : -1, paused: !!preview?.paused }
-    : null;
   const gotoLineStep = (idx: number) => {
     if (!lineData) return;
     setPlaying(false);
@@ -486,17 +526,32 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const jumpLine = (to: 'first' | 'back' | 'next' | 'last') => {
     if (lineData) gotoLineStep(lineJump(preview ? preview.idx : -1, lineData.steps.length, to));
   };
+  /** Next while a line is open: one move forward; on the last move the line closes and the game goes on. */
+  const lineNext = () => {
+    if (!lineData) return;
+    const idx = preview ? preview.idx : -1;
+    if (lineNextAction(idx, lineData.steps.length) === 'step') gotoLineStep(idx + 1);
+    else {
+      setPlaying(false);
+      goTo(plyRef.current + 1);
+    }
+  };
   const toggleLinePlay = () => {
     if (!lineData) return;
     if (preview && !preview.paused) {
       setPreview({ ...preview, paused: true });
       return;
     }
-    // Resume where it stopped; from the last move, play it again from the start.
-    const at = preview ? Math.min(preview.idx, lineData.steps.length - 1) : -1;
-    const idx = at >= lineData.steps.length - 1 ? -1 : at;
+    // Play from where it stopped, one move right away and the rest at the chosen pace; from the last move start again.
+    const last = lineData.steps.length - 1;
+    const at = preview ? Math.min(preview.idx, last) : -1;
+    const idx = (at >= last ? -1 : at) + 1;
+    play(soundKind(lineData.steps[idx].san));
     setPreview({ kind: lineData.kind, startFen: lineData.startFen, steps: lineData.steps, idx, paused: false });
   };
+  const lineView: LineView | null = lineData
+    ? { kind: lineData.kind, rows: lineData.rows, tokens: lineData.tokens, current: preview ? Math.min(preview.idx, lineData.rows.length - 1) : -1, paused: !!preview?.paused, score: lineData.score, terminal: lineData.terminal, speed: lineSpeed, onSpeed: cycleSpeed, playing: !!preview && !preview.paused, onTogglePlay: toggleLinePlay }
+    : null;
   const toggleRetry = () => {
     if (!shownMove || !canRetry) return;
     if (retry && !retryFinished(retry.state)) {
@@ -508,10 +563,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     setTipMode('move');
     setRetry({ ply: shownMove.ply, state: retryStart(), tried: null });
   };
-  const showAnswer = () => {
-    setTipMode('best');
-    showLine();
-  };
+  const showAnswer = showLine;
 
   // Entering review mode from the long summary: start at the top so the board and controls are on screen.
   useEffect(() => {
@@ -520,6 +572,39 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
 
   /* Hotkeys */
   const reviewing = classified && mode === 'review';
+
+  /* Back to this game's summary: the header link, the panel button and the phone's back gesture */
+  const goSummary = useCallback(() => {
+    setPlaying(false);
+    setExplore(null);
+    setPreview(null);
+    setRetry(null);
+    setClassFilter(null);
+    setTipMode('move');
+    setMode('summary');
+    window.scrollTo(0, 0);
+  }, []);
+  // Entering review mode from the summary pushes one history entry; going back to it shows the summary again.
+  const inReviewEntry = (location.state as { kfReview?: boolean } | null)?.kfReview === true;
+  const prevMode = useRef(mode);
+  const prevEntry = useRef(inReviewEntry);
+  useEffect(() => {
+    if (prevMode.current === 'summary' && mode === 'review' && !inReviewEntry) {
+      navigate({ pathname: location.pathname, search: location.search }, { state: { kfReview: true } });
+    }
+    prevMode.current = mode;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode]);
+  useEffect(() => {
+    if (prevEntry.current && !inReviewEntry) goSummary();
+    prevEntry.current = inReviewEntry;
+  }, [inReviewEntry, goSummary]);
+  const backToSummary = useCallback(() => {
+    // Inside the pushed entry, going back keeps the history tidy; the effect above then shows the summary.
+    if (inReviewEntry) navigate(-1);
+    else goSummary();
+  }, [inReviewEntry, navigate, goSummary]);
+  const linesToggle = useMemo(() => ({ on: linesOn, toggle: toggleLines }), [linesOn, toggleLines]);
   const enterReview = () => {
     if (classified && mode === 'summary') setMode('review');
   };
@@ -536,11 +621,16 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const stepBy = (d: number) => {
     enterReview();
     setPlaying(false);
+    if (lineData) {
+      if (d > 0) lineNext();
+      else jumpLine('back');
+      return;
+    }
     step(d);
   };
   // While an Explain / Best line is shown, the nav bar steps through that line instead of the game.
   const nav = lineView
-    ? { onFirst: () => jumpLine('first'), onBack: () => jumpLine('back'), onNext: () => jumpLine('next'), onLast: () => jumpLine('last'), onTogglePlay: toggleLinePlay, playing: !!preview && !preview.paused }
+    ? { onFirst: () => jumpLine('first'), onBack: () => jumpLine('back'), onNext: lineNext, onLast: () => jumpLine('last'), onTogglePlay: toggleLinePlay, playing: !!preview && !preview.paused }
     : { onFirst: first, onBack: () => stepBy(-1), onNext: () => stepBy(1), onLast: last, onTogglePlay: () => setPlaying((v) => !v), playing };
 
   /* Autoplay: one move per second until the end */
@@ -643,12 +733,6 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const movableColor = retryMove ? retryMove.color : sideToMoveOf(boardFen);
   const curIndex = explore ? explore.basePly : ply;
 
-  const startLabel = useMemo(() => {
-    if (!explore) return { number: 1, black: false };
-    const f = explore.startFen.split(' ');
-    return { number: Number(f[5]) || 1, black: f[1] === 'b' };
-  }, [explore]);
-
   // Hint after two wrong tries: light up the piece the engine would move.
   const retryPulse = useMemo(() => {
     if (!retry || !retryHint(retry.state)) return undefined;
@@ -659,9 +743,13 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   // Phones in review mode: the board runs edge to edge (a thin eval bar on the left, Flip in the header line), and is
   // only made smaller when the screen is too short for header + coach strip + board + buttons + tab bar.
   const phoneCoach = report !== null && mode === 'review';
+  const stripOn = phoneCoach && linesOn;
+  // The lines strip (two 28px rows + 2px gap + 4px above it) takes 3.875rem of the height, which the board gives up.
+  const boardCap = stripOn ? 'max-lg:max-w-[max(13.5rem,calc(100dvh-22.875rem))]' : 'max-lg:max-w-[max(16rem,calc(100dvh-19rem))]';
+  const lines = linesView({ retry: !!retry, line: preview !== null || lineView !== null, exploring, stored: evals[ply], live: live && live.fen === view.fen ? live.e : null });
   const board = (
     <div className={phoneCoach ? 'max-lg:-mx-4 max-lg:mt-2' : undefined}>
-      <div className={`flex items-stretch ${phoneCoach ? 'max-lg:mx-auto max-lg:max-w-[max(16rem,calc(100dvh-22.5rem))] lg:gap-2' : 'gap-2'}`}>
+      <div className={`flex items-stretch ${phoneCoach ? `max-lg:mx-auto ${boardCap} lg:gap-2` : 'gap-2'}`}>
         <EvalBar fraction={fraction} e={shownEval} orientation={orientation} slim={phoneCoach} />
         <div className="min-w-0 flex-1">
           <ReviewBoard
@@ -727,7 +815,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     canExplain,
     canBest,
     canRetry,
-    canNext: ply < N,
+    canNext: explore ? explore.cursor < explore.moves.length : lineView ? true : ply < N,
     explainOn: tipMode === 'explain',
     bestOn: tipMode === 'best',
     retryOn: !!retry,
@@ -807,16 +895,19 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         evalAfter={evals[ply]}
         bestLine={bestLine}
         previewing={preview !== null}
+        linesPanel={<EngineLines fen={view.fen} view={lines} rows={3} reserve onPlay={playEngineLine} />}
         explorePanel={
           explore ? (
             <ExplorePanel
               fen={view.fen}
-              live={live && live.fen === view.fen ? live.e : null}
+              view={lines}
+              depth={lines.kind === 'rows' ? lines.e.depth : null}
               sans={explore.moves.map((m) => m.san)}
-              startLabel={startLabel}
+              startFen={explore.startFen}
               cursor={explore.cursor}
               onCursor={setCursor}
               onBack={() => setExplore(null)}
+              onPlayLine={playEngineLine}
             />
           ) : null
         }
@@ -838,14 +929,6 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         onFilterClear={() => setClassFilter(null)}
         onShowLine={showLine}
         onLineSelect={gotoLineStep}
-        onSummary={() => {
-          setPlaying(false);
-          setExplore(null);
-          setPreview(null);
-          setRetry(null);
-          setClassFilter(null);
-          setMode('summary');
-        }}
         onFirst={nav.onFirst}
         onBack={nav.onBack}
         onNext={nav.onNext}
@@ -864,7 +947,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
 
   return (
     <div className="w-full">
-      <ReviewHeader game={g} report={report} onFlip={phoneCoach ? flip : undefined} />
+      <ReviewHeader game={g} report={report} onFlip={phoneCoach ? flip : undefined} onBack={reviewing ? backToSummary : undefined} lines={phoneCoach ? linesToggle : undefined} />
       {status === 'analysing' && <ProgressBar done={s.done} total={s.total} engineLabel={ENGINES[engine].label} depth={s.depth} onCancel={s.cancel} />}
       {status === 'error' && (
         <div className="mx-auto mb-4 flex w-full max-w-6xl items-center justify-between gap-3 rounded-xl border border-bad-500/40 bg-bad-500/10 px-4 py-3 text-sm" role="alert">
@@ -881,6 +964,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
           phoneCoach ? (
             <div className="lg:hidden">
               <PhoneCoach
+                variation={explore ? { startFen: explore.startFen, sans: explore.moves.map((m) => m.san), cursor: explore.cursor, onCursor: setCursor, onBack: () => setExplore(null) } : null}
                 move={shownMove}
                 evalAfter={evals[ply]}
                 bestLine={bestLine}
@@ -893,14 +977,18 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
                 onShowLine={showLine}
                 onShowAnswer={showAnswer}
               />
+              {linesOn && (
+                <div className="mt-1">
+                  {lineView && !exploring ? <LineStrip line={lineView} onSelect={gotoLineStep} /> : <EngineLines fen={view.fen} view={lines} rows={2} reserve onPlay={playEngineLine} />}
+                </div>
+              )}
             </div>
           ) : undefined
         }
         dock={
           report && reviewing ? (
-            <div className="mt-2 space-y-2 lg:hidden">
-              <ActionRow a={actions} onExplain={toggleExplain} onBest={toggleBest} onRetry={toggleRetry} onNext={() => stepBy(1)} />
-              <ReviewNav explore={!!explore} lineMode={!!lineView} ply={lineView ? lineView.current + 1 : curIndex} count={lineView ? lineView.rows.length : N} playing={nav.playing} onFirst={nav.onFirst} onBack={nav.onBack} onNext={nav.onNext} onLast={nav.onLast} onTogglePlay={nav.onTogglePlay} />
+            <div className="mt-2 lg:hidden">
+              <PhoneDock a={actions} backDisabled={lineView ? lineView.current < 0 : !explore && curIndex === 0} onBack={nav.onBack} onExplain={toggleExplain} onBest={toggleBest} onRetry={toggleRetry} onNext={() => stepBy(1)} />
             </div>
           ) : undefined
         }

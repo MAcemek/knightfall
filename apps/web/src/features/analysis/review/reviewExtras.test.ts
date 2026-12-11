@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import type { ParsedGame, PositionEval } from '@knightfall/core';
-import { barLabel, capitalise, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide } from './reviewExtras.ts';
+import { scoreTone, lineStepText, lineClamps, LINE_START_TEXT, engineLineRows, exploreWithLine, lineNextAction, lineStartIndex, lineTokens, linesView, nextLineSpeed, parseLineSpeed, parseLinesOn, variationTokens, barLabel, capitalise, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide } from './reviewExtras.ts';
 
 describe('formatScore / barLabel', () => {
   it('formats centipawns and mates', () => {
@@ -154,5 +154,102 @@ describe('reviewLine', () => {
     expect(reviewLine('best', move, [])).toBeNull();
     expect(reviewLine('explain', move, [evals[0]])).toBeNull();
     expect(reviewLine('best', move, [ev(start, ['e7e5'])])).toBeNull();
+  });
+});
+
+describe('engine lines with the number', () => {
+  const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const AFTER_E4 = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
+
+  it('numbers White to move and Black to move', () => {
+    const w = lineTokens(START, [{ san: 'e4' }, { san: 'e5' }, { san: 'Nf3' }]);
+    expect(w.map((t) => t.prefix)).toEqual(['1.', '', '2.']);
+    const b = lineTokens(AFTER_E4, [{ san: 'Nf6' }, { san: 'Nc3' }, { san: 'd5' }]);
+    expect(b.map((t) => t.prefix)).toEqual(['1...', '2.', '']);
+    expect(b[0].san).toBe('\u265Ef6');
+    expect(variationTokens(START, ['d4']).map((t) => t.san)).toEqual(['d4']);
+  });
+
+  it('builds rows with the chip from White view and drops lines that cannot be played', () => {
+    const rows = engineLineRows(
+      START,
+      [
+        { score: { cp: 30 }, pv: ['e2e4', 'e7e5'] },
+        { score: { cp: -120 }, pv: ['d2d4'] },
+        { score: { mate: -3 }, pv: ['a1a5'] },
+      ],
+      3,
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0].chip).toBe('+0.3');
+    expect(rows[0].tone).toBe('white');
+    expect(rows[0].steps.map((s) => s.san)).toEqual(['e4', 'e5']);
+    expect(rows[1].chip).toBe('-1.2');
+    expect(rows[1].tone).toBe('black');
+    expect(engineLineRows(START, [{ score: { mate: -3 }, pv: ['e2e4'] }, { score: { cp: 0 }, pv: ['d2d4'] }], 1)[0].tone).toBe('black');
+  });
+
+  it('decides what the lines area shows', () => {
+    const e: PositionEval = { lines: [{ score: { cp: 10 }, pv: ['e2e4'] }], depth: 12 } as PositionEval;
+    expect(linesView({ retry: true, line: false, exploring: false, stored: e, live: null })).toEqual({ kind: 'hidden', reason: 'retry' });
+    expect(linesView({ retry: false, line: true, exploring: false, stored: e, live: null })).toEqual({ kind: 'hidden', reason: 'line' });
+    expect(linesView({ retry: false, line: false, exploring: false, stored: undefined, live: null })).toEqual({ kind: 'empty' });
+    expect(linesView({ retry: false, line: false, exploring: true, stored: e, live: null })).toEqual({ kind: 'thinking' });
+    expect(linesView({ retry: false, line: false, exploring: true, stored: undefined, live: e })).toEqual({ kind: 'rows', e });
+    expect(linesView({ retry: false, line: false, exploring: false, stored: e, live: null })).toEqual({ kind: 'rows', e });
+    expect(linesView({ retry: false, line: false, exploring: false, stored: { ...e, lines: [] }, live: null })).toEqual({ kind: 'empty' });
+  });
+
+  it('turns a tapped line move into a variation', () => {
+    const steps = ['a', 'b', 'c'];
+    expect(exploreWithLine(null, { fen: 'F', ply: 7 }, steps, 1)).toEqual({ startFen: 'F', basePly: 7, moves: steps, cursor: 2 });
+    const ex = { startFen: 'S', basePly: 4, moves: ['x', 'y', 'z'], cursor: 2 };
+    expect(exploreWithLine(ex, { fen: 'F', ply: 4 }, steps, 0)).toEqual({ startFen: 'S', basePly: 4, moves: ['x', 'y', 'a', 'b', 'c'], cursor: 3 });
+  });
+});
+
+describe('line pace', () => {
+  it('cycles and parses the speed and the toggle', () => {
+    expect(nextLineSpeed('slow')).toBe('normal');
+    expect(nextLineSpeed('normal')).toBe('fast');
+    expect(nextLineSpeed('fast')).toBe('slow');
+    expect(parseLineSpeed('fast')).toBe('fast');
+    expect(parseLineSpeed('x')).toBe('normal');
+    expect(parseLineSpeed(null)).toBe('normal');
+    expect(parseLinesOn(null)).toBe(true);
+    expect(parseLinesOn('off')).toBe(false);
+  });
+
+  it('Next steps through the line and closes it on the last step', () => {
+    expect(lineNextAction(-1, 3)).toBe('step');
+    expect(lineNextAction(1, 3)).toBe('step');
+    expect(lineNextAction(2, 3)).toBe('close');
+    expect(lineStartIndex('explain')).toBe(-1);
+    expect(lineStartIndex('best')).toBe(0);
+  });
+});
+
+describe('phone bubble text for an open line', () => {
+  it('scoreTone follows who is ahead', () => {
+    expect(scoreTone({ cp: 30 })).toBe('white');
+    expect(scoreTone({ cp: 0 })).toBe('white');
+    expect(scoreTone({ cp: -30 })).toBe('black');
+    expect(scoreTone({ mate: 2 })).toBe('white');
+    expect(scoreTone({ mate: -2 })).toBe('black');
+    expect(scoreTone(undefined)).toBe('white');
+  });
+
+  it('adds the Next hint on the first step only, and only when it fits', () => {
+    expect(lineStepText(0, 8, '14. Qxg2', 'takes the bishop')).toBe('1 of 8: 14. Qxg2 takes the bishop. Tap Next to step through.');
+    expect(lineStepText(1, 8, '14... Rd8', null)).toBe('2 of 8: 14... Rd8.');
+    expect(lineStepText(0, 8, '14. Qxg2', 'takes the bishop on g2 and threatens mate')).not.toContain('Tap Next');
+    expect(lineStepText(0, 1, '14. Qxg2', null)).toBe('1 of 1: 14. Qxg2.');
+    expect(LINE_START_TEXT.length).toBeLessThan(41);
+  });
+
+  it('gives the explanation two lines when the step note is short', () => {
+    expect(lineClamps('2 of 8: 14... Rd8.')).toEqual({ tip: 2, step: 1 });
+    expect(lineClamps('1 of 8: 14. Qxg2 takes the bishop.')).toEqual({ tip: 2, step: 1 });
+    expect(lineClamps('1 of 8: 14. Qxg2 takes the bishop. Tap Next to step through.')).toEqual({ tip: 1, step: 2 });
   });
 });

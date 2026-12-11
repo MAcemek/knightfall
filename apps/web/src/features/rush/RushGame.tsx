@@ -50,17 +50,19 @@ export function RushGame({ mode, onPlayAgain, onChangeMode }: { mode: RushMode; 
 
   const board = (
     <div className="mx-auto w-full lg:max-w-[calc(100dvh-15rem)]">
-      <RushHud
-        cfg={cfg}
-        core={core}
-        remainingMs={g.remainingMs}
-        elapsedMs={g.elapsedMs}
-        live={live}
-        solveKey={g.solveKey}
-        milestoneKey={g.milestoneKey}
-        strikeKey={g.strikeKey}
-        beatBest={g.beatBest}
-      />
+      <div className="max-lg:px-4">
+        <RushHud
+          cfg={cfg}
+          core={core}
+          remainingMs={g.remainingMs}
+          elapsedMs={g.elapsedMs}
+          live={live}
+          solveKey={g.solveKey}
+          milestoneKey={g.milestoneKey}
+          strikeKey={g.strikeKey}
+          beatBest={g.beatBest}
+        />
+      </div>
       <PuzzleBoard runner={runner}>
         {danger && <div className="pointer-events-none absolute inset-0 z-30 animate-danger shadow-[inset_0_0_80px_rgb(240_72_72/0.6)]" />}
         {g.flash && <ResultFlash kind={g.flash.kind} flashKey={g.flash.key} />}
@@ -118,7 +120,7 @@ export function RushGame({ mode, onPlayAgain, onChangeMode }: { mode: RushMode; 
           right={<Pill className="px-3 py-1 text-sm">{cfg.label}</Pill>}
         />
       </div>
-      <GameLayout board={board} side={side} dock={dock} />
+      <GameLayout board={board} side={side} dock={dock} boardCap="max(16rem,calc(100dvh - 22rem))" />
     </>
   );
 }

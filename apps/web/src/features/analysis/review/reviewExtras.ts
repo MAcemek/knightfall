@@ -1,4 +1,4 @@
-import { lineNotes, type AnalysedMove, type EvalScore, type MoveClass, type ParsedGame, type PositionEval } from '@knightfall/core';
+import { lineNotes, type AnalysedMove, type EngineLine, type EvalScore, type MoveClass, type ParsedGame, type PositionEval } from '@knightfall/core';
 import { playUci } from './reviewLogic.ts';
 
 /** More pure helpers of the review page (no React, no IndexedDB). */
@@ -147,6 +147,11 @@ export interface ReviewLine {
   startFen: string;
   steps: LineStep[];
   rows: LineRow[];
+  /** The same moves with move numbers (for the phone strip). */
+  tokens: LineToken[];
+  /** Evaluation of the line (White's view), for its title. */
+  score: EvalScore | undefined;
+  terminal: PositionEval['terminal'];
 }
 
 /**
@@ -155,9 +160,150 @@ export interface ReviewLine {
  */
 export function reviewLine(kind: 'explain' | 'best', move: Pick<AnalysedMove, 'ply' | 'fenBefore' | 'fenAfter'>, evals: readonly (PositionEval | undefined)[], max = 8): ReviewLine | null {
   const explain = kind === 'explain';
-  const pv = evals[move.ply + (explain ? 1 : 0)]?.lines[0]?.pv;
+  const at = evals[move.ply + (explain ? 1 : 0)];
+  const pv = at?.lines[0]?.pv;
   if (!pv) return null;
   const startFen = explain ? move.fenAfter : move.fenBefore;
   const { steps, rows } = lineRows(startFen, pv, max);
-  return steps.length ? { kind, startFen, steps, rows } : null;
+  return steps.length ? { kind, startFen, steps, rows, tokens: lineTokens(startFen, steps), score: at?.lines[0]?.score, terminal: at?.terminal } : null;
+}
+
+/* ---------- Engine lines with their number ("+0.3  8. Qe2 Qd6 9. f4") ---------- */
+
+export interface LineToken {
+  /** "8." for White's move, "8..." for the first Black move of the line, "" for a Black move after a White one. */
+  prefix: string;
+  /** Figurine SAN. */
+  san: string;
+}
+
+/** Move numbers and figurine SAN for `steps` played from `fen`. */
+export function lineTokens(fen: string, steps: readonly Pick<LineStep, 'san'>[]): LineToken[] {
+  let color: 'w' | 'b' = sideToMoveOf(fen);
+  let num = Number(fen.split(' ')[5]) || 1;
+  return steps.map((st, i) => {
+    const prefix = color === 'w' ? `${num}.` : i === 0 ? `${num}...` : '';
+    if (color === 'b') num++;
+    const out = { prefix, san: figurineSan(st.san, color) };
+    color = color === 'w' ? 'b' : 'w';
+    return out;
+  });
+}
+
+export interface EngineLineRow {
+  /** Eval chip text from White's view ("+0.3", "M3"). */
+  chip: string;
+  /** Which colour the chip is drawn in: light for White ahead (or equal), dark for Black ahead. */
+  tone: 'white' | 'black';
+  tokens: LineToken[];
+  steps: LineStep[];
+}
+
+/** One row per engine line (at most `count`), each with up to `max` moves. Lines whose first move is illegal are dropped. */
+export function engineLineRows(fen: string, lines: readonly EngineLine[], count: number, max = 8): EngineLineRow[] {
+  const out: EngineLineRow[] = [];
+  for (const l of lines.slice(0, count)) {
+    const steps = lineSteps(fen, l.pv, max);
+    if (!steps.length) continue;
+    out.push({ chip: formatScore(l.score), tone: scoreTone(l.score), tokens: lineTokens(fen, steps), steps });
+  }
+  return out;
+}
+
+/**
+ * What the engine-lines area shows. `hidden` = a reason the lines are not shown (Retry would give the answer away,
+ * an open Explain / Best line has its own list); `rows` = lines to show; `thinking` = wait for the live engine.
+ */
+export type LinesView =
+  | { kind: 'hidden'; reason: 'retry' | 'line' }
+  | { kind: 'thinking' }
+  | { kind: 'empty' }
+  | { kind: 'rows'; e: PositionEval };
+
+export function linesView(a: { retry: boolean; line: boolean; exploring: boolean; stored: PositionEval | undefined; live: PositionEval | null }): LinesView {
+  if (a.retry) return { kind: 'hidden', reason: 'retry' };
+  if (a.line) return { kind: 'hidden', reason: 'line' };
+  const e = a.exploring ? a.live : a.stored;
+  if (!e) return a.exploring ? { kind: 'thinking' } : { kind: 'empty' };
+  return e.lines.length ? { kind: 'rows', e } : { kind: 'empty' };
+}
+
+/** The variation's moves with numbers, for the bubble and the panel. */
+export function variationTokens(startFen: string, sans: readonly string[]): LineToken[] {
+  return lineTokens(startFen, sans.map((san) => ({ san })));
+}
+
+/**
+ * Exploration after tapping move `index` of an engine line: the whole line becomes the variation and the cursor sits
+ * after the tapped move. While already exploring, the line continues from the current cursor.
+ */
+export function exploreWithLine<S>(
+  ex: { startFen: string; basePly: number; moves: S[]; cursor: number } | null,
+  shown: { fen: string; ply: number },
+  steps: readonly S[],
+  index: number,
+): { startFen: string; basePly: number; moves: S[]; cursor: number } {
+  if (ex) return { ...ex, moves: [...ex.moves.slice(0, ex.cursor), ...steps], cursor: ex.cursor + index + 1 };
+  return { startFen: shown.fen, basePly: shown.ply, moves: [...steps], cursor: index + 1 };
+}
+
+/* ---------- Explain / Best line: pace ---------- */
+
+export type LineSpeed = 'slow' | 'normal' | 'fast';
+export const LINE_SPEEDS: readonly LineSpeed[] = ['slow', 'normal', 'fast'];
+export const LINE_SPEED_MS: Record<LineSpeed, number> = { slow: 2000, normal: 1200, fast: 700 };
+export const LINE_SPEED_LABEL: Record<LineSpeed, string> = { slow: 'Slow', normal: 'Normal', fast: 'Fast' };
+
+export function nextLineSpeed(s: LineSpeed): LineSpeed {
+  return LINE_SPEEDS[(LINE_SPEEDS.indexOf(s) + 1) % LINE_SPEEDS.length];
+}
+
+export function parseLineSpeed(raw: string | null | undefined): LineSpeed {
+  return raw === 'slow' || raw === 'fast' || raw === 'normal' ? raw : 'normal';
+}
+
+/** Parse the saved "Lines" toggle; on unless it was switched off. */
+export function parseLinesOn(raw: string | null | undefined): boolean {
+  return raw !== 'off';
+}
+
+/**
+ * What Next does while an Explain / Best line is open on step `idx` (-1 = before the first move) of `len` moves:
+ * step forward, or (on the last step) close the line and go on with the game.
+ */
+export function lineNextAction(idx: number, len: number): 'step' | 'close' {
+  return idx < len - 1 ? 'step' : 'close';
+}
+
+/** What the paused line starts on: Explain shows the threat position, Best shows the better move already played. */
+export function lineStartIndex(kind: 'explain' | 'best'): number {
+  return kind === 'best' ? 0 : -1;
+}
+
+/** Which side the eval chip of an engine line belongs to: light for White ahead (or equal), dark for Black ahead. */
+export function scoreTone(score: EvalScore | undefined): 'white' | 'black' {
+  if (!score) return 'white';
+  const ahead = 'mate' in score ? score.mate : score.cp;
+  return ahead < 0 ? 'black' : 'white';
+}
+
+/** The step note shown for an open line in the phone bubble ("3 of 8: 14. Qxg2 takes the bishop."). */
+const STEP_HINT = 'Tap Next to step through.';
+const STEP_HINT_MAX = 64;
+export function lineStepText(current: number, len: number, label: string, note: string | null): string {
+  const base = `${current + 1} of ${len}: ${label}${note ? ` ${note}` : ''}.`;
+  // The hint only helps on the first step, and only when the whole text still fits the bubble's two lines.
+  if (current === 0 && len > 1 && base.length + 1 + STEP_HINT.length <= STEP_HINT_MAX) return `${base} ${STEP_HINT}`;
+  return base;
+}
+
+/** Shown in the phone bubble before the first step of a line. */
+export const LINE_START_TEXT = 'Tap Next to step through the line.';
+
+/**
+ * The bubble has room for three lines under its headline. A short step note takes one of them, so the explanation
+ * gets two; a long one takes two and the explanation gets one.
+ */
+export function lineClamps(stepText: string): { tip: 1 | 2; step: 1 | 2 } {
+  return stepText.length <= 36 ? { tip: 2, step: 1 } : { tip: 1, step: 2 };
 }

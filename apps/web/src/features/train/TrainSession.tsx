@@ -175,6 +175,7 @@ export function TrainSession({ title, subtitle, icon, badges, source, finished, 
     <>
       {header}
       <GameLayout
+        boardCap="max(16rem,calc(100dvh - 20.5rem))"
         board={
           <div ref={boardWrap} className="relative">
             <TrainerBoard runner={runner} flipped={flipped} glow={glow}>

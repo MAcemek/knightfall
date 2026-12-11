@@ -13,6 +13,7 @@ import type { StripView } from '../coach/todayText.ts';
 import { homeStrip } from '../coach/todayText.ts';
 import { useToday } from '../coach/todayStore.ts';
 import { CodeCard } from '../battle/CodeCard.tsx';
+import { MyCode } from '../battle/MyCode.tsx';
 import { shouldOfferTour } from '../tour/tourLogic.ts';
 import { getTourState, startTour } from '../tour/tourStore.ts';
 import { isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
@@ -95,6 +96,9 @@ export default function HomePage() {
             <TodayCard solved={stats.solvedToday} goal={settings.dailyGoal} dailySolved={stats.dailySolved} dailyStreak={stats.dailyStreak} />
             <Panel className="animate-rise">
               <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.15em] text-ember-400">Battle</h2>
+              <div className="mb-3">
+                <MyCode compact testId="home-my-code" />
+              </div>
               <CodeCard bare onDone={() => navigate('/battle')} />
               <Link to="/battle" className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-ink-700 px-4 py-3 font-bold shadow-[0_4px_0_0_var(--color-ink-800)] transition hover:bg-ink-600">
                 Find an opponent

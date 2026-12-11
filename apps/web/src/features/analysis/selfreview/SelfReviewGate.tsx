@@ -103,11 +103,9 @@ export function SelfReviewGate({ game, parsed, side, onDone }: { game: StoredGam
 
   const yourPoint = choice === null ? 'Not chosen yet' : choice.kind === 'none' ? 'None' : markedMove ? moveLabel(markedMove) : 'None';
 
-  const board = (
+  const board = <Board fen={parsed.fens[ply]} orientation={orientation} lastMove={lastMove} interactive={false} annotationKey={game.key} positionKey={game.key} />;
+  const dock = (
     <div>
-      <div className="max-lg:mx-auto max-lg:max-w-[max(13rem,calc(100dvh-24rem))]">
-        <Board fen={parsed.fens[ply]} orientation={orientation} lastMove={lastMove} interactive={false} annotationKey={game.key} positionKey={game.key} />
-      </div>
       <div className="mt-2 flex items-center gap-2" role="group" aria-label="Move navigation">
         <NavButton label="First move" onClick={() => goTo(0)} disabled={ply === 0}>
           <path d="M6 5v14M19 5l-9 7 9 7z" />
@@ -246,7 +244,7 @@ export function SelfReviewGate({ game, parsed, side, onDone }: { game: StoredGam
   return (
     <div className="w-full">
       <ReviewHeader game={game} report={null} />
-      <GameLayout board={board} side={panel} wideSide />
+      <GameLayout board={board} dock={dock} side={panel} wideSide boardCap="max(14rem,calc(100dvh - 21rem))" />
     </div>
   );
 }

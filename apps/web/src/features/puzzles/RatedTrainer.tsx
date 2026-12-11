@@ -132,6 +132,7 @@ export function RatedTrainer() {
     <>
       <PageHeader title="Puzzles" subtitle="Rated tactics matched to your level" icon={Icons.puzzle('h-6 w-6')} className="max-lg:hidden" />
       <GameLayout
+        boardCap="max(16rem,calc(100dvh - 19.25rem))"
         top={
           <div className="mb-3 lg:hidden">
             <RatingCard {...ratingProps} compact />

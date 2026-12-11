@@ -89,6 +89,7 @@ export function CustomPlayer({ puzzle, onResult, actions, stats, kicker, onNext 
 
   return (
     <GameLayout
+      boardCap="max(16rem,calc(100dvh - 19rem))"
       dock={
         <ControlDock
           runner={runner}

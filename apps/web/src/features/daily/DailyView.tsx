@@ -198,6 +198,7 @@ export function DailyView({ date, today, records, streak, best, calendar }: Dail
   return (
     <>
       <GameLayout
+        boardCap="max(16rem,calc(100dvh - 21rem))"
         board={
           <div ref={boardWrap} className="relative">
             <TrainerBoard runner={runner} flipped={flipped} glow={glow}>

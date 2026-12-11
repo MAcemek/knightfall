@@ -113,6 +113,7 @@ export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onRes
 
   return (
     <GameLayout
+      boardCap="max(16rem,calc(100dvh - 23rem))"
       top={top}
       board={board}
       dock={

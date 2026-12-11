@@ -269,7 +269,7 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
             )}
           </div>
 
-          <div className="relative">
+          <div className="relative max-lg:-mx-4">
             <VisionBoard
               orientation={color}
               marks={marks}

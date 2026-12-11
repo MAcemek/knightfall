@@ -1,12 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { type AnalysedMove, type EngineLine, type GameReport, type MoveClass, type PositionEval } from '@knightfall/core';
+import { type AnalysedMove, type GameReport, type MoveClass, type PositionEval } from '@knightfall/core';
 import type { StoredGame } from '../../../shared/db.ts';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { motionOff, motionScale, useSettings } from '../../../shared/settings.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
-import { barLabel, figurineSan, formatScore, moveHasIcon, squarePos } from './reviewExtras.ts';
-import { lineToSan, moveRows, nearestPoint, resultLabel, type GraphGeometry, type MoveRow } from './reviewLogic.ts';
+import { EngineLines } from './EngineLines.tsx';
+import { barLabel, figurineSan, formatScore, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
+import { moveRows, nearestPoint, resultLabel, type GraphGeometry, type MoveRow } from './reviewLogic.ts';
 
 /** Milliseconds for a decorative transition, honouring the animation setting and reduced motion. */
 function useMotionMs(base: number): number {
@@ -18,17 +19,45 @@ function useMotionMs(base: number): number {
 
 const SITE_NAME = { lichess: 'Lichess', chesscom: 'chess.com', pgn: '', bot: '' } as const;
 
-/** `onFlip`: phones stepping through the review get one short line (names and Flip) so the board can be as big as the screen. */
-export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip }: { game: StoredGame; report: GameReport | null; onFlip?: () => void }) {
+/**
+ * `onFlip`: phones stepping through the review get one short line (back, names, Lines, Flip) so the board can be as big as
+ * the screen. `onBack`: set while stepping through the moves, the link then goes back to this game's summary.
+ */
+export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip, onBack, lines }: {
+  game: StoredGame;
+  report: GameReport | null;
+  onFlip?: () => void;
+  onBack?: () => void;
+  lines?: { on: boolean; toggle: () => void };
+}) {
   const opening = report?.opening?.name ?? game.opening?.name;
   const date = new Date(game.playedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const linkCls = 'inline-flex shrink-0 items-center gap-1 text-sm font-bold text-ember-400 hover:text-ember-300 focus-visible:outline-2 focus-visible:outline-ember-400';
   return (
     <header className={`mx-auto w-full max-w-6xl ${onFlip ? 'mb-2 lg:mb-4' : 'mb-4'}`}>
       <div className={`flex items-center gap-x-3 gap-y-1 ${onFlip ? 'max-lg:flex-nowrap lg:flex-wrap' : 'flex-wrap'}`}>
-        <Link to="/analysis" className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-ember-400 hover:text-ember-300">
-          <span aria-hidden>‹</span> Game Review
-        </Link>
+        {onBack ? (
+          <button type="button" onClick={onBack} className={linkCls} aria-label="Back to the game summary">
+            <span aria-hidden>‹</span> Summary
+          </button>
+        ) : (
+          <Link to="/analysis" className={linkCls}>
+            <span aria-hidden>‹</span> Game Review
+          </Link>
+        )}
         <span className={`text-sm font-bold text-ink-100 ${onFlip ? 'max-lg:min-w-0 max-lg:flex-1 max-lg:truncate' : ''}`}>{game.white.name} vs {game.black.name}</span>
+        {lines && (
+          <button
+            type="button"
+            onClick={lines.toggle}
+            aria-pressed={lines.on}
+            aria-label="Show engine lines above the board"
+            className={`-my-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold hover:bg-ink-800 lg:hidden ${lines.on ? 'text-ember-400' : 'text-ink-400'}`}
+          >
+            <span aria-hidden className={`h-2 w-2 rounded-full ${lines.on ? 'bg-ember-400' : 'border border-ink-500'}`} />
+            Lines
+          </button>
+        )}
         {onFlip && (
           <button type="button" onClick={onFlip} className="-my-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-ink-200 hover:bg-ink-800 lg:hidden" aria-label="Flip board">
             {Icons.flip('h-4 w-4')} Flip
@@ -219,45 +248,36 @@ export const MoveList = memo(function MoveList({ moves, classified, current, onS
 
 /* ------------------------------- exploration ------------------------------- */
 
-export function ExplorePanel({ fen, live, sans, startLabel, cursor, onCursor, onBack }: {
+export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBack, onPlayLine, depth }: {
   fen: string;
-  live: PositionEval | null;
+  view: LinesView;
   sans: string[];
-  /** Number label of the first variation move, e.g. "12." or "12...". */
-  startLabel: { number: number; black: boolean };
+  /** Position the variation starts from (for the move numbers). */
+  startFen: string;
   cursor: number;
   onCursor: (c: number) => void;
   onBack: () => void;
+  onPlayLine: (steps: LineStep[], index: number) => void;
+  depth: number | null;
 }) {
-  const lines: EngineLine[] = live?.lines.slice(0, 3) ?? [];
+  const tokens = variationTokens(startFen, sans);
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-violet-400/15 px-2.5 py-1 text-xs font-extrabold text-violet-400">Exploring</span>
+        <span className="rounded-full bg-violet-400/15 px-2.5 py-1 text-xs font-extrabold text-violet-400">Variation</span>
         <Button size="sm" variant="primary" onClick={onBack}>Back to game</Button>
       </div>
       <div className="flex flex-wrap gap-1 font-mono text-sm">
-        {sans.map((san, i) => {
-          const blackMove = (startLabel.black ? i + 1 : i) % 2 === 1;
-          const num = startLabel.number + Math.floor((startLabel.black ? i + 1 : i) / 2);
-          const prefix = !blackMove ? `${num}.` : i === 0 ? `${num}...` : '';
-          return (
-            <button key={i} type="button" onClick={() => onCursor(i + 1)} className={`rounded px-1.5 py-0.5 ${cursor === i + 1 ? 'bg-violet-400/20 text-violet-400' : 'text-ink-200 hover:bg-ink-800'}`}>
-              {prefix && <span className="mr-1 text-ink-500">{prefix}</span>}
-              {san}
-            </button>
-          );
-        })}
+        {tokens.map((t, i) => (
+          <button key={i} type="button" onClick={() => onCursor(i + 1)} className={`rounded px-1.5 py-0.5 ${cursor === i + 1 ? 'bg-violet-400/20 text-violet-400' : 'text-ink-200 hover:bg-ink-800'}`}>
+            {t.prefix && <span className="mr-1 text-ink-500">{t.prefix}</span>}
+            {t.san}
+          </button>
+        ))}
       </div>
       <div className="space-y-1.5" aria-live="off">
-        <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Engine {live ? `· depth ${live.depth}` : '· thinking…'}</div>
-        {lines.length === 0 && <div className="h-16 animate-pulse rounded-xl bg-ink-800/60" />}
-        {lines.map((l, i) => (
-          <div key={i} className="flex items-start gap-2 rounded-xl bg-ink-800/70 px-2.5 py-1.5">
-            <span className="w-12 shrink-0 rounded bg-ink-950 px-1 py-0.5 text-center font-mono text-xs font-bold">{formatScore(l.score)}</span>
-            <span className="min-w-0 break-words font-mono text-xs text-ink-200">{lineToSan(fen, l.pv, 6).join(' ')}</span>
-          </div>
-        ))}
+        <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Engine {depth !== null ? `· depth ${depth}` : '· thinking…'}</div>
+        <EngineLines fen={fen} view={view} rows={3} onPlay={onPlayLine} />
       </div>
     </div>
   );

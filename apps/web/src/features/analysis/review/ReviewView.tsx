@@ -1,10 +1,11 @@
 import { memo, useEffect, useRef, type ReactNode } from 'react';
-import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBestMove, type AnalysedMove, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
+import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBestMove, type AnalysedMove, type EvalScore, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { CoachBubble } from './CoachBubble.tsx';
 import { EvalGraph, MoveList, type GraphDot } from './parts.tsx';
-import { capitalise, figurineSan, formatScore, type LineRow } from './reviewExtras.ts';
+import { capitalise, figurineSan, formatScore, LINE_SPEED_LABEL, LINE_START_TEXT, lineClamps, lineStepText, variationTokens, type LineRow, type LineSpeed, type LineToken } from './reviewExtras.ts';
+import { HIDE_SCROLLBAR, useRowScroll } from './rowScroll.ts';
 import type { GraphGeometry } from './reviewLogic.ts';
 import type { RetryTone } from './retryLogic.ts';
 
@@ -38,7 +39,7 @@ export function ReviewNav(p: { explore: boolean; lineMode?: boolean; ply: number
         <NavButton label={p.lineMode ? (p.playing ? 'Pause line' : 'Play line') : p.playing ? 'Pause autoplay' : 'Play automatically'} onClick={p.onTogglePlay} active={p.playing} disabled={!!p.explore}>
           {p.playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5l11 7-11 7z" />}
         </NavButton>
-        <NavButton label={p.lineMode ? 'Next step' : 'Next move'} onClick={p.onNext} disabled={!!p.lineMode && p.ply >= p.count}>
+        <NavButton label={p.lineMode ? 'Next step' : 'Next move'} onClick={p.onNext} disabled={false}>
           <path d="M7 5l9 7-9 7z" />
         </NavButton>
         <NavButton label={p.lineMode ? 'Last step' : 'Last move'} onClick={p.onLast} disabled={!p.explore && p.ply >= p.count}>
@@ -55,12 +56,38 @@ export type TipMode = 'move' | 'explain' | 'best';
 export interface LineView {
   kind: 'explain' | 'best';
   rows: LineRow[];
+  /** The same moves with move numbers, for the phone strip. */
+  tokens: LineToken[];
   /** The step on the board: -1 = the position before the line, rows.length - 1 = its last move. */
   current: number;
   paused: boolean;
+  /** Evaluation of the line (White's view), shown in its title. */
+  score: EvalScore | undefined;
+  terminal: PositionEval['terminal'];
+  /** Pace of the nav Play button, cycled by the speed chip. */
+  speed: LineSpeed;
+  onSpeed: () => void;
+  /** The line is playing by itself. */
+  playing: boolean;
+  onTogglePlay: () => void;
 }
 
-const LINE_TITLE: Record<LineView['kind'], string> = { explain: 'Line the opponent can play', best: 'Better line' };
+const LINE_TITLE: Record<LineView['kind'], string> = { explain: 'Opponent line', best: 'Best line' };
+const lineTitle = (l: LineView) => `${LINE_TITLE[l.kind]} ${formatScore(l.score, l.terminal)}`;
+
+/** Slow / Normal / Fast: how fast the Play button walks the line. */
+function SpeedChip({ speed, onClick, className = '', small = false }: { speed: LineSpeed; onClick: () => void; className?: string; small?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`Play speed: ${LINE_SPEED_LABEL[speed]}. Tap to change.`}
+      className={`inline-flex ${small ? 'h-5' : 'h-6'} shrink-0 items-center rounded-md bg-ink-700 px-1.5 text-[11px] font-extrabold text-ink-100 hover:bg-ink-600 focus-visible:outline-2 focus-visible:outline-ember-400 ${className}`}
+    >
+      {LINE_SPEED_LABEL[speed]}
+    </button>
+  );
+}
 
 /** Desktop: the moves of the line with a note each, the current one highlighted. Same height as the move list. */
 function LineList({ line, onSelect }: { line: LineView; onSelect: (index: number) => void }) {
@@ -76,7 +103,15 @@ function LineList({ line, onSelect }: { line: LineView; onSelect: (index: number
     else if (er.bottom > cr.bottom) c.scrollTop += er.bottom - cr.bottom + 4;
   }, [line.current]);
   return (
-    <ul ref={box} className="h-40 space-y-0.5 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none] lg:h-56" aria-label={LINE_TITLE[line.kind]}>
+    <div>
+      <div className="mb-1 flex h-7 items-center justify-between gap-2">
+        <span className="truncate text-sm font-extrabold text-ink-100">{lineTitle(line)}</span>
+        <div className="flex items-center gap-2">
+          <span className="hidden text-xs text-ink-400 xl:inline">Next steps through it</span>
+          <SpeedChip speed={line.speed} onClick={line.onSpeed} />
+        </div>
+      </div>
+    <ul ref={box} className="h-40 space-y-0.5 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none] lg:h-[12.25rem]" aria-label={lineTitle(line)}>
       {line.rows.map((r, i) => (
         <li key={i}>
           <button
@@ -92,6 +127,7 @@ function LineList({ line, onSelect }: { line: LineView; onSelect: (index: number
         </li>
       ))}
     </ul>
+    </div>
   );
 }
 
@@ -144,6 +180,77 @@ export function ActionRow({ a, onExplain, onBest, onRetry, onNext, className = '
   );
 }
 
+/**
+ * Phones: ONE row under the board: a narrow Back, then Explain | Best | Retry | Next (Next the widest, green). Back
+ * does what the nav bar's Back does in each state (game move, variation step, line step); first / last / game autoplay
+ * are desktop only. Retry is greyed out, not removed, so Next never changes position.
+ */
+export function PhoneDock({ a, backDisabled, onBack, onExplain, onBest, onRetry, onNext }: { a: ReviewActions; backDisabled: boolean; onBack: () => void; onExplain: () => void; onBest: () => void; onRetry: () => void; onNext: () => void }) {
+  return (
+    <div className="grid grid-cols-[3rem_repeat(3,minmax(0,1fr))_minmax(0,1.35fr)] gap-1.5" role="group" aria-label="Move coaching">
+      <button
+        type="button"
+        aria-label="Previous"
+        title="Previous"
+        onClick={onBack}
+        disabled={backDisabled}
+        className="flex h-[3.25rem] items-center justify-center rounded-xl bg-ink-800 text-ink-100 transition-colors hover:bg-ink-700 focus-visible:outline-2 focus-visible:outline-ember-400 disabled:pointer-events-none disabled:opacity-35"
+      >
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor" stroke="currentColor" strokeWidth={1} strokeLinejoin="round" aria-hidden>
+          <path d="M17 5l-9 7 9 7z" />
+        </svg>
+      </button>
+      <Button size="dock" variant="secondary" disabled={!a.canExplain} aria-pressed={a.explainOn} className={a.explainOn ? ON : ''} onClick={onExplain}>
+        {Icons.bulb('h-5 w-5')}
+        Explain
+      </Button>
+      <Button size="dock" variant="secondary" disabled={!a.canBest} aria-pressed={a.bestOn} className={a.bestOn ? ON : ''} onClick={onBest}>
+        {Icons.target('h-5 w-5')}
+        Best
+      </Button>
+      <Button size="dock" variant="secondary" disabled={!a.canRetry} aria-pressed={a.retryOn} className={a.retryOn ? ON : ''} onClick={onRetry}>
+        {Icons.retry('h-5 w-5')}
+        Retry
+      </Button>
+      <Button size="dock" variant="good" disabled={!a.canNext} onClick={onNext}>
+        {Icons.next('h-5 w-5')}
+        Next
+      </Button>
+    </div>
+  );
+}
+
+/** Phones: the variation as a row of tappable moves (the current one lit) with Back to game inside the bubble. */
+function VariationBody({ v }: { v: NonNullable<Parameters<typeof PhoneCoach>[0]['variation']> }) {
+  const tokens = variationTokens(v.startFen, v.sans);
+  const row = useRef<HTMLDivElement>(null);
+  useRowScroll(row, '[aria-current="true"]', [v.cursor, v.sans.length]);
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[14px] font-extrabold leading-6 text-ink-900">Variation</span>
+        <button type="button" onClick={v.onBack} className="shrink-0 rounded-md bg-ember-500 px-2.5 py-1 text-xs font-extrabold text-ink-950 hover:bg-ember-400">
+          Back to game
+        </button>
+      </div>
+      <div ref={row} className={`mt-1 flex flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain font-mono text-[13px] ${HIDE_SCROLLBAR}`} role="group" aria-label="Variation moves">
+        {tokens.map((t, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => v.onCursor(i + 1)}
+            aria-current={v.cursor === i + 1 ? 'true' : undefined}
+            className={`h-7 shrink-0 rounded px-1.5 font-bold ${v.cursor === i + 1 ? 'bg-violet-400/30 text-ink-900' : 'text-ink-800 hover:bg-ink-100'}`}
+          >
+            {t.prefix && <span className="mr-0.5 font-medium text-ink-500">{t.prefix}</span>}
+            {t.san}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const RETRY_TITLE: Record<RetryTone, string> = { ask: 'text-ink-900', bad: 'text-bad-600', good: 'text-ember-600', best: 'text-good-600' };
 
 /**
@@ -156,6 +263,8 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
   bestLine: string[];
   previewing: boolean;
   exploring: boolean;
+  /** The variation being explored: its moves are tappable in the bubble. */
+  variation: { startFen: string; sans: string[]; cursor: number; onCursor: (c: number) => void; onBack: () => void } | null;
   perspective: Side | null;
   tipMode: TipMode;
   /** The Explain or Best line: the bubble shows the note of the current step. */
@@ -168,7 +277,7 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
   const stepRow = line && line.current >= 0 ? line.rows[Math.min(line.current, line.rows.length - 1)] : null;
   const bestSan = move?.best && move.best.uci !== move.uci ? move.best.san : null;
   const chip =
-    move && !exploring ? (
+    move && !exploring && !line ? (
       <span className="rounded-md bg-ink-900 px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink-100" aria-label={`Evaluation ${formatScore(evalAfter?.score, evalAfter?.terminal)}`}>
         {formatScore(evalAfter?.score, evalAfter?.terminal)}
       </span>
@@ -182,15 +291,18 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
         : ''
     : '';
   const shownTip = longTip || tip;
+  // What the open line says under the headline, and how the three free lines are shared between it and the explanation.
+  const stepText = !line ? '' : stepRow ? lineStepText(line.current, line.rows.length, stepRow.label, stepRow.note) : LINE_START_TEXT;
+  const clamp = lineClamps(stepText);
   const headline = move && (
-    <div className="flex items-center gap-1.5 pr-12 text-[14px] font-bold leading-5">
+    <div className={`flex items-center gap-1.5 text-[14px] font-bold leading-5 ${line ? 'pr-[4.75rem]' : 'pr-12'}`}>
       <MoveGlyph cls={move.class} size={18} title={MOVE_CLASS_META[move.class].label} />
       <span className="truncate">{moveSentence(figurineSan(move.san, move.color), move.class)}</span>
     </div>
   );
 
   const body = (() => {
-    if (exploring) return <p className="line-clamp-3 text-[13px] font-medium leading-4 text-ink-700">Exploring a variation. The engine lines are in the panel below; press Esc or use the nav bar to go back to the game.</p>;
+    if (exploring) return props.variation ? <VariationBody v={props.variation} /> : null;
     if (!move) return <p className="line-clamp-3 text-[13px] font-medium leading-4 text-ink-700">Starting position. Press Next to step through the game.</p>;
     if (retry) {
       return (
@@ -208,11 +320,10 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
     return (
       <div>
         {headline}
-        {shownTip && <p className={`${stepRow ? 'line-clamp-1' : 'line-clamp-2'} text-[13px] font-medium leading-4 text-ink-700`} title={shownTip}>{shownTip}</p>}
-        {stepRow && line && (
-          <p className="line-clamp-2 text-[13px] font-bold leading-4 text-ink-900" aria-live="polite">
-            {line.current + 1} of {line.rows.length}: {stepRow.label}
-            {stepRow.note ? ` ${stepRow.note}` : ''}
+        {shownTip && <p className={`${clamp.tip === 2 ? 'line-clamp-2' : 'line-clamp-1'} text-[13px] font-medium leading-4 text-ink-700`} title={shownTip}>{shownTip}</p>}
+        {line && (
+          <p className={`${clamp.step === 2 ? 'line-clamp-2' : 'line-clamp-1'} text-[13px] font-bold leading-4 text-ink-900`} aria-live="polite" title={stepText}>
+            {stepText}
           </p>
         )}
         {!longTip && showsBestMove(move.class) && bestSan && (
@@ -239,8 +350,26 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
     );
   })();
 
+  const right = line ? (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        onClick={line.onTogglePlay}
+        aria-label={line.playing ? 'Pause line' : 'Play line'}
+        aria-pressed={line.playing}
+        className="flex h-5 w-6 shrink-0 items-center justify-center rounded-md bg-ink-700 text-ink-100 hover:bg-ink-600 focus-visible:outline-2 focus-visible:outline-ember-400"
+      >
+        <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+          {line.playing ? <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <path d="M8 5l11 7-11 7z" />}
+        </svg>
+      </button>
+      <SpeedChip small speed={line.speed} onClick={line.onSpeed} />
+    </div>
+  ) : (
+    chip
+  );
   return (
-    <CoachBubble compact right={chip} className="h-[5.5rem] overflow-hidden">
+    <CoachBubble compact right={right} className="h-[5.5rem] overflow-hidden">
       <div className="h-full overflow-hidden">{body}</div>
     </CoachBubble>
   );
@@ -269,6 +398,8 @@ export const ReviewView = memo(function ReviewView(props: {
   retry: { title: string; text: string; tone: RetryTone } | null;
   filter: ClassFilterView | null;
   actions: ReviewActions;
+  /** Desktop: the engine lines above the move list. */
+  linesPanel?: ReactNode;
   /** Fixed-height slot between the move list and the graph (add to the next Woodpecker set). */
   woodSlot?: ReactNode;
   onExplain: () => void;
@@ -279,7 +410,6 @@ export const ReviewView = memo(function ReviewView(props: {
   onFilterClear: () => void;
   onShowLine: () => void;
   onLineSelect: (index: number) => void;
-  onSummary: () => void;
   onFirst: () => void;
   onBack: () => void;
   onNext: () => void;
@@ -361,10 +491,7 @@ export const ReviewView = memo(function ReviewView(props: {
 
   return (
     <div className="space-y-3 [overflow-anchor:none]">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <button type="button" onClick={props.onSummary} className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-ember-400 hover:text-ember-300 focus-visible:outline-2 focus-visible:outline-ember-400" aria-label="Back to the game summary">
-          <span aria-hidden>{'‹'}</span> Summary
-        </button>
+      <div className="flex min-h-11 items-center justify-end gap-2">
         {filter && (
           <div className="flex min-w-0 items-center gap-1 rounded-full bg-ink-800 py-0.5 pl-2 pr-0.5 text-xs font-bold text-ink-100" role="group" aria-label="Move filter">
             <MoveGlyph cls={filter.cls} size={16} />
@@ -384,13 +511,18 @@ export const ReviewView = memo(function ReviewView(props: {
         )}
       </div>
 
-      {explorePanel ?? (
+      {explorePanel ? (
+        // Phones show the variation inside the coach bubble and the lines above the board.
+        <div className="max-lg:hidden">{explorePanel}</div>
+      ) : (
         <>
           <CoachBubble right={chip} className="[&>div:last-child]:h-[9.25rem] max-lg:hidden">
             <div className="h-[7.75rem] overflow-hidden">{bubble}</div>
           </CoachBubble>
 
           <ActionRow a={props.actions} onExplain={props.onExplain} onBest={props.onBest} onRetry={props.onRetry} onNext={props.onNext} className="max-lg:hidden" />
+
+          {props.linesPanel && <div className="max-lg:hidden">{props.linesPanel}</div>}
 
           {props.line && (
             <div className="max-lg:hidden">

@@ -41,6 +41,7 @@ export function DrillView({ position }: { position: EndgamePosition }) {
         }
       />
       <GameLayout
+        boardCap="max(16rem,calc(100dvh - 24rem))"
         board={
           <Board
             fen={state.fen}

@@ -311,6 +311,7 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
     <>
       {header}
       <GameLayout
+        boardCap="max(16rem,calc(100dvh - 19.5rem))"
         board={
           <div className="relative">
             <Board

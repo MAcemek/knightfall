@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BATTLE_DURATION_MS, BATTLE_MAX_STRIKES, formatCode } from '@knightfall/core';
+import { BATTLE_DURATION_MS, BATTLE_MAX_STRIKES } from '@knightfall/core';
 import { db, getKV, KEYS, type BattleRecord } from '../../shared/db.ts';
 import { useProfile } from '../../shared/profile.ts';
 import { TickerNumber } from '../../shared/fx/index.ts';
 import { Button, Icons, Panel, Pill } from '../../shared/ui.tsx';
 import { useConnection } from '../../shared/battle/connection.ts';
 import { serverSupports } from '../../shared/battle/connectionLogic.ts';
-import { MOVED_TEXT } from '../../shared/battle/challengeLogic.ts';
 import { forgetOpponent, sendChallenge, useChallenges } from '../../shared/battle/store.ts';
 import { ClubCard } from './ClubCard.tsx';
 import { CodeCard } from './CodeCard.tsx';
+import { MyCode } from './MyCode.tsx';
 import { NameCard } from './NameCard.tsx';
 import { clubLabel } from './clubLogic.ts';
 import { sanitizeRecent } from './recentOpponents.ts';
@@ -143,68 +143,12 @@ export function Lobby({ api }: { api: BattleApi }) {
 function FriendCard({ prefs, onPrefs }: { prefs: FriendPrefs; onPrefs: (patch: PrefsPatch) => void }) {
   const connection = useConnection();
   const { outgoing } = useChallenges();
-  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
-
-  const code = connection.code;
   // Only once the server has answered `hello`: before that its capabilities are not known yet.
   const settingsUnavailable = (connection.status === 'online' || connection.status === 'outdated') && !serverSupports(connection.serverCaps, 'settings');
-  const link = code ? `${location.origin}/battle?challenge=${code}` : '';
-
-  const flash = (kind: 'code' | 'link') => {
-    setCopied(kind);
-    setTimeout(() => setCopied(null), 1600);
-  };
-  const copy = async (text: string, kind: 'code' | 'link') => {
-    try {
-      await navigator.clipboard.writeText(text);
-      flash(kind);
-    } catch {
-      /* clipboard blocked: nothing to confirm */
-    }
-  };
-  const share = async () => {
-    if (!code) return;
-    if (!navigator.share) return void copy(link, 'link');
-    try {
-      await navigator.share({ title: 'Knightfall Puzzle Battle', text: `Challenge me to a Puzzle Battle on Knightfall! My code: ${formatCode(code)}`, url: link });
-    } catch (e) {
-      if ((e as DOMException)?.name !== 'AbortError') void copy(link, 'link');
-    }
-  };
-
-  const codeText = code
-    ? formatCode(code)
-    : connection.status === 'outdated'
-      ? 'Not available yet'
-      : connection.status === 'offline'
-        ? 'Server offline'
-        : 'Connecting…';
-
   return (
     <Panel>
       <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-400">Play a friend</h2>
-      <div>
-        <div>
-          <div className="text-xs font-semibold text-ink-400">Your code</div>
-          <div className={`mt-1 font-mono font-black ${code ? 'text-3xl tracking-widest text-ink-100' : 'text-lg text-ink-400'}`} aria-live="polite" data-testid="my-code">
-            {codeText}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" disabled={!code} onClick={() => code && void copy(formatCode(code), 'code')}>
-              {copied === 'code' ? Icons.check('h-4 w-4') : null} {copied === 'code' ? 'Copied' : 'Copy'}
-            </Button>
-            <Button size="sm" variant="secondary" disabled={!code} onClick={() => void share()}>
-              {copied === 'link' ? Icons.check('h-4 w-4') : Icons.share('h-4 w-4')} {copied === 'link' ? 'Link copied' : 'Share'}
-            </Button>
-          </div>
-          {connection.status === 'outdated' && <p className="mt-2 text-xs text-ink-400">Battle server is updating, try again in a minute.</p>}
-          {connection.moved && (
-            <p className="mt-2 text-xs font-semibold text-ember-400" role="status" data-testid="moved-note">
-              {MOVED_TEXT}
-            </p>
-          )}
-        </div>
-      </div>
+      <MyCode />
       <p className="mt-2 text-xs text-ink-400">Friends type your code in their Have a code? box.</p>
       <div className="mt-3">
         <SettingsDisclosure prefs={prefs} onChange={onPrefs} withSeries disabled={settingsUnavailable} label="Battle settings" />

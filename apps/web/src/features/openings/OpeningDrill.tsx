@@ -192,6 +192,7 @@ function LineDrill({ next, family, color, onSaved, onNext }: {
 
   return (
     <GameLayout
+      boardCap="max(16rem,calc(100dvh - 20.5rem))"
       board={
         <Board
           fen={fen}

@@ -219,30 +219,29 @@ export function GameScreen({ api }: { api: BotGameApi }) {
             ? 'The bot is thinking'
             : 'Paused';
 
-  // While the blunder check shows, the panel needs room on a phone: the board, bars and panel get a smaller cap.
-  const fit = held ? 'max-lg:mx-auto max-lg:max-w-[max(11rem,calc(100dvh-25rem))]' : '';
+  // While the blunder check shows, the panel needs room on a phone: the board gets a smaller cap.
+  const cap = held ? 'max(11rem,calc(100dvh - 27rem))' : 'max(16rem,calc(100dvh - 19rem))';
 
   return (
     <div className="mx-auto max-w-6xl">
       <GameLayout
-        top={<div className={`mb-1.5 ${fit}`}>{barFor(top)}</div>}
+        boardCap={cap}
+        top={<div className="mb-1.5">{barFor(top)}</div>}
         board={
-          <div className={fit}>
-            <Board
-              fen={fen}
-              orientation={orientation}
-              interactive={interactive}
-              movableColor={game.you}
-              lastMove={last}
-              onMove={api.makeMove}
-              annotationKey={game.id}
-              positionKey={game.id}
-            />
-          </div>
+          <Board
+            fen={fen}
+            orientation={orientation}
+            interactive={interactive}
+            movableColor={game.you}
+            lastMove={last}
+            onMove={api.makeMove}
+            annotationKey={game.id}
+            positionKey={game.id}
+          />
         }
         dock={
           <div className="mt-1.5 space-y-1.5">
-            <div className={fit}>{barFor(bottom)}</div>
+            {barFor(bottom)}
             {status}
             {actions}
           </div>

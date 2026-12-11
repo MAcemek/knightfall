@@ -3,7 +3,7 @@ import { readStorageLine } from '../../shared/storage/persist.ts';
 import { Board } from '../../shared/Board/index.ts';
 import { sfx } from '../../shared/fx/index.ts';
 import { useInstall } from '../../shared/pwa/install.ts';
-import { IOS_INSTALL_STEPS } from '../../shared/pwa/installLogic.ts';
+import { iosInstallText } from '../../shared/pwa/installLogic.ts';
 import { setPlayerName, useProfile } from '../../shared/profile.ts';
 import { resetSettings, setSetting, useSettings } from '../../shared/settings.ts';
 import { ANIM_SPEEDS, BOARD_THEMES, DAILY_GOALS, SELF_REVIEW_MODES, type DailyGoal } from '../../shared/settingsLogic.ts';
@@ -24,7 +24,7 @@ export default function SettingsPage() {
   const profile = useProfile();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
-  const { view: installState, install } = useInstall();
+  const { view: installState, browser: iosBrowser, install } = useInstall();
   const [storage, setStorage] = useState('');
 
   useEffect(() => {
@@ -167,7 +167,7 @@ export default function SettingsPage() {
             checked={s.autoGamePuzzles}
             onChange={(v) => setSetting('autoGamePuzzles', v)}
             label="Add mistakes from my analysed games to Train"
-            hint="After a Game Review finishes, your blunders and misses become puzzles in Train, From my games."
+            hint="After a Game Review finishes, your blunders and misses become puzzles in Train, My mistakes."
           />
         </Panel>
       </div>
@@ -212,7 +212,7 @@ export default function SettingsPage() {
               </>
             )}
             {installState === 'installed' && <p className="text-sm font-semibold text-ink-200">Installed</p>}
-            {installState === 'ios-hint' && <p className="text-sm text-ink-400">{IOS_INSTALL_STEPS}</p>}
+            {installState === 'ios-hint' && iosBrowser && <p className="text-sm text-ink-400">{iosInstallText(iosBrowser)}</p>}
           </Panel>
         </div>
       )}

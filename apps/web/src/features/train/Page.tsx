@@ -1,7 +1,7 @@
 import { lazy } from 'react';
 import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
-import { GamesPage } from './GamesPage.tsx';
 import { GamesTrainer } from './GamesTrainer.tsx';
+import { MistakesPage } from './MistakesPage.tsx';
 import { ReviewTrainer } from './ReviewTrainer.tsx';
 import { ThemeTrainer } from './ThemeTrainer.tsx';
 import { TrainHub } from './TrainHub.tsx';
@@ -18,12 +18,13 @@ const AssignmentsPage = lazy(() => import('../assignments/Page.tsx'));
 
 /**
  * Train (all unrated).
- *   /train                 hub: review queue + theme picker
+ *   /train                 hub: My mistakes panel, modes, theme picker
+ *   /train/mistakes        My mistakes: tabs Due, From my games, Weak themes (?tab=due|games|weak)
  *   /train/theme/:keys     theme session ("fork+pin", ?d=easier|normal|harder)
- *   /train/weak            your weakest themes, picked for you
- *   /train/review          spaced-repetition review of missed puzzles
- *   /train/games           puzzles from your own analysed games (due / all / bulk add)
- *   /train/games/play      their session (?m=due|all)
+ *   /train/weak            session on your weakest themes (started from My mistakes)
+ *   /train/review          session: spaced-repetition review of missed puzzles
+ *   /train/games           redirects to /train/mistakes?tab=games
+ *   /train/games/play      session on puzzles from your analysed games (?m=due|all)
  *   /train/woodpecker/*    one fixed puzzle set, repeated faster every cycle
  *   /train/blunder-check/* is this move safe? (checks, captures, threats)
  *   /train/openings/*      opening trainer
@@ -38,7 +39,8 @@ export default function TrainPage() {
       <Route path="theme/:keys" element={<ThemeTrainerRoute />} />
       <Route path="weak" element={<WeakTrainer />} />
       <Route path="review" element={<ReviewTrainer />} />
-      <Route path="games" element={<GamesPage />} />
+      <Route path="mistakes" element={<MistakesPage />} />
+      <Route path="games" element={<Navigate to="/train/mistakes?tab=games" replace />} />
       <Route path="games/play" element={<GamesTrainerRoute />} />
       <Route path="woodpecker/*" element={<WoodpeckerPage />} />
       <Route path="blunder-check/*" element={<BlunderCheckPage />} />

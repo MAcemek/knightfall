@@ -1,5 +1,5 @@
 import type { ClubPhase, ClubPlayer, BattleSettings, ServerMessage } from '@knightfall/core';
-import type { BattleRecord } from '../../shared/db.ts';
+import type { BattleRecord, ClubStanding, ReviewPuzzle } from '../../shared/db.ts';
 
 /** Club room rules (pure): the view state fed by `club-state`, ranking, wording and the history record. */
 
@@ -151,8 +151,15 @@ export const clubLink = (origin: string, code: string): string => `${origin}/bat
 /** "Club race · 3rd of 12", for Recent battles. */
 export const clubLabel = (club: { place: number; players: number }): string => `Club race · ${ordinal(club.place)} of ${club.players}`;
 
-/** The history record for a finished race I took part in (null for spectators or unfinished races). */
-export function clubRecord(room: ClubRoom, at: number): BattleRecord | null {
+export const MAX_STANDINGS = 30;
+
+/** The final table of a race as kept on the record: best first, at most 30 rows. */
+export function clubStandings(players: readonly ClubPlayer[]): ClubStanding[] {
+  return rankPlayers(players).slice(0, MAX_STANDINGS).map(({ player: p, rank }) => ({ name: p.name, solved: p.solved, strikes: p.strikes, place: rank }));
+}
+
+/** The history record for a finished race I took part in (null for spectators or unfinished races). `puzzles` are the ones I saw. */
+export function clubRecord(room: ClubRoom, at: number, puzzles?: ReviewPuzzle[]): BattleRecord | null {
   if (room.phase !== 'ended' || !room.participating) return null;
   const me = clubPlayer(room);
   if (!me) return null;
@@ -170,8 +177,63 @@ export function clubRecord(room: ClubRoom, at: number): BattleRecord | null {
     ratingBefore: me.rating,
     ratingAfter: me.rating,
     friendly: true,
-    club: { place, players: room.players.length },
+    club: { place, players: room.players.length, standings: clubStandings(room.players) },
+    ...(puzzles?.length ? { puzzles } : {}),
   };
+}
+
+// ---- weekly leaderboard (from the races played on this device) -----------------------------------------------
+
+export interface LeaderRow {
+  /** As the player's name was spelled in their latest race. */
+  name: string;
+  races: number;
+  wins: number;
+  solved: number;
+  bestRace: number;
+  /** Mean finishing place over the week's races. */
+  avgPlace: number;
+}
+
+/** Monday 00:00 local time of the week `weeksAgo` weeks before the one containing `now`. */
+export function weekStart(now: number, weeksAgo = 0): number {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) - 7 * weeksAgo);
+  return d.getTime();
+}
+
+const nameKey = (name: string): string => name.trim().toLowerCase();
+
+/**
+ * One row per player over the club races of a week (this week, or `weeksAgo` earlier), best first: most wins
+ * (first places), then most puzzles solved, then most races. Names match case-insensitively. Races saved before
+ * standings were kept have no table and are left out.
+ */
+export function clubLeaderboard(battles: readonly Pick<BattleRecord, 'at' | 'club'>[], now: number, weeksAgo = 0): LeaderRow[] {
+  const from = weekStart(now, weeksAgo);
+  const to = weekStart(now, weeksAgo - 1);
+  const rows = new Map<string, LeaderRow & { places: number }>();
+  const races = battles.filter((b) => b.club?.standings && b.at >= from && b.at < to).sort((a, b) => a.at - b.at);
+  for (const race of races) {
+    const seen = new Set<string>(); // two players with one name count once per race
+    for (const s of race.club!.standings!) {
+      const key = nameKey(s.name);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const row = rows.get(key) ?? { name: s.name.trim(), races: 0, wins: 0, solved: 0, bestRace: 0, avgPlace: 0, places: 0 };
+      row.name = s.name.trim();
+      row.races++;
+      row.wins += s.place === 1 ? 1 : 0;
+      row.solved += s.solved;
+      row.bestRace = Math.max(row.bestRace, s.solved);
+      row.places += s.place;
+      rows.set(key, row);
+    }
+  }
+  return [...rows.values()]
+    .map(({ places, ...r }) => ({ ...r, avgPlace: Math.round((places / r.races) * 10) / 10 }))
+    .sort((a, b) => b.wins - a.wins || b.solved - a.solved || b.races - a.races || a.name.localeCompare(b.name));
 }
 
 /** A create/join the server never answers is given up on after this long. */

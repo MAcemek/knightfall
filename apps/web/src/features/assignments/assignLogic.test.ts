@@ -6,6 +6,7 @@ import {
   MAX_PUZZLES,
   addResult,
   assignmentPath,
+  coachView,
   decodeAssignment,
   decodeResult,
   encodeAssignment,
@@ -419,5 +420,66 @@ describe('linkPath', () => {
     expect(linkPath('https://knightfall.example/battle?club=ABC123')).toBeNull();
     expect(linkPath('https://knightfall.example/train/assignments/open#')).toBeNull();
     expect(linkPath('https://knightfall.example/train/assignments/open')).toBeNull();
+  });
+});
+
+/* ---------- coach view ---------- */
+
+describe('coachView', () => {
+  const ok: PuzzleResult = { solved: true, hints: 0, mistakes: 0, timeMs: 10_000 };
+  const slow: PuzzleResult = { solved: true, hints: 1, mistakes: 0, timeMs: 20_000 };
+  const miss: PuzzleResult = { solved: false, hints: 0, mistakes: 2, timeMs: 5_000 };
+  const owner = (id: string, createdAt: number, count: number, results: { memberId: string; name: string; results: (PuzzleResult | null)[]; at?: number }[]): Assignment => ({
+    id, role: 'owner', title: `T${id}`, by: '', createdAt, link: '',
+    puzzles: Array.from({ length: count }, (_, i) => makePuzzle(i, false)),
+    results: results.map((r) => ({ at: 1, receivedAt: 1, ...r })),
+  });
+
+  it('is empty without results and ignores member assignments', () => {
+    const member: Assignment = { ...owner('m', 1, 2, []), role: 'member' };
+    expect(coachView([]).members).toEqual([]);
+    expect(coachView([owner('a', 1, 2, []), member]).members).toEqual([]);
+    expect(coachView([owner('a', 1, 2, []), member]).columns.map((c) => c.id)).toEqual(['a']);
+  });
+
+  it('orders columns newest first and merges members by trimmed, case-insensitive name', () => {
+    const a1 = owner('a', 100, 2, [{ memberId: 'm1', name: 'Ana', results: [ok, ok] }]);
+    const a2 = owner('b', 200, 2, [{ memberId: 'm9', name: '  ana ', results: [ok, miss] }, { memberId: 'm2', name: 'Bo', results: [null, slow] }]);
+    const v = coachView([a1, a2]);
+    expect(v.columns.map((c) => c.id)).toEqual(['b', 'a']);
+    expect(v.members.map((m) => m.key)).toEqual(['ana', 'bo']);
+    const ana = v.members[0];
+    expect(ana.cells[0]).toMatchObject({ solved: 1, total: 2, firstTryPct: 50, timeMs: 15_000, missed: [2] });
+    expect(ana.cells[1]).toMatchObject({ solved: 2, total: 2, firstTryPct: 100 });
+    expect(ana.finished).toBe(2);
+    expect(ana.avgFirstTryPct).toBe(75);
+  });
+
+  it('gives null cells and completion counts for members who have not sent', () => {
+    const a1 = owner('a', 100, 2, [{ memberId: 'm1', name: 'Ana', results: [ok, ok] }]);
+    const a2 = owner('b', 200, 2, [{ memberId: 'm2', name: 'Bo', results: [ok, ok] }]);
+    const v = coachView([a1, a2]);
+    const bo = v.members.find((m) => m.key === 'bo')!;
+    expect(bo.cells).toEqual([expect.objectContaining({ solved: 2 }), null]);
+    expect(v.columns[0].sent).toBe(1);
+    expect(v.columns[0].members).toBe(2);
+    expect(bo.finished).toBe(1);
+  });
+
+  it('keeps the latest result when a name appears twice in one assignment', () => {
+    const a = owner('a', 1, 1, [
+      { memberId: 'm1', name: 'Ana', results: [miss], at: 5 },
+      { memberId: 'm2', name: 'ana', results: [ok], at: 9 },
+    ]);
+    const v = coachView([a]);
+    expect(v.members).toHaveLength(1);
+    expect(v.members[0].cells[0]).toMatchObject({ solved: 1 });
+    expect(v.columns[0].sent).toBe(1);
+  });
+
+  it('has a null average for a member with no sets and counts unplayed puzzles as not solved', () => {
+    const a = owner('a', 1, 2, [{ memberId: 'm1', name: 'Ana', results: [ok, null] }]);
+    const c = coachView([a]).members[0].cells[0]!;
+    expect(c).toMatchObject({ solved: 1, total: 2, firstTryPct: 50, missed: [] });
   });
 });

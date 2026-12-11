@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
-import type { ParsedGame, PositionEval } from '@knightfall/core';
-import { scoreTone, lineStepText, lineClamps, LINE_START_TEXT, engineLineRows, exploreWithLine, lineNextAction, lineStartIndex, lineTokens, linesView, nextLineSpeed, parseLineSpeed, parseLinesOn, variationTokens, barLabel, capitalise, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide } from './reviewExtras.ts';
+import type { MoveClass, ParsedGame, PositionEval } from '@knightfall/core';
+import { scoreTone, lineStepText, lineClamps, LINE_START_TEXT, engineLineRows, exploreWithLine, lineNextAction, lineStartIndex, lineTokens, linesView, nextLineSpeed, parseLineSpeed, parseLinesOn, variationTokens, barLabel, capitalise, keyMomentIndex, keyMomentLabel, keyMomentStep, keyMoments, parseKeyMomentsParam, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide } from './reviewExtras.ts';
 
 describe('formatScore / barLabel', () => {
   it('formats centipawns and mates', () => {
@@ -251,5 +251,55 @@ describe('phone bubble text for an open line', () => {
     expect(lineClamps('2 of 8: 14... Rd8.')).toEqual({ tip: 2, step: 1 });
     expect(lineClamps('1 of 8: 14. Qxg2 takes the bishop.')).toEqual({ tip: 2, step: 1 });
     expect(lineClamps('1 of 8: 14. Qxg2 takes the bishop. Tap Next to step through.')).toEqual({ tip: 1, step: 2 });
+  });
+});
+
+describe('key moments', () => {
+  const mv = (ply: number, cls: MoveClass) => ({ ply, color: (ply % 2 === 0 ? 'w' : 'b') as 'w' | 'b', class: cls });
+  const moves = [mv(0, 'book'), mv(1, 'blunder'), mv(2, 'brilliant'), mv(3, 'good'), mv(4, 'miss'), mv(5, 'inaccuracy'), mv(6, 'mistake'), mv(7, 'great'), mv(8, 'best')];
+
+  it('lists the moments of both sides when the side is unknown', () => {
+    expect(keyMoments(moves, null)).toEqual([1, 2, 4, 6, 7]);
+  });
+
+  it('keeps only the moves of the player\'s side', () => {
+    expect(keyMoments(moves, 'w')).toEqual([2, 4, 6]);
+    expect(keyMoments(moves, 'b')).toEqual([1, 7]);
+  });
+
+  it('is empty for a quiet game', () => {
+    expect(keyMoments([mv(0, 'best'), mv(1, 'good'), mv(2, 'inaccuracy')], null)).toEqual([]);
+  });
+
+  it('steps forward to the next moment and says done after the last one', () => {
+    const list = [2, 4, 6];
+    expect(keyMomentStep(list, -1, 1)).toBe(2);
+    expect(keyMomentStep(list, 2, 1)).toBe(4);
+    expect(keyMomentStep(list, 3, 1)).toBe(4);
+    expect(keyMomentStep(list, 6, 1)).toBe('done');
+    expect(keyMomentStep(list, 8, 1)).toBe('done');
+  });
+
+  it('steps back to the previous moment and stays when there is none', () => {
+    const list = [2, 4, 6];
+    expect(keyMomentStep(list, 6, -1)).toBe(4);
+    expect(keyMomentStep(list, 5, -1)).toBe(4);
+    expect(keyMomentStep(list, 2, -1)).toBeNull();
+    expect(keyMomentStep(list, -1, -1)).toBeNull();
+    expect(keyMomentStep([], 3, 1)).toBe('done');
+  });
+
+  it('numbers the shown moment and labels it', () => {
+    expect(keyMomentIndex([2, 4, 6], 4)).toBe(2);
+    expect(keyMomentIndex([2, 4, 6], 5)).toBe(0);
+    expect(keyMomentLabel(2, 5)).toBe('Key moment 2 of 5');
+    expect(keyMomentLabel(0, 5)).toBe('5 key moments');
+    expect(keyMomentLabel(0, 1)).toBe('1 key moment');
+  });
+
+  it('reads the URL flag', () => {
+    expect(parseKeyMomentsParam('1')).toBe(true);
+    expect(parseKeyMomentsParam(null)).toBe(false);
+    expect(parseKeyMomentsParam('0')).toBe(false);
   });
 });

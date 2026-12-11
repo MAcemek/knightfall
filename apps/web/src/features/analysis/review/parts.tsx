@@ -6,7 +6,7 @@ import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { motionOff, motionScale, useSettings } from '../../../shared/settings.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { EngineLines } from './EngineLines.tsx';
-import { barLabel, figurineSan, formatScore, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
+import { barLabel, figurineSan, formatScore, keyMomentLabel, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
 import { moveRows, nearestPoint, resultLabel, type GraphGeometry, type MoveRow } from './reviewLogic.ts';
 
 /** Milliseconds for a decorative transition, honouring the animation setting and reduced motion. */
@@ -23,12 +23,14 @@ const SITE_NAME = { lichess: 'Lichess', chesscom: 'chess.com', pgn: '', bot: '' 
  * `onFlip`: phones stepping through the review get one short line (back, names, Lines, Flip) so the board can be as big as
  * the screen. `onBack`: set while stepping through the moves, the link then goes back to this game's summary.
  */
-export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip, onBack, lines }: {
+export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip, onBack, lines, keyMoments }: {
   game: StoredGame;
   report: GameReport | null;
   onFlip?: () => void;
   onBack?: () => void;
   lines?: { on: boolean; toggle: () => void };
+  /** Phones: a compact key-moments toggle; while on it shows "2 of 5" in place of the player names. */
+  keyMoments?: { on: boolean; index: number; total: number; toggle: () => void };
 }) {
   const opening = report?.opening?.name ?? game.opening?.name;
   const date = new Date(game.playedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -45,7 +47,21 @@ export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip, o
             <span aria-hidden>‹</span> Game Review
           </Link>
         )}
-        <span className={`text-sm font-bold text-ink-100 ${onFlip ? 'max-lg:min-w-0 max-lg:flex-1 max-lg:truncate' : ''}`}>{game.white.name} vs {game.black.name}</span>
+        <span className={`text-sm font-bold text-ink-100 ${onFlip ? 'max-lg:min-w-0 max-lg:flex-1 max-lg:truncate' : ''} ${keyMoments?.on ? 'max-lg:hidden' : ''}`}>{game.white.name} vs {game.black.name}</span>
+        {keyMoments?.on && <span className="min-w-0 flex-1 lg:hidden" aria-hidden />}
+        {keyMoments && (
+          <button
+            type="button"
+            onClick={keyMoments.toggle}
+            aria-pressed={keyMoments.on}
+            aria-label={keyMoments.on ? keyMomentLabel(keyMoments.index, keyMoments.total) : `Key moments mode, ${keyMoments.total} in this game`}
+            title="Key moments: Next and Back jump between the best and worst moves"
+            className={`-my-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold hover:bg-ink-800 lg:hidden ${keyMoments.on ? 'text-ember-400' : 'text-ink-400'}`}
+          >
+            {Icons.target('h-4 w-4')}
+            {keyMoments.on && <span className="font-mono text-xs">{keyMoments.index > 0 ? `${keyMoments.index}/${keyMoments.total}` : `${keyMoments.total}`}</span>}
+          </button>
+        )}
         {lines && (
           <button
             type="button"

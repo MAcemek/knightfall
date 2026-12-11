@@ -66,6 +66,13 @@ test('club race: lobby, same puzzles, live ranking, a late joiner, results and a
   await expect(ben.page.getByText('You finished 2nd')).toBeVisible();
   await expect(cai.page.getByText('You finished 3rd')).toBeVisible();
 
+  // Ben missed three puzzles: the results offer them for review, and Back to Battle returns to the results.
+  await ben.page.getByRole('button', { name: 'Review puzzles · 3 missed' }).click();
+  await expect(ben.page).toHaveURL(/\/battle\/review\/\d+/);
+  await expect(ben.page.getByTestId('review-chips').getByRole('button')).toHaveCount(3);
+  await ben.page.getByRole('link', { name: 'Back to Battle' }).click();
+  await expect(ben.page.getByText('You finished 2nd')).toBeVisible();
+
   // Ana starts a new race: everyone, Cai included, is back in the lobby with three players.
   await ana.page.getByRole('button', { name: 'New race' }).click();
   for (const p of [ana, ben, cai]) {
@@ -74,6 +81,8 @@ test('club race: lobby, same puzzles, live ranking, a late joiner, results and a
   }
   await expect(ana.page.getByRole('button', { name: 'Start race' })).toBeVisible();
   await expect(cai.page.getByRole('button', { name: 'Start race' })).toHaveCount(0);
+  // The lobby shows this week's table from the races played on this device: Ana won the one just played.
+  await expect(ana.page.getByTestId('club-leaderboard').getByRole('listitem').first()).toContainText('Ana');
 
   // A club race is casual: nobody's battle rating moved.
   for (const p of [ana, ben]) {

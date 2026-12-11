@@ -41,13 +41,14 @@ export function GamesTrainer() {
       subtitle="Positions where you went wrong, played again"
       icon={Icons.target('h-6 w-6')}
       source={source}
+      exitTo="/train/mistakes?tab=games"
       finished={
         <EmptyState
           icon={Icons.check('h-6 w-6')}
           title={mode === 'due' ? 'Nothing due' : 'That was all of them'}
           action={
-            <Link to="/train/games" className="font-bold text-ember-400">
-              Back to From my games
+            <Link to="/train/mistakes?tab=games" className="font-bold text-ember-400">
+              Back to My mistakes
             </Link>
           }
         >

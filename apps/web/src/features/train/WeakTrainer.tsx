@@ -49,8 +49,8 @@ export function WeakTrainer() {
       icon={Icons.target('h-6 w-6')}
       title="No weak spots found"
       action={
-        <Link to="/train" className="font-bold text-ember-400">
-          Back to Train
+        <Link to="/train/mistakes?tab=weak" className="font-bold text-ember-400">
+          Back to My mistakes
         </Link>
       }
     >
@@ -98,13 +98,14 @@ function WeakSession({ stats }: { stats: ThemeStat[] }) {
         </div>
       }
       source={source}
+      exitTo="/train/mistakes?tab=weak"
       finished={
         <EmptyState
           icon={Icons.target('h-6 w-6')}
           title="No more puzzles for these themes"
           action={
-            <Link to="/train" className="font-bold text-ember-400">
-              Back to Train
+            <Link to="/train/mistakes?tab=weak" className="font-bold text-ember-400">
+              Back to My mistakes
             </Link>
           }
         >

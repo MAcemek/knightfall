@@ -7,6 +7,7 @@ import { formatInterval, useReviewSummary } from '../../shared/progress/index.ts
 import { THEME_GROUPS, themeLabel } from '../../shared/themes.ts';
 import { sfx } from '../../shared/fx/index.ts';
 import { Button, Icons, PageHeader, Panel, Segmented } from '../../shared/ui.tsx';
+import { reviewLine } from './mistakesLogic.ts';
 import { DIFFICULTIES, MAX_THEMES, parseDifficulty, parseThemeParam, themeParam, toggleTheme, type Difficulty } from './trainLogic.ts';
 
 const LAST_KEY = 'kf:train:last';
@@ -60,39 +61,34 @@ export function TrainHub() {
 
   const startThemes = () => navigate(`/train/theme/${themeParam(selected)}?d=${difficulty}`);
   const due = summary?.due ?? 0;
-  let reviewLine = '';
-  if (summary) {
-    if (summary.total === 0) reviewLine = 'Puzzles you miss in Puzzles, Rush or theme training, and mistakes from your analysed games, land here automatically.';
-    else if (due === 0) {
-      const wait = formatInterval(Math.max(60_000, (summary.nextDueAt ?? Date.now()) - Date.now()));
-      reviewLine = `All caught up · ${summary.total} in rotation · next in ${wait}`;
-    } else reviewLine = `${due} ready now · ${summary.total} in rotation`;
-  }
+  const line = reviewLine(summary, formatInterval(Math.max(60_000, (summary?.nextDueAt ?? Date.now()) - Date.now())));
 
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader title="Train" subtitle="Sharpen one idea at a time. Nothing here changes your rating." icon={Icons.target('h-6 w-6')} />
 
       <Panel className="mb-4 flex animate-rise flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
+        <button type="button" onClick={() => navigate('/train/mistakes')} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ink-800 text-ember-400">{Icons.layers('h-6 w-6')}</div>
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold">Review mistakes</h2>
-            <p className="min-h-5 text-sm text-ink-400">{reviewLine}</p>
+            <h2 className="text-lg font-extrabold">My mistakes</h2>
+            <p className="min-h-5 text-sm text-ink-400">{line}</p>
           </div>
-        </div>
-        <Button variant={due ? 'primary' : 'secondary'} disabled={!due} onClick={() => navigate('/train/review')}>
-          {Icons.layers('h-4 w-4')} {due ? `Review ${due}` : 'Nothing due'}
-        </Button>
+        </button>
+        {due ? (
+          <Button variant="primary" onClick={() => navigate('/train/review')}>
+            {Icons.layers('h-4 w-4')} Review {due}
+          </Button>
+        ) : (
+          <Button variant="secondary" onClick={() => navigate('/train/mistakes')}>
+            Open
+          </Button>
+        )}
       </Panel>
 
       <div className="mb-4 grid gap-3 md:grid-cols-2">
-        <div className="md:col-span-2">
-          <HubCard icon={Icons.chart} title="Weak spots" text="Puzzles from the themes you miss most, picked for you." onOpen={() => navigate('/train/weak')} />
-        </div>
         <HubCard icon={Icons.retry} title="Woodpecker" text="One fixed set of puzzles, solved again and again, faster every time." onOpen={() => navigate('/train/woodpecker')} />
         <HubCard icon={Icons.lock} title="Blunder check" text="Is the planned move safe? Look for checks, captures and threats first." onOpen={() => navigate('/train/blunder-check')} />
-        <HubCard icon={Icons.search} title="From my games" text="Your own mistakes from analysed games, as puzzles." onOpen={() => navigate('/train/games')} />
         <HubCard icon={Icons.bulb} title="Openings" text="Learn the named lines move by move, then get tested on them." onOpen={() => navigate('/train/openings')} />
         <HubCard icon={Icons.trophy} title="Endgames" text="Play key endings against perfect defence." onOpen={() => navigate('/train/endgames')} />
         <HubCard icon={Icons.eye} title="Board vision" text="Find and name squares, plan knight routes. Quick timed drills." onOpen={() => navigate('/train/vision')} />

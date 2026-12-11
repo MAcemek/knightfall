@@ -29,7 +29,7 @@ export function useTimeUp(endsAt: number, serverNow: () => number): boolean {
  * dock, and a side panel. The caller adds the HUD (`top`), extra side content (`sideExtra`, e.g. the club
  * ranking) and a footer. Mount with a key so every game starts fresh.
  */
-export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onResult, scoreRef, top, sideExtra, sideFooter, waitingText }: {
+export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onResult, onSeen, scoreRef, top, sideExtra, sideFooter, waitingText }: {
   seed: number;
   ramp: { start: number; step: number };
   playing: boolean;
@@ -37,7 +37,9 @@ export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onRes
   /** My strikes so far; at 3 the board locks and no further puzzle loads. */
   strikes: number;
   history: readonly PlayedPuzzle[];
-  onResult: (puzzle: { id: string; rating: number }, solved: boolean) => void;
+  onResult: (puzzle: Puzzle, solved: boolean) => void;
+  /** The puzzle is on the board and can be played (for "Review puzzles"). */
+  onSeen: (puzzle: Puzzle) => void;
   /** Element that bursts confetti on a solve (the HUD score box). */
   scoreRef: RefObject<HTMLElement | null>;
   top?: ReactNode;
@@ -76,7 +78,7 @@ export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onRes
     replyDelay: 240,
     introDelay: 340,
     onComplete: ({ puzzle: p, solved }) => {
-      onResult({ id: p.id, rating: p.rating }, solved);
+      onResult(p, solved);
       if (solved) {
         streak.current++;
         sfx.combo(streak.current);
@@ -91,6 +93,13 @@ export function RaceBoard({ seed, ramp, playing, timeUp, strikes, history, onRes
       timers.current.push(setTimeout(() => setLoadIndex((i) => i + 1), solved ? NEXT_AFTER_SOLVE_MS : NEXT_AFTER_MISS_MS));
     },
   });
+
+  // Once the opening move has been played and it is my turn, the puzzle counts as seen.
+  const onSeenRef = useRef(onSeen);
+  onSeenRef.current = onSeen;
+  useEffect(() => {
+    if (playing && puzzle && runner.status === 'player') onSeenRef.current(puzzle);
+  }, [playing, puzzle, runner.status]);
 
   // ←/→ step back to the opponent's last move and forward again (the clock keeps running).
   useHotkeys({ arrowleft: () => runner.stepBack(), arrowright: () => runner.stepForward() }, playing);

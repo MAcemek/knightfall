@@ -49,11 +49,11 @@ const NAV = [
   { to: '/analysis', label: 'Review', icon: Icons.search },
 ];
 
-/** Phone bottom bar: five columns. "More" is a button that opens a sheet with the other modes and pages. */
+/** Phone bottom bar: five columns. "More" is a button that opens a sheet with Train and the other modes and pages. */
 const PHONE_TABS = [
   { to: '/', label: 'Home', icon: Icons.home, end: true },
   { to: '/puzzles', label: 'Puzzles', icon: Icons.puzzle },
-  { to: '/train', label: 'Train', icon: Icons.target },
+  { to: '/analysis', label: 'Review', icon: Icons.search },
   { to: '/battle', label: 'Battle', icon: Icons.swords },
 ];
 
@@ -237,7 +237,6 @@ export function App() {
           >
             {n.icon('h-5 w-5')}
             {n.label}
-            {n.to === '/train' && due > 0 && <span className="absolute right-[26%] top-1.5 h-2 w-2 rounded-full bg-ember-500" />}
           </NavLink>
         ))}
         <button
@@ -251,6 +250,7 @@ export function App() {
         >
           {Icons.layers('h-5 w-5')}
           More
+          {due > 0 && <span className="absolute right-[26%] top-1.5 h-2 w-2 rounded-full bg-ember-500" />}
         </button>
       </nav>
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} returnFocus={moreRef} />

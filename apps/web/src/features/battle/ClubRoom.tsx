@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { BATTLE_MAX_STRIKES, formatCode, rampFor, type ClubPlayer } from '@knightfall/core';
+import { useNavigate } from 'react-router-dom';
+import { BATTLE_MAX_STRIKES, formatCode, rampFor, type ClubPlayer, type Puzzle } from '@knightfall/core';
 import { confetti, haptic, sfx, TickerNumber } from '../../shared/fx/index.ts';
 import { Button, Icons, Modal, Panel, Pill } from '../../shared/ui.tsx';
-import { leaveClub, newClubRace, reportClubProgress, startClubRace } from '../../shared/battle/clubStore.ts';
+import { clubPuzzleResult, clubPuzzleSeen, leaveClub, newClubRace, reportClubProgress, startClubRace } from '../../shared/battle/clubStore.ts';
 import { serverNow } from '../../shared/battle/connection.ts';
+import { useSavedBattle } from '../../shared/battle/savedBattle.ts';
 import { clubLink, isHost, ordinal, rankPlayers, raceKey, type ClubRoom as Room } from './clubLogic.ts';
 import { describeSettings } from './friendSettings.ts';
 import type { PlayedPuzzle } from './battleState.ts';
 import { RaceBoard, useTimeUp } from './RaceBoard.tsx';
 import { Reactions } from './Reactions.tsx';
+import { ClubLeaderboard } from './ClubLeaderboard.tsx';
+import { reviewButtonLabel } from './reviewLogic.ts';
 import { formatClock, useNow } from './util.ts';
 
 /** The club room: lobby, race (the shared RaceBoard plus a live ranking) and results. */
@@ -83,6 +87,9 @@ function LobbyView({ room }: { room: Room }) {
         </Button>
       </Panel>
       <PlayerList room={room} title={`Players (${room.players.length})`} />
+      <Panel className="min-w-0 lg:col-span-2">
+        <ClubLeaderboard />
+      </Panel>
     </div>
   );
 }
@@ -119,13 +126,15 @@ function RaceView({ room, seed }: { room: Room; seed: number }) {
   const ramp = useMemo(() => rampFor(room.settings.level), [room.settings.level]);
 
   // The same bookkeeping as a 1v1 battle: my own count is shown at once, the server hears `progress`.
-  const onResult = (puzzle: { id: string; rating: number }, solved: boolean) => {
+  const key = raceKey(room);
+  const onResult = (puzzle: Puzzle, solved: boolean) => {
     const s = score.current;
     if (s.strikes >= BATTLE_MAX_STRIKES) return;
+    clubPuzzleResult(key, puzzle, solved);
     const index = s.solved + s.strikes;
     if (solved) s.solved++;
     else s.strikes++;
-    setHistory((h) => [...h, { ...puzzle, solved }]);
+    setHistory((h) => [...h, { id: puzzle.id, rating: puzzle.rating, solved }]);
     reportClubProgress(index, s.solved, s.strikes);
   };
 
@@ -142,6 +151,7 @@ function RaceView({ room, seed }: { room: Room; seed: number }) {
         strikes={mine.strikes}
         history={history}
         onResult={onResult}
+        onSeen={(p) => clubPuzzleSeen(key, p)}
         scoreRef={myScoreRef}
         waitingText="Waiting for the race to finish…"
         top={<ClubHud room={room} players={players} mine={mine} scoreRef={myScoreRef} />}
@@ -286,21 +296,28 @@ function SpectatorView({ room }: { room: Room }) {
   );
 }
 
+/** Races whose fanfare has played: coming back from the puzzle review must not play it again. */
+const celebrated = new Set<string>();
+
 function EndView({ room }: { room: Room }) {
   const host = isHost(room);
+  const navigate = useNavigate();
+  const saved = useSavedBattle(raceKey(room));
   const ranked = rankPlayers(room.players);
   const place = ranked.find((r) => r.player.id === room.you)?.rank;
   const headline = !room.participating ? 'Race finished' : place === 1 ? 'You won the race!' : `You finished ${ordinal(place ?? room.players.length)}`;
   const won = room.participating && place === 1;
 
+  const key = raceKey(room);
   useEffect(() => {
-    if (!room.participating) return;
+    if (!room.participating || celebrated.has(key)) return;
+    celebrated.add(key);
     if (won) {
       sfx.win();
       haptic('win');
       confetti({ count: 70 });
     } else sfx.sparkle();
-  }, [room.participating, won]);
+  }, [room.participating, won, key]);
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-4">
@@ -321,6 +338,11 @@ function EndView({ room }: { room: Room }) {
             Leave room
           </Button>
         </div>
+        {saved && (
+          <Button variant="secondary" className="min-h-11 w-full" onClick={() => void navigate(`/battle/review/${saved.id}`)}>
+            {Icons.puzzle('h-4 w-4')} {reviewButtonLabel(saved.puzzles)}
+          </Button>
+        )}
       </Panel>
       {ranked.length > 0 && <Podium room={room} ranked={ranked} />}
       <Panel>

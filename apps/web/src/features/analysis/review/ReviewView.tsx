@@ -4,7 +4,7 @@ import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { CoachBubble } from './CoachBubble.tsx';
 import { EvalGraph, MoveList, type GraphDot } from './parts.tsx';
-import { capitalise, figurineSan, formatScore, LINE_SPEED_LABEL, LINE_START_TEXT, lineClamps, lineStepText, variationTokens, type LineRow, type LineSpeed, type LineToken } from './reviewExtras.ts';
+import { capitalise, figurineSan, formatScore, LINE_SPEED_LABEL, LINE_START_TEXT, keyMomentLabel, lineClamps, lineStepText, variationTokens, type LineRow, type LineSpeed, type LineToken } from './reviewExtras.ts';
 import { HIDE_SCROLLBAR, useRowScroll } from './rowScroll.ts';
 import type { GraphGeometry } from './reviewLogic.ts';
 import type { RetryTone } from './retryLogic.ts';
@@ -137,9 +137,19 @@ export interface ReviewActions {
   canBest: boolean;
   canRetry: boolean;
   canNext: boolean;
+  /** "Done" at the last key moment, else "Next". */
+  nextLabel: 'Next' | 'Done';
   explainOn: boolean;
   bestOn: boolean;
   retryOn: boolean;
+}
+
+/** Key-moments mode: `index` is the 1-based number of the shown key moment, 0 when the shown move is not one. */
+export interface KeyMomentsView {
+  on: boolean;
+  index: number;
+  total: number;
+  toggle: () => void;
 }
 
 /** Filter chip state: stepping through one side's moves of one class. */
@@ -174,7 +184,7 @@ export function ActionRow({ a, onExplain, onBest, onRetry, onNext, className = '
       </Button>
       <Button size="dock" variant="good" disabled={!a.canNext} onClick={onNext}>
         {Icons.next('h-5 w-5')}
-        Next
+        {a.nextLabel}
       </Button>
     </div>
   );
@@ -214,7 +224,7 @@ export function PhoneDock({ a, backDisabled, onBack, onExplain, onBest, onRetry,
       </Button>
       <Button size="dock" variant="good" disabled={!a.canNext} onClick={onNext}>
         {Icons.next('h-5 w-5')}
-        Next
+        {a.nextLabel}
       </Button>
     </div>
   );
@@ -397,6 +407,8 @@ export const ReviewView = memo(function ReviewView(props: {
   /** Set while Retry is active: replaces the tip. */
   retry: { title: string; text: string; tone: RetryTone } | null;
   filter: ClassFilterView | null;
+  /** Key-moments toggle and position; null when the game has no key moments. */
+  keyMoments: KeyMomentsView | null;
   actions: ReviewActions;
   /** Desktop: the engine lines above the move list. */
   linesPanel?: ReactNode;
@@ -492,6 +504,19 @@ export const ReviewView = memo(function ReviewView(props: {
   return (
     <div className="space-y-3 [overflow-anchor:none]">
       <div className="flex min-h-11 items-center justify-end gap-2">
+        {props.keyMoments && (
+          <button
+            type="button"
+            onClick={props.keyMoments.toggle}
+            aria-pressed={props.keyMoments.on}
+            className={`flex h-9 min-w-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-ember-400 ${props.keyMoments.on ? 'bg-ember-500 text-ink-950' : 'bg-ink-800 text-ink-100 hover:bg-ink-700'}`}
+          >
+            {Icons.target('h-4 w-4 shrink-0')}
+            <span className="truncate" aria-live="polite">
+              {props.keyMoments.on ? keyMomentLabel(props.keyMoments.index, props.keyMoments.total) : 'Key moments'}
+            </span>
+          </button>
+        )}
         {filter && (
           <div className="flex min-w-0 items-center gap-1 rounded-full bg-ink-800 py-0.5 pl-2 pr-0.5 text-xs font-bold text-ink-100" role="group" aria-label="Move filter">
             <MoveGlyph cls={filter.cls} size={16} />

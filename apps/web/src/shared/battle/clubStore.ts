@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_BATTLE_SETTINGS, normalizeCode, isValidCode, type BattleSettings } from '@knightfall/core';
-import { db, defaults, getKV, KEYS } from '../db.ts';
+import { DEFAULT_BATTLE_SETTINGS, normalizeCode, isValidCode, type BattleSettings, type Puzzle } from '@knightfall/core';
+import { db, defaults, getKV, KEYS, type ReviewPuzzle } from '../db.ts';
 import { getPlayerName } from '../profile.ts';
 import { CLUB_NO_ANSWER_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubReducer, clubRecord, initialClubState, raceKey, tryAsFriendCode, type ClubAction, type ClubUiState } from '../../features/battle/clubLogic.ts';
+import { noteResult, noteSeen, puzzlesForRecord } from '../../features/battle/reviewLogic.ts';
 import * as conn from './connection.ts';
+import { setSavedBattle } from './savedBattle.ts';
 import { WELCOME_TIMEOUT_MS } from './connectionLogic.ts';
 
 /**
@@ -14,6 +16,8 @@ import { WELCOME_TIMEOUT_MS } from './connectionLogic.ts';
 let state: ClubUiState = initialClubState;
 const listeners = new Set<() => void>();
 let savedRace: string | null = null;
+/** The puzzles I saw in the race `key` (a raceKey); a new race starts a new log. */
+let puzzleLog: { key: string; puzzles: ReviewPuzzle[] } = { key: '', puzzles: [] };
 let pendingTimer: ReturnType<typeof setTimeout> | null = null;
 /** After a drop the server keeps a member's seat this long (CLUB_DISCONNECT_MS there); a little less here. */
 const REJOIN_WINDOW_MS = 55_000;
@@ -57,10 +61,12 @@ export function useClub(): ClubUiState {
 function saveRace(): void {
   const room = state.room;
   if (!room) return;
-  const record = clubRecord(room, Date.now());
-  if (!record || savedRace === raceKey(room)) return;
-  savedRace = raceKey(room);
-  void db.battles.add(record).catch((e) => console.error('Failed to save club race', e));
+  const key = raceKey(room);
+  const puzzles = puzzleLog.key === key ? puzzlesForRecord(puzzleLog.puzzles) : undefined;
+  const record = clubRecord(room, Date.now(), puzzles);
+  if (!record || savedRace === key) return;
+  savedRace = key;
+  void db.battles.add(record).then((id) => setSavedBattle({ key, id: id as number, puzzles: puzzles ?? [] })).catch((e) => console.error('Failed to save club race', e));
 }
 
 /** The socket is back after a drop while in a room: join the same room again (the server matches me by friend code). */
@@ -188,3 +194,13 @@ export function reportClubProgress(index: number, solved: number, strikes: numbe
   if (state.room?.phase !== 'playing') return;
   conn.send({ type: 'progress', index, solved, strikes });
 }
+
+function updateLog(key: string, fn: (log: ReviewPuzzle[]) => ReviewPuzzle[]): void {
+  puzzleLog = { key, puzzles: fn(puzzleLog.key === key ? puzzleLog.puzzles : []) };
+}
+
+/** A puzzle came up on my board in the race `key`. */
+export const clubPuzzleSeen = (key: string, puzzle: Puzzle): void => updateLog(key, (l) => noteSeen(l, puzzle));
+
+/** I finished a puzzle of the race `key`. */
+export const clubPuzzleResult = (key: string, puzzle: Puzzle, solved: boolean): void => updateLog(key, (l) => noteResult(l, puzzle, solved));

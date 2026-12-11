@@ -5,10 +5,10 @@ import { GAME_PUZZLE_PREFIX } from '@knightfall/core';
 import { addAllGamePuzzles, countNewGamePuzzles, orderGamePuzzles } from '../../shared/analysis/index.ts';
 import { db } from '../../shared/db.ts';
 import { toast } from '../../shared/toast.tsx';
-import { Button, EmptyState, Icons, PageHeader, Panel } from '../../shared/ui.tsx';
+import { Button, EmptyState, Icons, Panel } from '../../shared/ui.tsx';
 
-/** /train/games — your game puzzles: how many are due, practise them, or add them from every analysed game. */
-export function GamesPage() {
+/** The "From my games" tab of /train/mistakes: how many game puzzles are due, practise them, or add them from every analysed game. */
+export function GamesTab() {
   const navigate = useNavigate();
   const counts = useLiveQuery(async () => {
     const ids = (await db.customPuzzles.where('id').startsWith(GAME_PUZZLE_PREFIX).primaryKeys()) as string[];
@@ -40,17 +40,7 @@ export function GamesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-2xl">
-      <PageHeader
-        title="From my games"
-        subtitle="Mistakes from your analysed games, as puzzles. Nothing here changes your rating."
-        icon={Icons.target('h-6 w-6')}
-        right={
-          <Link to="/train" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100">
-            Back to Train
-          </Link>
-        }
-      />
+    <>
       {counts && total === 0 ? (
         <EmptyState
           icon={Icons.target('h-6 w-6')}
@@ -64,7 +54,7 @@ export function GamesPage() {
             </div>
           }
         >
-          Analyse a game in Game Review and its mistakes show up here automatically, once Knightfall knows which side you played.
+          Analyse a game in Review and its mistakes show up here automatically, once Knightfall knows which side you played.
         </EmptyState>
       ) : (
         <Panel className="animate-rise space-y-4">
@@ -86,6 +76,6 @@ export function GamesPage() {
           <p className="text-sm text-ink-500">Games where Knightfall cannot tell which side you played are skipped. Pick a side in Game Review to add them one by one.</p>
         </Panel>
       )}
-    </div>
+    </>
   );
 }

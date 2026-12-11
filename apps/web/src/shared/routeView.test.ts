@@ -52,12 +52,14 @@ describe('phoneTabIndex', () => {
   it('maps the four direct tabs and their sub-pages', () => {
     expect(phoneTabIndex('/')).toBe(0);
     expect(phoneTabIndex('/puzzles')).toBe(1);
-    expect(phoneTabIndex('/train/woodpecker/abc')).toBe(2);
+    expect(phoneTabIndex('/analysis')).toBe(2);
+    expect(phoneTabIndex('/analysis/insights')).toBe(2);
+    expect(phoneTabIndex('/analysis/abc')).toBe(2);
     expect(phoneTabIndex('/battle')).toBe(3);
   });
 
-  it('puts Daily, Rush, Custom and Review under More', () => {
-    for (const p of ['/daily', '/daily/2026-11-20', '/rush', '/rush/play/3min', '/custom', '/analysis', '/analysis/insights', '/analysis/abc']) {
+  it('puts Train, Daily, Rush and Custom under More', () => {
+    for (const p of ['/daily', '/daily/2026-11-20', '/rush', '/rush/play/3min', '/custom', '/train', '/train/woodpecker/abc', '/train/mistakes']) {
       expect(phoneTabIndex(p)).toBe(4);
     }
   });

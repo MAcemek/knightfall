@@ -21,7 +21,7 @@ export function PuzzleList() {
   const location = useLocation();
   const toast = useToast();
   const { share, modal: shareModal } = useShare();
-  // Puzzles made from your own games live in Train -> From my games, not here.
+  // Puzzles made from your own games live in Train -> My mistakes, not here.
   const puzzles = useLiveQuery(() => db.customPuzzles.orderBy('updatedAt').reverse().filter((p) => !isGamePuzzleId(p.id)).toArray(), []);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<SortKey>('recent');

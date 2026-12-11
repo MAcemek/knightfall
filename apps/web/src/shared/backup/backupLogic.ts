@@ -185,6 +185,17 @@ function isRushRun(r: unknown): boolean {
   );
 }
 
+const REVIEW_RESULTS = ['solved', 'missed', 'unfinished'];
+
+function isReviewPuzzle(p: unknown): boolean {
+  return (
+    isObj(p) && isStr(p.id) && isStr(p.fen) && isStrArr(p.moves) && isNum(p.rating) && oneOf(p.result, REVIEW_RESULTS) &&
+    opt(p.themes, isStrArr) && opt(p.opponentFirst, isBool)
+  );
+}
+
+const isStanding = (s: unknown): boolean => isObj(s) && isStr(s.name) && isNum(s.solved) && isNum(s.strikes) && isNum(s.place);
+
 function isBattle(r: unknown): boolean {
   return (
     isObj(r) && isPosInt(r.id) && isNum(r.at) && oneOf(r.result, RESULTS) && isStr(r.reason) && isStr(r.opponentName) &&
@@ -192,7 +203,8 @@ function isBattle(r: unknown): boolean {
     opt(r.opponentCode, isStr) &&
     opt(r.settings, (s) => isObj(s) && isNum(s.durationMs) && oneOf(s.level, LEVELS)) &&
     opt(r.series, (s) => isObj(s) && (s.length === 1 || s.length === 3) && isNum(s.game) && isNum(s.me) && isNum(s.opp)) &&
-    opt(r.club, (c) => isObj(c) && isNum(c.place) && isNum(c.players))
+    opt(r.club, (c) => isObj(c) && isNum(c.place) && isNum(c.players) && opt(c.standings, (l) => Array.isArray(l) && l.every(isStanding))) &&
+    opt(r.puzzles, (l) => Array.isArray(l) && l.every(isReviewPuzzle))
   );
 }
 

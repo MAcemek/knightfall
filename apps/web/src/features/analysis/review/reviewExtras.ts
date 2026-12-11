@@ -307,3 +307,37 @@ export const LINE_START_TEXT = 'Tap Next to step through the line.';
 export function lineClamps(stepText: string): { tip: 1 | 2; step: 1 | 2 } {
   return stepText.length <= 36 ? { tip: 2, step: 1 } : { tip: 1, step: 2 };
 }
+
+/* ---------- Key moments ---------- */
+
+/** Classes that make a move a key moment: the best and the worst of the game. */
+const KEY_MOMENT_CLASSES: ReadonlySet<MoveClass> = new Set<MoveClass>(['brilliant', 'great', 'miss', 'mistake', 'blunder']);
+
+/** Move indexes (AnalysedMove.ply) of the key moments in game order: the player's key classes, or both sides' when the side is unknown. */
+export function keyMoments(moves: readonly Pick<AnalysedMove, 'ply' | 'color' | 'class'>[], side: 'w' | 'b' | null): number[] {
+  return moves.filter((m) => KEY_MOMENT_CLASSES.has(m.class) && (side === null || m.color === side)).map((m) => m.ply);
+}
+
+/**
+ * Where Next (dir 1) or Back (dir -1) goes from move index `current` (-1 = start position): the move index of the
+ * neighbouring key moment, 'done' when Next has none left, null when Back has none.
+ */
+export function keyMomentStep(plies: readonly number[], current: number, dir: 1 | -1): number | 'done' | null {
+  if (dir === 1) return plies.find((p) => p > current) ?? 'done';
+  for (let i = plies.length - 1; i >= 0; i--) if (plies[i] < current) return plies[i];
+  return null;
+}
+
+/** 1-based number of the key moment at move index `current`; 0 when the shown move is not one. */
+export function keyMomentIndex(plies: readonly number[], current: number): number {
+  return plies.indexOf(current) + 1;
+}
+
+export function keyMomentLabel(index: number, total: number): string {
+  return index > 0 ? `Key moment ${index} of ${total}` : `${total} key moment${total === 1 ? '' : 's'}`;
+}
+
+/** The URL flag `?km=1` that keeps key-moments mode over a reload and the back gesture. */
+export function parseKeyMomentsParam(raw: string | null): boolean {
+  return raw === '1';
+}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ClientMessage, ServerMessage } from '@knightfall/core';
+import type { ClientMessage, Puzzle, ServerMessage } from '@knightfall/core';
 import type { ConnEvent, ConnSnapshot } from './connection.ts';
 
 /** Store-level tests of the friend flow against a fake connection (no socket, no IndexedDB). */
@@ -172,7 +172,7 @@ describe('reconnecting during a battle', () => {
     store.goPlaying();
     fake.sent = [];
   };
-  const puzzle = (i: number) => ({ id: `p${i}`, rating: 500 + i });
+  const puzzle = (i: number): Puzzle => ({ id: `p${i}`, fen: 'f', moves: ['a1a2'], opponentFirst: true, rating: 500 + i, themes: [], source: 'lichess' });
 
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -247,6 +247,29 @@ describe('reconnecting during a battle', () => {
     emit({ type: 'matched', roomId: 'r1', seed: 3, opponent: { name: 'Bo', rating: 1200 }, resume: { me: { solved: 0, strikes: 0 }, opp: { solved: 4, strikes: 0 } } });
     emit({ type: 'end', result: 'loss', reason: 'time', you: { solved: 0, strikes: 0 }, opponent: { solved: 4, strikes: 0 } });
     expect(store.getBattleState()).toMatchObject({ phase: 'ended', reconnectingSince: 0 });
+  });
+
+  it('saves the puzzles seen on the battle record: solved, missed and the one the clock cut off', () => {
+    play();
+    store.puzzleSeen(puzzle(0));
+    store.reportResult(puzzle(0), true);
+    store.puzzleSeen(puzzle(1));
+    store.reportResult(puzzle(1), false);
+    store.puzzleSeen(puzzle(2));
+    emit({ type: 'end', result: 'win', reason: 'time', you: { solved: 1, strikes: 1 }, opponent: { solved: 0, strikes: 0 } });
+    const saved = fake.battlesAdd.mock.calls[0]![0];
+    expect(saved.puzzles.map((p: { id: string; result: string }) => [p.id, p.result])).toEqual([['p0', 'solved'], ['p1', 'missed'], ['p2', 'unfinished']]);
+  });
+
+  it('a new match starts with an empty puzzle list', () => {
+    play();
+    store.puzzleSeen(puzzle(0));
+    emit({ type: 'end', result: 'loss', reason: 'time', you: { solved: 0, strikes: 0 }, opponent: { solved: 1, strikes: 0 } });
+    emit({ type: 'matched', roomId: 'r2', seed: 4, opponent: { name: 'Bo', rating: 1200 } });
+    emit({ type: 'start', startsAt: Date.now(), endsAt: Date.now() + 180_000, serverNow: Date.now() });
+    store.goPlaying();
+    emit({ type: 'end', result: 'loss', reason: 'time', you: { solved: 0, strikes: 0 }, opponent: { solved: 1, strikes: 0 } });
+    expect(fake.battlesAdd.mock.calls[1]![0]).not.toHaveProperty('puzzles');
   });
 
   it('an opponent who drops shows as away until they are back', () => {

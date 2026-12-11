@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BATTLE_MAX_STRIKES, rampFor } from '@knightfall/core';
+import { BATTLE_MAX_STRIKES, rampFor, type Puzzle } from '@knightfall/core';
 import { burstAt, PALETTES, sfx } from '../../shared/fx/index.ts';
 import { Button, Icons, Modal } from '../../shared/ui.tsx';
 import { resignText, type BattleState, type MatchInfo } from './battleState.ts';
@@ -10,11 +10,12 @@ import { RaceBoard, useTimeUp } from './RaceBoard.tsx';
  * The live battle: the HUD and clinch banner around the shared race board (RaceBoard.tsx).
  * Mount with key={roomId} so every battle starts fresh.
  */
-export function BattleGame({ state, match, serverNow, onResult, onResign, onClaim }: {
+export function BattleGame({ state, match, serverNow, onResult, onSeen, onResign, onClaim }: {
   state: BattleState;
   match: MatchInfo;
   serverNow: () => number;
-  onResult: (puzzle: { id: string; rating: number }, solved: boolean) => void;
+  onResult: (puzzle: Puzzle, solved: boolean) => void;
+  onSeen: (puzzle: Puzzle) => void;
   onResign: () => void;
   onClaim: () => void;
 }) {
@@ -48,6 +49,7 @@ export function BattleGame({ state, match, serverNow, onResult, onResign, onClai
         strikes={state.me.strikes}
         history={state.history}
         onResult={onResult}
+        onSeen={onSeen}
         scoreRef={myScoreRef}
         waitingText="Waiting for your opponent to finish…"
         top={

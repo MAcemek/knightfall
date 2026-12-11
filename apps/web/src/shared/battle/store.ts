@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { BATTLE_RECONNECT_MS, DEFAULT_BATTLE_SETTINGS, FRIEND_MOVED_MESSAGE, isValidCode, normalizeCode, type BattleScore, type BattleSettings } from '@knightfall/core';
-import { db, defaults, getKV, KEYS, setKV, type BattleRecord } from '../db.ts';
+import { BATTLE_MAX_STRIKES, BATTLE_RECONNECT_MS, DEFAULT_BATTLE_SETTINGS, FRIEND_MOVED_MESSAGE, isValidCode, normalizeCode, type BattleScore, type BattleSettings, type Puzzle } from '@knightfall/core';
+import { db, defaults, getKV, KEYS, setKV, type BattleRecord, type ReviewPuzzle } from '../db.ts';
 import { getPlayerName } from '../profile.ts';
 import { toast } from '../toast.tsx';
 import {
@@ -8,8 +8,10 @@ import {
   type BattleAction, type BattleState, type EndInfo, type ProgressReport,
 } from '../../features/battle/battleState.ts';
 import { challengeExtras, type Series } from '../../features/battle/friendSettings.ts';
+import { noteResult, noteSeen, puzzlesForRecord } from '../../features/battle/reviewLogic.ts';
 import { recordOpponentResult, removeOpponent, sanitizeRecent, upsertOpponent, type RecentOpponent } from '../../features/battle/recentOpponents.ts';
 import * as conn from './connection.ts';
+import { setSavedBattle } from './savedBattle.ts';
 import { serverSupports } from './connectionLogic.ts';
 import {
   idleOutgoing, incomingReducer, outgoingReducer, resultText,
@@ -29,6 +31,8 @@ let state: BattleState = initialBattleState;
 const battleListeners = new Set<() => void>();
 let savedRoom: string | null = null;
 let searchGen = 0;
+/** The puzzles of the battle in progress, for "Review puzzles". Starts over with every new match. */
+let puzzleLog: ReviewPuzzle[] = [];
 
 /** Gives up on a dropped battle when the server's grace is over. */
 let graceTimer: ReturnType<typeof setTimeout> | null = null;
@@ -107,6 +111,7 @@ function finish(raw: { result: EndInfo['result']; reason: EndInfo['reason']; you
   const end: EndInfo = { ...raw, ratingBefore, ratingAfter, endedAt: Date.now() };
   dispatch({ type: 'ended', end });
   if (rematchClosed) dispatch({ type: 'rematch-expired' });
+  const puzzles = puzzlesForRecord(puzzleLog);
   const record: BattleRecord = {
     at: Date.now(),
     result: raw.result,
@@ -121,9 +126,11 @@ function finish(raw: { result: EndInfo['result']; reason: EndInfo['reason']; you
     ...(match.opponentCode ? { opponentCode: match.opponentCode } : {}),
     ...(match.settings ? { settings: match.settings } : {}),
     ...(match.series ? { series: seriesAfter(match.series, raw.result, raw.reason) } : {}),
+    ...(puzzles ? { puzzles } : {}),
   };
   if (friendly && match.opponentCode) updateRecent((l) => recordOpponentResult(l, match.opponentCode!, raw.result));
-  const writes: Promise<unknown>[] = [db.battles.add(record)];
+  const roomId = match.roomId;
+  const writes: Promise<unknown>[] = [db.battles.add(record).then((id) => setSavedBattle({ key: roomId, id: id as number, puzzles: puzzles ?? [] }))];
   if (!friendly) writes.push(setKV(KEYS.battleRating, ratingAfter));
   void Promise.all(writes).catch((e) => console.error('Failed to save battle', e));
 }
@@ -170,13 +177,20 @@ export function cancelSearch(): void {
   dispatch({ type: 'cancel' });
 }
 
-export function reportResult(puzzle: { id: string; rating: number }, solved: boolean): void {
+/** A puzzle came up on my board (the one the clock cuts off still shows in the review). */
+export function puzzleSeen(puzzle: Puzzle): void {
+  if (state.phase === 'playing') puzzleLog = noteSeen(puzzleLog, puzzle);
+}
+
+export function reportResult(puzzle: Puzzle, solved: boolean): void {
   const s = state;
   if (s.phase !== 'playing') return;
+  // Like the reducer, ignore what comes after a third strike.
+  if (s.me.strikes < BATTLE_MAX_STRIKES) puzzleLog = noteResult(puzzleLog, puzzle, solved);
   const index = s.history.length;
   const solvedN = s.me.solved + (solved ? 1 : 0);
   const strikes = s.me.strikes + (solved ? 0 : 1);
-  dispatch({ type: 'my-result', puzzle, solved });
+  dispatch({ type: 'my-result', puzzle: { id: puzzle.id, rating: puzzle.rating }, solved });
   const report = { index, solved: solvedN, strikes };
   // While the connection is down the finished puzzles are sent after the reconnect, from the history. While
   // earlier ones are still being sent again, this one waits its turn.
@@ -399,6 +413,7 @@ function onEvent(ev: conn.ConnEvent): void {
         flushReplay(msg.roomId);
         return;
       }
+      puzzleLog = [];
       dispatch({ type: 'server', msg, me: conn.getPlayer() });
       return;
     case 'challenge-status': {

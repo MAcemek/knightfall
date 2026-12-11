@@ -24,7 +24,7 @@ import { PhoneCoach, PhoneDock, ReviewView, type ClassFilterView, type LineView,
 import { SummaryView } from './SummaryView.tsx';
 import { WoodSlot } from './WoodSlot.tsx';
 import { woodSlotState } from './woodSlotLogic.ts';
-import { exploreWithLine, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
+import { exploreWithLine, keyMomentIndex, keyMomentStep, keyMoments, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseKeyMomentsParam, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
 import { barFraction, graphGeometry, initialPly, lineJump, lineToSan, movesOfClass, playUci, positionInClass, stepInClass } from './reviewLogic.ts';
 import { judgeRetryMove, retryCanMove, retryFinished, retryHint, retryJudge, retryMessage, retryResume, retryStart, type RetryState } from './retryLogic.ts';
 import { MOVE_CLASS_META } from '../../../shared/analysis/index.ts';
@@ -228,6 +228,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const [retry, setRetry] = useState<RetryRun | null>(null);
   const [tipMode, setTipMode] = useState<TipMode>('move');
   const [classFilter, setClassFilter] = useState<{ side: Side; cls: MoveClass } | null>(null);
+  /** Key-moments mode (?km=1): Next and Back jump between the key moments. Only meaningful inside the review. */
+  const [kmOn, setKmOn] = useState(() => !!search.get('ply') && parseKeyMomentsParam(search.get('km')));
   /** Phones: the engine-lines strip above the board, and the pace of Explain / Best lines; both are remembered. */
   const [linesOn, setLinesOn] = useState(() => parseLinesOn(safeGet('kf:review:lines')));
   const toggleLines = useCallback(() => {
@@ -248,27 +250,31 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   /* URL sync (replace: stepping through the moves must not fill the history) */
   const location = useLocation();
   const navigate = useNavigate();
+  /** The page's query string for a position and key-moments mode (other parameters are kept). */
+  const urlSearch = useCallback(
+    (prev: URLSearchParams | string, at: number, km: boolean) => {
+      const next = new URLSearchParams(prev);
+      if (at === 0) next.delete('ply');
+      else next.set('ply', String(at));
+      if (km) next.set('km', '1');
+      else next.delete('km');
+      return next;
+    },
+    [],
+  );
   useEffect(() => {
-    const current = search.get('ply');
-    const want = ply === 0 ? null : String(ply);
-    if (current === want) return;
-    setSearch(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (want === null) next.delete('ply');
-        else next.set('ply', want);
-        return next;
-      },
-      { replace: true, state: location.state },
-    );
+    if (search.get('ply') === (ply === 0 ? null : String(ply)) && parseKeyMomentsParam(search.get('km')) === kmOn) return;
+    setSearch((prev) => urlSearch(prev, ply, kmOn), { replace: true, state: location.state });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ply]);
+  }, [ply, kmOn]);
 
   /* Navigation */
   const plyRef = useRef(ply);
   plyRef.current = ply;
   const exploreRef = useRef(explore);
   exploreRef.current = explore;
+  const kmRef = useRef(kmOn);
+  kmRef.current = kmOn;
   const goTo = useCallback(
     (index: number, sound = true) => {
       const next = Math.max(0, Math.min(N, index));
@@ -533,7 +539,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     if (lineNextAction(idx, lineData.steps.length) === 'step') gotoLineStep(idx + 1);
     else {
       setPlaying(false);
-      goTo(plyRef.current + 1);
+      nextInGame();
     }
   };
   const toggleLinePlay = () => {
@@ -580,6 +586,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     setPreview(null);
     setRetry(null);
     setClassFilter(null);
+    setKmOn(false);
     setTipMode('move');
     setMode('summary');
     window.scrollTo(0, 0);
@@ -590,7 +597,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const prevEntry = useRef(inReviewEntry);
   useEffect(() => {
     if (prevMode.current === 'summary' && mode === 'review' && !inReviewEntry) {
-      navigate({ pathname: location.pathname, search: location.search }, { state: { kfReview: true } });
+      navigate({ pathname: location.pathname, search: urlSearch(location.search, plyRef.current, kmRef.current).toString() }, { state: { kfReview: true } });
     }
     prevMode.current = mode;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -604,6 +611,24 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     if (inReviewEntry) navigate(-1);
     else goSummary();
   }, [inReviewEntry, navigate, goSummary]);
+  /* Key moments: Next and Back jump between them; after the last one Next says Done and returns to the summary */
+  const nextInGame = () => {
+    if (!kmActive) {
+      goTo(plyRef.current + 1);
+      return;
+    }
+    const to = keyMomentStep(keyList, plyRef.current - 1, 1);
+    if (typeof to === 'number') goTo(to + 1);
+    else backToSummary();
+  };
+  const prevKeyMoment = () => {
+    const to = keyMomentStep(keyList, plyRef.current - 1, -1);
+    if (typeof to === 'number') goTo(to + 1);
+  };
+  const toggleKm = () => {
+    setKmOn((v) => !v);
+    setClassFilter(null);
+  };
   const linesToggle = useMemo(() => ({ on: linesOn, toggle: toggleLines }), [linesOn, toggleLines]);
   const enterReview = () => {
     if (classified && mode === 'summary') setMode('review');
@@ -624,6 +649,11 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     if (lineData) {
       if (d > 0) lineNext();
       else jumpLine('back');
+      return;
+    }
+    if (kmActive && !explore) {
+      if (d > 0) nextInGame();
+      else prevKeyMoment();
       return;
     }
     step(d);
@@ -686,6 +716,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const prefs = useAnalysisPrefs();
   const knownSide = resolveSide(g, prefs ?? { lichessUser: '', chesscomUser: '' });
   const [pickedSide, setPickedSide] = useState<Side | null>(null);
+  const keyList = useMemo(() => (report ? keyMoments(report.moves, knownSide) : []), [report, knownSide]);
+  const kmActive = kmOn && keyList.length > 0;
   const practiseSide = knownSide ?? pickedSide;
   const gamePuzzles = useMemo(() => (report && practiseSide ? practicePuzzles(g, report, practiseSide) : []), [g, report, practiseSide]);
   const mistakeCount = gamePuzzles.length;
@@ -729,6 +761,13 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     }
   };
 
+  const startKeyMoments = () => {
+    if (!keyList.length) return;
+    setClassFilter(null);
+    setKmOn(true);
+    goTo(keyList[0] + 1, false);
+    setMode('review');
+  };
   const boardFen = view.fen;
   const movableColor = retryMove ? retryMove.color : sideToMoveOf(boardFen);
   const curIndex = explore ? explore.basePly : ply;
@@ -782,6 +821,11 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
             Start Review
           </Button>
         )}
+        {report && mode === 'summary' && keyList.length > 0 && (
+          <Button size="sm" variant="secondary" className="lg:hidden" onClick={startKeyMoments}>
+            Key moments {'\u00b7'} {keyList.length}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={flip} aria-label="Flip board (F)">
           {Icons.flip('h-4 w-4')} Flip
         </Button>
@@ -794,11 +838,13 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     goTo(0, false);
     setMode('review');
   };
+  const kmView = keyList.length ? { on: kmActive, index: keyMomentIndex(keyList, (explore ? explore.basePly : ply) - 1), total: keyList.length, toggle: toggleKm } : null;
   const filterPlies = useMemo(() => (classFilter ? movesOfClass(moves, classFilter.side, classFilter.cls) : []), [classFilter, moves]);
   const openClass = (side: Side, cls: MoveClass) => {
     const plies = movesOfClass(moves, side, cls);
     if (!plies.length) return;
     setClassFilter({ side, cls });
+    setKmOn(false);
     goTo(plies[0] + 1, false);
     setMode('review');
   };
@@ -815,7 +861,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     canExplain,
     canBest,
     canRetry,
-    canNext: explore ? explore.cursor < explore.moves.length : lineView ? true : ply < N,
+    canNext: explore ? explore.cursor < explore.moves.length : lineView || kmActive ? true : ply < N,
+    nextLabel: kmActive && !explore && !lineView && keyMomentStep(keyList, ply - 1, 1) === 'done' ? 'Done' : 'Next',
     explainOn: tipMode === 'explain',
     bestOn: tipMode === 'best',
     retryOn: !!retry,
@@ -878,7 +925,9 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
             sideKnown={practiseSide !== null}
             practiseBusy={busy}
             staleEngine={s.staleEngine}
+            keyMomentCount={keyList.length}
             onStart={startReview}
+            onKeyMoments={startKeyMoments}
             onSeek={seekFromSummary}
             onOpenClass={openClass}
             onPractise={(chosen) => void practise(chosen)}
@@ -919,6 +968,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         line={lineView}
         retry={retryInfo}
         filter={filterView}
+        keyMoments={kmView}
         actions={actions}
         woodSlot={<WoodSlot state={slot} busy={adding} onAdd={() => void addToWoodpecker()} />}
         onExplain={toggleExplain}
@@ -947,7 +997,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
 
   return (
     <div className="w-full">
-      <ReviewHeader game={g} report={report} onFlip={phoneCoach ? flip : undefined} onBack={reviewing ? backToSummary : undefined} lines={phoneCoach ? linesToggle : undefined} />
+      <ReviewHeader game={g} report={report} onFlip={phoneCoach ? flip : undefined} onBack={reviewing ? backToSummary : undefined} lines={phoneCoach ? linesToggle : undefined} keyMoments={phoneCoach ? kmView ?? undefined : undefined} />
       {status === 'analysing' && <ProgressBar done={s.done} total={s.total} engineLabel={ENGINES[engine].label} depth={s.depth} onCancel={s.cancel} />}
       {status === 'error' && (
         <div className="mx-auto mb-4 flex w-full max-w-6xl items-center justify-between gap-3 rounded-xl border border-bad-500/40 bg-bad-500/10 px-4 py-3 text-sm" role="alert">
@@ -988,7 +1038,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         dock={
           report && reviewing ? (
             <div className="mt-2 lg:hidden">
-              <PhoneDock a={actions} backDisabled={lineView ? lineView.current < 0 : !explore && curIndex === 0} onBack={nav.onBack} onExplain={toggleExplain} onBest={toggleBest} onRetry={toggleRetry} onNext={() => stepBy(1)} />
+              <PhoneDock a={actions} backDisabled={lineView ? lineView.current < 0 : explore ? false : kmActive ? keyMomentStep(keyList, ply - 1, -1) === null : curIndex === 0} onBack={nav.onBack} onExplain={toggleExplain} onBest={toggleBest} onRetry={toggleRetry} onNext={() => stepBy(1)} />
             </div>
           ) : undefined
         }

@@ -156,7 +156,10 @@ export const SummaryView = memo(function SummaryView(props: {
   sideKnown: boolean;
   practiseBusy: boolean;
   staleEngine: boolean;
+  /** Key moments of the player (brilliant, great, miss, mistake, blunder); the button is hidden when 0. */
+  keyMomentCount: number;
   onStart: () => void;
+  onKeyMoments: () => void;
   onSeek: (index: number) => void;
   /** Open the review at `side`'s first move of class `cls`. */
   onOpenClass: (side: Side, cls: MoveClass) => void;
@@ -262,6 +265,11 @@ export const SummaryView = memo(function SummaryView(props: {
         <Button variant="good" size="lg" className="w-full text-lg" onClick={props.onStart}>
           Start Review
         </Button>
+        {props.keyMomentCount > 0 && (
+          <Button variant="secondary" className="w-full" onClick={props.onKeyMoments}>
+            Key moments {'\u00b7'} {props.keyMomentCount}
+          </Button>
+        )}
         {sideKnown || !asking ? (
           <Button
             variant="secondary"

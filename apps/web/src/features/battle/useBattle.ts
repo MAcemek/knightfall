@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
+import type { Puzzle } from '@knightfall/core';
 import type { BattleState } from './battleState.ts';
 import { serverNow, wakeBattleServer } from '../../shared/battle/connection.ts';
 import { initClubStore, leaveClub } from '../../shared/battle/clubStore.ts';
 import {
   backToLobby, cancelSearch, claim, clearError, findOpponent, goPlaying, initBattleStore, leaveBattlePage, rematch,
-  reportResult, resign, useBattleState,
+  puzzleSeen, reportResult, resign, useBattleState,
 } from '../../shared/battle/store.ts';
 
 export interface BattleApi {
@@ -13,7 +14,8 @@ export interface BattleApi {
   serverNow: () => number;
   findOpponent: () => void;
   cancel: () => void;
-  reportResult: (puzzle: { id: string; rating: number }, solved: boolean) => void;
+  reportResult: (puzzle: Puzzle, solved: boolean) => void;
+  puzzleSeen: (puzzle: Puzzle) => void;
   rematch: () => void;
   resign: () => void;
   /** Claim the win early (vs a struck-out bot while ahead). */
@@ -22,7 +24,7 @@ export interface BattleApi {
   clearError: () => void;
 }
 
-const api = { serverNow, findOpponent, cancel: cancelSearch, reportResult, rematch, resign, claim, backToLobby, clearError };
+const api = { serverNow, findOpponent, cancel: cancelSearch, reportResult, puzzleSeen, rematch, resign, claim, backToLobby, clearError };
 
 /** Pages currently showing the Battle UI (more than one while React StrictMode double-mounts in dev). */
 let mounted = 0;

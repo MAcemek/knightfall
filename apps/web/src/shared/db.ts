@@ -59,6 +59,28 @@ export interface RushRun {
   at: number;
 }
 
+/** One puzzle of a battle or club race, kept on the record so it can be replayed without any lookup. */
+export interface ReviewPuzzle {
+  id: string;
+  fen: string;
+  /** Full line in UCI, setup move first. */
+  moves: string[];
+  rating: number;
+  themes?: string[];
+  /** Only stored when false (battle puzzles are Lichess puzzles, which start with the opponent's move). */
+  opponentFirst?: boolean;
+  /** 'unfinished': the puzzle was on the board when the battle ended. */
+  result: 'solved' | 'missed' | 'unfinished';
+}
+
+/** One row of a club race's final standings. */
+export interface ClubStanding {
+  name: string;
+  solved: number;
+  strikes: number;
+  place: number;
+}
+
 export interface BattleRecord {
   id?: number;
   at: number;
@@ -79,7 +101,9 @@ export interface BattleRecord {
   /** Series state (best of 3) after this game. */
   series?: SeriesInfo;
   /** Club race: final place and number of players. Excluded from 1-on-1 stats. */
-  club?: { place: number; players: number };
+  club?: { place: number; players: number; /** Everyone in the race (at most 30). Absent on older rows. */ standings?: ClubStanding[] };
+  /** The puzzles I saw, in order (at most 60). Absent on older rows. Not indexed. */
+  puzzles?: ReviewPuzzle[];
 }
 
 export interface CustomPuzzle extends Puzzle {

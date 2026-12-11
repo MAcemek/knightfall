@@ -35,14 +35,14 @@ export function navIndex(pathname: string, items: readonly { to: string; end?: b
 }
 
 /** Pages the phone bar's "More" tab stands for. */
-const MORE_SECTIONS = ['/daily', '/rush', '/custom', '/analysis'] as const;
+const MORE_SECTIONS = ['/train', '/daily', '/rush', '/custom'] as const;
 
 /** Phone bar tabs in order; "More" has no route of its own. */
-export const PHONE_TAB_PATHS = ['/', '/puzzles', '/train', '/battle'] as const;
+export const PHONE_TAB_PATHS = ['/', '/puzzles', '/analysis', '/battle'] as const;
 export const PHONE_MORE_INDEX = 4;
 
 /**
- * Index of the phone bottom-bar tab that owns `pathname` (0 Home, 1 Puzzles, 2 Train, 3 Battle, 4 More),
+ * Index of the phone bottom-bar tab that owns `pathname` (0 Home, 1 Puzzles, 2 Review, 3 Battle, 4 More),
  * or -1 for pages with no tab (Coach, Stats, Settings, Play: they live in the top bar).
  */
 export function phoneTabIndex(pathname: string): number {

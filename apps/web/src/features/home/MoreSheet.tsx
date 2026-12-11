@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom';
 import { Icons } from '../../shared/ui.tsx';
 
 const ROWS = [
+  { to: '/train', title: 'Train', blurb: 'Themes, My mistakes, openings, endgames', icon: Icons.target },
   { to: '/daily', title: 'Daily', blurb: "One hand-picked puzzle a day", icon: Icons.calendar },
   { to: '/rush', title: 'Rush', blurb: 'Beat the clock, three strikes', icon: Icons.bolt },
   { to: '/custom', title: 'Custom', blurb: 'Set up a position and share a link', icon: Icons.pencil },
-  { to: '/analysis', title: 'Review', blurb: 'Analyse your games with the engine', icon: Icons.search },
   { to: '/coach', title: 'Coach', blurb: 'A 12-week plan, a short list each day', icon: Icons.bulb },
   { to: '/stats', title: 'Stats', blurb: 'Rating curve, strengths and unlocks', icon: Icons.chart },
   { to: '/settings', title: 'Settings', blurb: 'Sound, goals, backup and more', icon: Icons.sliders },

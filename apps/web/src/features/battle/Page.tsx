@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
+import { useMatch } from 'react-router-dom';
 import { formatCode } from '@knightfall/core';
 import { Icons, PageHeader, Pill } from '../../shared/ui.tsx';
 import { useClub } from '../../shared/battle/clubStore.ts';
@@ -10,10 +11,13 @@ import { BattleGame } from './BattleGame.tsx';
 import { EndScreen } from './EndScreen.tsx';
 import { ClubRoom } from './ClubRoom.tsx';
 import { battleViewKey } from './battleView.ts';
+import { ReviewPage } from './ReviewPage.tsx';
 
 /** Puzzle Battle: real-time head-to-head puzzle race (falls back to a sparring bot when nobody is around). */
 export default function BattlePage() {
   const api = useBattle();
+  // /battle/review/:id replaces the page's content but keeps this component (and the end screen's state behind it) alive.
+  const review = useMatch('/battle/review/:recordId');
   const { state } = api;
   const clubState = useClub();
   const club = clubState.room;
@@ -41,6 +45,8 @@ export default function BattlePage() {
   // While a match or a club race is on screen the title only stays for screen readers below lg (the phone needs the room).
   const gameOn = viewKey.startsWith('game:') || viewKey === 'club-race';
 
+  if (review) return <ReviewPage recordId={Number(review.params.recordId)} />;
+
   return (
     <>
       <PageHeader
@@ -67,7 +73,7 @@ export default function BattlePage() {
           <ClubRoom room={club} />
         </>
       ) : match && inMatch ? (
-        <BattleGame key={match.roomId} state={state} match={match} serverNow={api.serverNow} onResult={api.reportResult} onResign={api.resign} onClaim={api.claim} />
+        <BattleGame key={match.roomId} state={state} match={match} serverNow={api.serverNow} onResult={api.reportResult} onSeen={api.puzzleSeen} onResign={api.resign} onClaim={api.claim} />
       ) : match && state.phase === 'ended' && state.end ? (
         <EndScreen state={state} match={match} onRematch={api.rematch} onNewOpponent={api.findOpponent} onLobby={api.backToLobby} />
       ) : (

@@ -5,7 +5,7 @@ const card = { width: 340, height: 180 };
 
 describe('tourSteps', () => {
   it('phone order', () => {
-    expect(tourSteps('phone').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'train', 'battle', 'more', 'done']);
+    expect(tourSteps('phone').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'analysis', 'battle', 'more', 'done']);
   });
   it('desktop order', () => {
     expect(tourSteps('desktop').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'train', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings', 'done']);
@@ -83,4 +83,17 @@ describe('placeCard', () => {
     expect(r.left).toBe(16);
     expect(r.top).toBe(16);
   });
+});
+
+describe('tour wording', () => {
+  const body = (layout: 'phone' | 'desktop', id: string) => tourSteps(layout).find((s) => s.id === id)?.body ?? '';
+  it('More lists what is in the More sheet', () => {
+    for (const name of ['Train', 'Daily', 'Rush', 'Custom', 'Coach', 'Stats', 'Settings']) expect(body('phone', 'more')).toContain(name);
+    expect(body('phone', 'more')).not.toContain('Game Review');
+  });
+  it('Review mentions importing a game and Key moments', () => {
+    expect(body('phone', 'analysis')).toContain('Key moments');
+    expect(body('desktop', 'analysis')).toContain('import');
+  });
+  it('Train mentions My mistakes', () => expect(body('desktop', 'train')).toContain('My mistakes'));
 });

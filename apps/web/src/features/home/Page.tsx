@@ -19,6 +19,7 @@ import { getTourState, startTour } from '../tour/tourStore.ts';
 import { isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
 import { TodayCard } from './TodayCard.tsx';
 import { InstallCard } from './InstallCard.tsx';
+import { NewGamesCard } from './NewGamesCard.tsx';
 
 const MODES = [
   { to: '/puzzles', title: 'Puzzles', blurb: 'Rated tactics matched to your level. Build a streak.', icon: Icons.puzzle, tint: 'from-ember-500/25' },
@@ -188,6 +189,8 @@ export default function HomePage() {
       )}
 
       {coach?.plan && <CoachStrip strip={homeStrip(coach)} />}
+
+      {returning && <NewGamesCard />}
 
       {/* Phones: compact rows (icon beside the text) so every mode fits in about two screens. */}
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">

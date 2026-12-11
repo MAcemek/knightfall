@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { useNavigate } from 'react-router-dom';
 import { burstAt, confetti, FloatingDelta, haptic, PALETTES, sfx, TickerNumber } from '../../shared/fx/index.ts';
 import { Button, Icons, Panel, Pill } from '../../shared/ui.tsx';
+import { useSavedBattle } from '../../shared/battle/savedBattle.ts';
 import { challengeAgain, SERIES_NEXT_GAME_MS, seriesAfter, seriesText, type BattleState, type EndInfo, type MatchInfo } from './battleState.ts';
 import { Kbd } from './Lobby.tsx';
 import { PuzzleChips } from './PuzzleChips.tsx';
 import { Reactions } from './Reactions.tsx';
+import { reviewButtonLabel } from './reviewLogic.ts';
 import { isTypingTarget, useNow } from './util.ts';
 
 const TITLES: Record<EndInfo['result'], { title: string; cls: string; glow: string }> = {
@@ -13,6 +16,9 @@ const TITLES: Record<EndInfo['result'], { title: string; cls: string; glow: stri
   loss: { title: 'Defeat', cls: 'text-bad-400', glow: 'from-bad-500/20' },
   draw: { title: 'Draw', cls: 'text-ink-100', glow: 'from-sky-400/15' },
 };
+
+/** Results whose fanfare has played: coming back from the puzzle review must not play it again. */
+const celebrated = new WeakSet<EndInfo>();
 
 function reasonText(end: EndInfo): string {
   switch (end.reason) {
@@ -44,6 +50,8 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
   const [shownRating, setShownRating] = useState(end.ratingBefore);
   const [deltaTrigger, setDeltaTrigger] = useState<number | null>(null);
   const titleRef = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
+  const saved = useSavedBattle(match.roomId);
 
   // Best of 3: the score after this game, and a countdown while the server lines up the next one.
   const series = match.series && match.series.length === 3 ? seriesAfter(match.series, end.result, end.reason) : null;
@@ -53,6 +61,11 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
 
   // Effects once per result.
   useEffect(() => {
+    if (celebrated.has(end)) {
+      setShownRating(end.ratingAfter);
+      return;
+    }
+    celebrated.add(end);
     if (end.result === 'win') {
       sfx.win();
       haptic('win');
@@ -190,6 +203,11 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
             </span>
           </div>
           {state.history.length ? <PuzzleChips history={state.history} links /> : <div className="text-sm text-ink-400">No puzzles finished this time.</div>}
+          {saved && (
+            <Button variant="secondary" className="mt-3 min-h-11 w-full" onClick={() => void navigate(`/battle/review/${saved.id}`)}>
+              {Icons.puzzle('h-4 w-4')} {reviewButtonLabel(saved.puzzles)}
+            </Button>
+          )}
         </div>
       </Panel>
     </div>

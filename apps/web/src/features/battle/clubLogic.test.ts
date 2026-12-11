@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BATTLE_SETTINGS, type ClubPlayer, type ServerMessage } from '@knightfall/core';
-import { CLUB_NO_ANSWER_TEXT, CLUB_OUTDATED_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubErrorText, clubLabel, clubLink, clubReducer, clubRecord, initialClubState, isHost, ordinal, rankPlayers, tryAsFriendCode, type ClubRoom } from './clubLogic.ts';
+import { CLUB_NO_ANSWER_TEXT, CLUB_OUTDATED_TEXT, CLUB_REPLY_TIMEOUT_MS, clubBlockedText, clubErrorText, clubLabel, clubLink, clubLeaderboard, clubReducer, clubRecord, clubStandings, initialClubState, isHost, ordinal, rankPlayers, tryAsFriendCode, weekStart, MAX_STANDINGS, type ClubRoom } from './clubLogic.ts';
 
 const pl = (id: string, solved: number, strikes = 0, extra: Partial<ClubPlayer> = {}): ClubPlayer => ({
   id, name: id, rating: 1200, solved, strikes, out: false, connected: true, ...extra,
@@ -142,5 +142,77 @@ describe('tryAsFriendCode', () => {
     expect(tryAsFriendCode('Room is full', ['club'])).toBe(false);
     expect(tryAsFriendCode('Finish your battle first', ['club'])).toBe(false);
     expect(tryAsFriendCode(null, ['club'])).toBe(false);
+  });
+});
+
+describe('club standings on the record', () => {
+  it('keeps everyone, best first, with their place', () => {
+    const players = [pl('a', 3, 1, { place: 2 }), pl('b', 5, 0, { place: 1 }), pl('c', 1, 3, { place: 3 })];
+    expect(clubStandings(players)).toEqual([
+      { name: 'b', solved: 5, strikes: 0, place: 1 }, { name: 'a', solved: 3, strikes: 1, place: 2 }, { name: 'c', solved: 1, strikes: 3, place: 3 },
+    ]);
+  });
+  it('stops at 30 rows', () => {
+    const many = Array.from({ length: 40 }, (_, i) => pl(`p${i}`, 40 - i));
+    expect(clubStandings(many)).toHaveLength(MAX_STANDINGS);
+  });
+  it('puts the standings and the puzzles on the race record', () => {
+    const room = feed(state('ended', [pl('a', 3, 1, { place: 2 }), pl('b', 5, 0, { place: 1 })])).room as ClubRoom;
+    const puzzles = [{ id: 'x', fen: 'f', moves: ['a1a2'], rating: 1000, result: 'missed' as const }];
+    const rec = clubRecord(room, 1, puzzles)!;
+    expect(rec.club?.standings).toHaveLength(2);
+    expect(rec.puzzles).toEqual(puzzles);
+    expect(clubRecord(room, 1)).not.toHaveProperty('puzzles');
+  });
+});
+
+describe('weekStart', () => {
+  it('is Monday 00:00 local, also for a Sunday evening and for Monday itself', () => {
+    const mon = new Date(2026, 11, 7).getTime(); // Mon 7 Dec 2026
+    expect(weekStart(new Date(2026, 11, 13, 23, 59).getTime())).toBe(mon);
+    expect(weekStart(mon)).toBe(mon);
+    expect(weekStart(new Date(2026, 11, 9, 15).getTime())).toBe(mon);
+  });
+  it('steps back whole local weeks', () => {
+    expect(weekStart(new Date(2026, 11, 9).getTime(), 1)).toBe(new Date(2026, 10, 30).getTime());
+    expect(weekStart(new Date(2026, 11, 9).getTime(), -1)).toBe(new Date(2026, 11, 14).getTime());
+  });
+});
+
+describe('clubLeaderboard', () => {
+  const now = new Date(2026, 11, 10, 12).getTime(); // Thu 10 Dec 2026
+  const race = (at: number, rows: [string, number, number][]) => ({
+    at, club: { place: 1, players: rows.length, standings: rows.map(([name, solved, place]) => ({ name, solved, strikes: 0, place })) },
+  });
+  const day = (d: number, h = 18) => new Date(2026, 11, d, h).getTime();
+
+  it('adds up a player over the week, matching names without case or spaces', () => {
+    const rows = clubLeaderboard([race(day(8), [['Sam', 7, 1], ['Kim', 5, 2]]), race(day(9), [[' sam ', 4, 2], ['KIM', 6, 1]])], now);
+    expect(rows).toEqual([
+      { name: 'KIM', races: 2, wins: 1, solved: 11, bestRace: 6, avgPlace: 1.5 },
+      { name: 'sam', races: 2, wins: 1, solved: 11, bestRace: 7, avgPlace: 1.5 },
+    ]);
+  });
+  it('sorts by wins, then solved, then races', () => {
+    const rows = clubLeaderboard([
+      race(day(8), [['A', 3, 1], ['B', 9, 2], ['C', 9, 3]]),
+      race(day(9), [['C', 0, 2], ['B', 0, 3], ['A', 1, 1]]),
+    ], now);
+    expect(rows.map((r) => r.name)).toEqual(['A', 'B', 'C']);
+    const tie = clubLeaderboard([race(day(8), [['A', 5, 2], ['B', 5, 2]]), race(day(9), [['B', 0, 2]])], now);
+    expect(tie.map((r) => r.name)).toEqual(['B', 'A']); // equal wins and solved: more races first
+  });
+  it('only counts this week, and last week on request', () => {
+    const lastWeek = race(new Date(2026, 11, 6, 23, 59).getTime(), [['Old', 5, 1]]);
+    const thisWeek = race(new Date(2026, 11, 7, 0, 0).getTime(), [['New', 5, 1]]);
+    const future = race(new Date(2026, 11, 14, 0, 0).getTime(), [['Later', 5, 1]]);
+    expect(clubLeaderboard([lastWeek, thisWeek, future], now).map((r) => r.name)).toEqual(['New']);
+    expect(clubLeaderboard([lastWeek, thisWeek, future], now, 1).map((r) => r.name)).toEqual(['Old']);
+  });
+  it('leaves out races without standings and 1v1 battles, and counts a name once per race', () => {
+    const old = { at: day(8), club: { place: 1, players: 3 } };
+    expect(clubLeaderboard([old, { at: day(8) }], now)).toEqual([]);
+    const dup = clubLeaderboard([race(day(8), [['Sam', 3, 1], ['sam', 2, 2]])], now);
+    expect(dup).toEqual([{ name: 'Sam', races: 1, wins: 1, solved: 3, bestRace: 3, avgPlace: 1 }]);
   });
 });

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button, EmptyState, Icons, PageHeader, Panel, Pill } from '../../shared/ui.tsx';
-import { linkPath, nextIndex } from './assignLogic.ts';
+import { coachView, linkPath, nextIndex } from './assignLogic.ts';
 import { listAssignments } from './store.ts';
 
 const date = (ms: number) => new Date(ms).toLocaleDateString();
@@ -13,7 +13,7 @@ export function AssignmentsHub() {
   const rows = useLiveQuery(listAssignments, []);
   const todo = (rows ?? []).filter((a) => a.role === 'member');
   const mine = (rows ?? []).filter((a) => a.role === 'owner');
-
+  const coachMembers = coachView(mine).members.length;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -75,6 +75,15 @@ export function AssignmentsHub() {
       {mine.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-extrabold">Made by you</h2>
+          {coachMembers > 0 && (
+            <Link
+              to="/train/assignments/coach"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-ember-500/40 bg-ink-850 p-4 font-bold transition-colors hover:border-ember-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+            >
+              Coach view · {coachMembers} {coachMembers === 1 ? 'member' : 'members'}
+              <span aria-hidden="true">›</span>
+            </Link>
+          )}
           {mine.map((a) => (
             <Link
               key={a.id}

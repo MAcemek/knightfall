@@ -357,6 +357,79 @@ export function hardest(a: Assignment): number[] {
     .map((s) => s.index);
 }
 
+/* ---------- coach view ---------- */
+
+export interface CoachCell {
+  solved: number;
+  total: number;
+  /** Share of the set's puzzles solved at the first try with no hint, 0-100. */
+  firstTryPct: number;
+  timeMs: number;
+  /** Puzzle numbers (1-based) that were played and not solved. */
+  missed: number[];
+}
+
+export interface CoachColumn {
+  id: string;
+  title: string;
+  createdAt: number;
+  /** Members who sent results for this assignment, and all members known across assignments. */
+  sent: number;
+  members: number;
+}
+
+export interface CoachMember {
+  key: string;
+  name: string;
+  /** One per column, null = not sent. */
+  cells: (CoachCell | null)[];
+  finished: number;
+  avgFirstTryPct: number | null;
+}
+
+const nameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Every owner assignment (newest first) against every member who ever sent results, matched by name. */
+export function coachView(all: Assignment[]): { columns: CoachColumn[]; members: CoachMember[] } {
+  const owned = all.filter((a) => a.role === 'owner').sort((x, y) => y.createdAt - x.createdAt);
+  const names = new Map<string, string>();
+  const perColumn = owned.map((a) => {
+    const latest = new Map<string, MemberResult>();
+    for (const m of a.results ?? []) {
+      const key = nameKey(m.name);
+      const prev = latest.get(key);
+      if (!prev || m.at >= prev.at) latest.set(key, m);
+      if (!names.has(key)) names.set(key, m.name.trim().replace(/\s+/g, ' '));
+    }
+    return latest;
+  });
+  const members = [...names.entries()]
+    .map(([key, name]): CoachMember => {
+      const cells = owned.map((a, i) => {
+        const m = perColumn[i].get(key);
+        if (!m) return null;
+        const s = memberSummary(m.results);
+        const total = a.puzzles.length;
+        const missed: number[] = [];
+        m.results.forEach((p, n) => {
+          if (p && !p.solved) missed.push(n + 1);
+        });
+        return { solved: s.solved, total, firstTryPct: total ? Math.round((s.firstTry / total) * 100) : 0, timeMs: s.timeMs, missed };
+      });
+      const done = cells.filter((c): c is CoachCell => c !== null);
+      return {
+        key,
+        name,
+        cells,
+        finished: done.length,
+        avgFirstTryPct: done.length ? Math.round(done.reduce((n, c) => n + c.firstTryPct, 0) / done.length) : null,
+      };
+    })
+    .sort((x, y) => x.name.localeCompare(y.name));
+  const columns = owned.map((a, i): CoachColumn => ({ id: a.id, title: a.title, createdAt: a.createdAt, sent: perColumn[i].size, members: members.length }));
+  return { columns, members };
+}
+
 /* ---------- paths ---------- */
 
 export const assignmentPath = (payload: string): string => `/train/assignments/open#${payload}`;

@@ -244,6 +244,25 @@ describe('parseBackup', () => {
     if (r.ok) expect(Object.keys(r.backup.tables).sort()).toEqual([...BACKUP_TABLES].sort());
   });
 
+  it('keeps a battle with puzzles and club standings, and loads old rows without them', () => {
+    const base = rows().battles[0] as object;
+    const puzzles = [{ id: 'p', fen: 'f', moves: ['a1a2'], rating: 1200, result: 'missed' }, { id: 'q', fen: 'f', moves: ['a1a2'], rating: 1300, result: 'unfinished', themes: ['fork'], opponentFirst: false }];
+    const club = { place: 1, players: 2, standings: [{ name: 'A', solved: 3, strikes: 1, place: 1 }, { name: 'B', solved: 1, strikes: 3, place: 2 }] };
+    const good = { ...base, id: 7, puzzles, club };
+    const r = parse(wrap({ battles: [good, base], kv: rows().kv }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.backup.tables.battles).toEqual([good, base]);
+    expect(r.summary.skipped).toBe(0);
+  });
+  it('skips a battle whose puzzles or standings are malformed', () => {
+    const base = rows().battles[0] as object;
+    const badPuzzles = { ...base, id: 8, puzzles: [{ id: 'p', fen: 'f', moves: ['a1a2'], rating: 1200, result: 'won' }] };
+    const badStandings = { ...base, id: 9, club: { place: 1, players: 2, standings: [{ name: 'A' }] } };
+    const r = parse(wrap({ battles: [base, badPuzzles, badStandings], kv: rows().kv }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.backup.tables.battles).toEqual([base]);
+    expect(r.summary.skipped).toBe(2);
+  });
   it('skips a battle without "you" and counts it', () => {
     const [good, bad] = [rows().battles[0], { ...(rows().battles[1] as object), you: undefined }];
     const r = parse(wrap({ battles: [good, bad], kv: rows().kv }));

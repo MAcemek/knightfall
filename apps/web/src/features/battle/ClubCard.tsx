@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Button, Icons, Panel } from '../../shared/ui.tsx';
 import { createClub, useClub } from '../../shared/battle/clubStore.ts';
 import type { FriendPrefs } from './friendSettings.ts';
+import { ClubLeaderboard } from './ClubLeaderboard.tsx';
 import { SettingsDisclosure } from './SettingsControls.tsx';
 import type { PrefsPatch } from './useFriendPrefs.ts';
 
@@ -8,6 +10,7 @@ import type { PrefsPatch } from './useFriendPrefs.ts';
 export function ClubCard({ prefs, onPrefs }: { prefs: FriendPrefs; onPrefs: (patch: PrefsPatch) => void }) {
   const club = useClub();
   const busy = club.pending !== null;
+  const [board, setBoard] = useState(false);
 
   return (
     <Panel>
@@ -19,6 +22,18 @@ export function ClubCard({ prefs, onPrefs }: { prefs: FriendPrefs; onPrefs: (pat
       <Button className="mt-3 min-h-11" variant="primary" disabled={busy} onClick={() => void createClub(prefs.settings)}>
         {Icons.swords('h-4 w-4')} {club.pending === 'create' ? 'Creating…' : 'Create room'}
       </Button>
+      <div className="mt-3 border-t border-ink-700/60 pt-2">
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-bold text-ink-200"
+          aria-expanded={board}
+          onClick={() => setBoard((v) => !v)}
+        >
+          <span className="flex items-center gap-2">{Icons.trophy('h-4 w-4 text-ember-400')} Leaderboard</span>
+          <span className="text-ink-400" aria-hidden>{board ? '−' : '+'}</span>
+        </button>
+        {board && <ClubLeaderboard />}
+      </div>
     </Panel>
   );
 }

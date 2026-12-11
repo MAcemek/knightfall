@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { deleteGame, importGames, importUserGames, setAnalysisPrefs, useAnalysedKeys, useAnalysisPrefs, useRecentAnalyses, useUserGames } from '../../../shared/analysis/index.ts';
 import type { StoredGame } from '../../../shared/db.ts';
 import { deepEngineAvailable, ENGINES } from '../../../shared/engine/engines.ts';
@@ -93,6 +93,9 @@ function resultText(r: string): string {
 /** /analysis: import a game (link, id or PGN), pick one from a user's recent games, or reopen a past review. */
 export function ImportPage() {
   const navigate = useNavigate();
+  // /analysis?site=chesscom opens that username's tab and loads its newest games (Home's "See all").
+  const [params] = useSearchParams();
+  const wantSite = params.get('site');
   const prefs = useAnalysisPrefs();
   const analysed = useAnalysedKeys();
   const recent = useRecentAnalyses(8);
@@ -104,7 +107,7 @@ export function ImportPage() {
   const [warnings, setWarnings] = useState<string[]>([]);
   const [picks, setPicks] = useState<StoredGame[]>([]);
 
-  const [tab, setTab] = useState<Site>('lichess');
+  const [tab, setTab] = useState<Site>(() => (wantSite === 'chesscom' ? 'chesscom' : 'lichess'));
   const [names, setNames] = useState<Record<Site, string>>({ lichess: '', chesscom: '' });
   const [loadedFor, setLoadedFor] = useState<Record<Site, string>>({ lichess: '', chesscom: '' });
   const seeded = useRef(false);
@@ -187,6 +190,14 @@ export function ImportPage() {
       if (abortRef.current === ctl) abortRef.current = null;
     }
   }
+
+  const autoLoaded = useRef(false);
+  useEffect(() => {
+    if (autoLoaded.current || !wantSite || !loadedFor[tab]) return;
+    autoLoaded.current = true;
+    void loadUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedFor]);
 
   const stored = useUserGames(tab, loadedFor[tab]);
   const listed = loading && streamed.length ? streamed : (stored ?? []);

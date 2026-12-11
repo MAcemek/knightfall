@@ -43,13 +43,14 @@ export function ReviewTrainer() {
       subtitle="Puzzles you missed, spaced out until they stick"
       icon={Icons.layers('h-6 w-6')}
       source={source}
+      exitTo="/train/mistakes"
       finished={
         <EmptyState
           icon={Icons.check('h-6 w-6')}
           title="All caught up"
           action={
-            <Link to="/train" className="font-bold text-ember-400">
-              Back to Train
+            <Link to="/train/mistakes" className="font-bold text-ember-400">
+              Back to My mistakes
             </Link>
           }
         >

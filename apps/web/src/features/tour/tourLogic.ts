@@ -37,7 +37,7 @@ const ITEMS: Record<string, { title: string; body: string }> = {
   puzzles: { title: 'Puzzles', body: 'Rated puzzles picked for your level. Solve them to raise your puzzle rating.' },
   train: {
     title: 'Train',
-    body: 'Practise one idea at a time: tactics themes, puzzles you missed, openings, endgames and club assignments. Nothing here changes your rating.',
+    body: 'Practise one idea at a time: tactics themes, My mistakes (puzzles you missed, from your games and your weak themes), openings, endgames and club assignments. Nothing here changes your rating.',
   },
   battle: {
     title: 'Battle',
@@ -45,14 +45,14 @@ const ITEMS: Record<string, { title: string; body: string }> = {
   },
   daily: { title: 'Daily', body: 'One puzzle a day, the same for everyone. Solve it each day to keep your streak.' },
   rush: { title: 'Rush', body: 'Solve as many puzzles as you can against the clock. Three mistakes and the run is over.' },
-  analysis: { title: 'Review', body: 'Paste a game from Lichess or chess.com and the engine shows your best and worst moves.' },
+  analysis: { title: 'Review', body: 'Paste or import a game from Lichess or chess.com. The engine shows your best and worst moves, and Key moments jumps straight to the turning points.' },
   coach: { title: 'Coach', body: 'A 12-week plan with a short list of things to do each day.' },
-  more: { title: 'More', body: 'Daily, Rush, Custom puzzles, Game Review, Coach, Stats and Settings are in here.' },
+  more: { title: 'More', body: 'Train, Daily, Rush, Custom puzzles, Coach, Stats and Settings are in here.' },
   settings: { title: 'Settings', body: 'Sound, board look, vibration, your daily goal and backups.' },
 };
 
 const ORDER: Record<TourLayout, string[]> = {
-  phone: ['home', 'puzzles', 'train', 'battle', 'more'],
+  phone: ['home', 'puzzles', 'analysis', 'battle', 'more'],
   desktop: ['home', 'puzzles', 'train', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings'],
 };
 

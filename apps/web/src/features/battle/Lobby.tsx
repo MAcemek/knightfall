@@ -1,5 +1,6 @@
 import { useEffect, useMemo, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { Link } from 'react-router-dom';
 import { BATTLE_DURATION_MS, BATTLE_MAX_STRIKES } from '@knightfall/core';
 import { db, getKV, KEYS, type BattleRecord } from '../../shared/db.ts';
 import { useProfile } from '../../shared/profile.ts';
@@ -13,6 +14,7 @@ import { CodeCard } from './CodeCard.tsx';
 import { MyCode } from './MyCode.tsx';
 import { NameCard } from './NameCard.tsx';
 import { clubLabel } from './clubLogic.ts';
+import { hasReview, reviewButtonLabel } from './reviewLogic.ts';
 import { sanitizeRecent } from './recentOpponents.ts';
 import { SettingsDisclosure } from './SettingsControls.tsx';
 import { useFriendPrefs, type PrefsPatch } from './useFriendPrefs.ts';
@@ -261,8 +263,9 @@ function Searching({ api }: { api: BattleApi }) {
 function RecentRow({ b }: { b: BattleRecord }) {
   const st = RESULT_STYLE[b.result];
   const delta = b.ratingAfter - b.ratingBefore;
+  const review = hasReview(b) && b.id !== undefined;
   return (
-    <li className="flex items-center gap-3 rounded-xl bg-ink-800/60 px-3 py-2.5">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-ink-800/60 px-3 py-2.5">
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg font-black ring-1 ${st.cls}`}>{b.club ? b.club.place : st.letter}</span>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold">
@@ -290,6 +293,11 @@ function RecentRow({ b }: { b: BattleRecord }) {
           {b.friendly ? 'Casual' : delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '±0'}
         </div>
       </div>
+      {review && (
+        <Link to={`/battle/review/${b.id}`} className="flex min-h-11 basis-full items-center gap-1.5 text-xs font-bold text-ember-400 hover:text-ember-300">
+          {Icons.puzzle('h-3.5 w-3.5')} {reviewButtonLabel(b.puzzles!)}
+        </Link>
+      )}
     </li>
   );
 }

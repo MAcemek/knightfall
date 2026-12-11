@@ -4,7 +4,7 @@ import { type AnalysedMove, type EngineLine, type GameReport, type MoveClass, ty
 import type { StoredGame } from '../../../shared/db.ts';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { motionOff, motionScale, useSettings } from '../../../shared/settings.ts';
-import { Button } from '../../../shared/ui.tsx';
+import { Button, Icons } from '../../../shared/ui.tsx';
 import { barLabel, figurineSan, formatScore, moveHasIcon, squarePos } from './reviewExtras.ts';
 import { lineToSan, moveRows, nearestPoint, resultLabel, type GraphGeometry, type MoveRow } from './reviewLogic.ts';
 
@@ -18,23 +18,29 @@ function useMotionMs(base: number): number {
 
 const SITE_NAME = { lichess: 'Lichess', chesscom: 'chess.com', pgn: '', bot: '' } as const;
 
-export const ReviewHeader = memo(function ReviewHeader({ game, report }: { game: StoredGame; report: GameReport | null }) {
+/** `onFlip`: phones stepping through the review get one short line (names and Flip) so the board can be as big as the screen. */
+export const ReviewHeader = memo(function ReviewHeader({ game, report, onFlip }: { game: StoredGame; report: GameReport | null; onFlip?: () => void }) {
   const opening = report?.opening?.name ?? game.opening?.name;
   const date = new Date(game.playedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
   return (
-    <header className="mx-auto mb-4 w-full max-w-6xl">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Link to="/analysis" className="inline-flex items-center gap-1 text-sm font-bold text-ember-400 hover:text-ember-300">
+    <header className={`mx-auto w-full max-w-6xl ${onFlip ? 'mb-2 lg:mb-4' : 'mb-4'}`}>
+      <div className={`flex items-center gap-x-3 gap-y-1 ${onFlip ? 'max-lg:flex-nowrap lg:flex-wrap' : 'flex-wrap'}`}>
+        <Link to="/analysis" className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-ember-400 hover:text-ember-300">
           <span aria-hidden>‹</span> Game Review
         </Link>
-        <span className="text-sm font-bold text-ink-100">{game.white.name} vs {game.black.name}</span>
-        <span className="text-xs text-ink-400">
+        <span className={`text-sm font-bold text-ink-100 ${onFlip ? 'max-lg:min-w-0 max-lg:flex-1 max-lg:truncate' : ''}`}>{game.white.name} vs {game.black.name}</span>
+        {onFlip && (
+          <button type="button" onClick={onFlip} className="-my-2 flex h-11 shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-bold text-ink-200 hover:bg-ink-800 lg:hidden" aria-label="Flip board">
+            {Icons.flip('h-4 w-4')} Flip
+          </button>
+        )}
+        <span className={`text-xs text-ink-400 ${onFlip ? 'max-lg:hidden' : ''}`}>
           {resultLabel(game.result)}
           {opening ? ` · ${opening}` : ''} · {date}
           {game.speed ? ` · ${game.speed}` : ''}
         </span>
         {game.url && (
-          <a href={game.url} target="_blank" rel="noreferrer" className="text-xs text-ink-400 underline hover:text-ink-200">
+          <a href={game.url} target="_blank" rel="noreferrer" className={`text-xs text-ink-400 underline hover:text-ink-200 ${onFlip ? 'max-lg:hidden' : ''}`}>
             View on {SITE_NAME[game.source] || 'site'}
           </a>
         )}
@@ -63,7 +69,8 @@ export function ProgressBar({ done, total, engineLabel, depth, onCancel }: { don
 
 /* --------------------------------- eval bar --------------------------------- */
 
-export const EvalBar = memo(function EvalBar({ fraction, e, orientation }: { fraction: number; e: PositionEval | undefined; orientation: 'white' | 'black' }) {
+/** `slim`: a thin bar without the number on phones (the coach bubble shows the number there). */
+export const EvalBar = memo(function EvalBar({ fraction, e, orientation, slim }: { fraction: number; e: PositionEval | undefined; orientation: 'white' | 'black'; slim?: boolean }) {
   const ms = useMotionMs(320);
   const whiteBottom = orientation === 'white';
   const whiteAhead = fraction >= 0.5;
@@ -71,14 +78,18 @@ export const EvalBar = memo(function EvalBar({ fraction, e, orientation }: { fra
   const labelAtBottom = whiteBottom === whiteAhead;
   const label = barLabel(e?.score, e?.terminal);
   return (
-    <div className="relative w-6 shrink-0 overflow-hidden rounded-md bg-ink-950 shadow-inner sm:w-7" role="img" aria-label={`Evaluation ${formatScore(e?.score, e?.terminal)}`}>
+    <div
+      className={`relative shrink-0 overflow-hidden bg-ink-700 shadow-inner ${slim ? 'w-2.5 max-lg:rounded-none lg:w-7 lg:rounded-md' : 'w-6 rounded-md sm:w-7'}`}
+      role="img"
+      aria-label={`Evaluation ${formatScore(e?.score, e?.terminal)}`}
+    >
       <div
         className="absolute inset-x-0 bg-ink-100"
         style={{ height: `${fraction * 100}%`, [whiteBottom ? 'bottom' : 'top']: 0, transition: `height ${ms}ms cubic-bezier(0.2,0.8,0.2,1)` }}
       />
       <div className="absolute inset-x-0 top-1/2 h-px bg-ember-500/60" />
       {label && (
-        <span className={`absolute inset-x-0 text-center font-mono text-[10px] font-bold ${labelAtBottom ? 'bottom-1' : 'top-1'} ${whiteAhead ? 'text-ink-900' : 'text-ink-100'}`}>
+        <span className={`absolute inset-x-0 text-center font-mono text-[10px] font-bold ${slim ? 'max-lg:hidden' : ''} ${labelAtBottom ? 'bottom-1' : 'top-1'} ${whiteAhead ? 'text-ink-900' : 'text-ink-100'}`}>
           {label}
         </span>
       )}

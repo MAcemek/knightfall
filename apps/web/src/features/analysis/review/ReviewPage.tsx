@@ -199,6 +199,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
 
   const mySide = userSide(g);
   const [flipped, setFlipped] = useState(false);
+  const flip = useCallback(() => setFlipped((f) => !f), []);
   const [mode, setMode] = useState<'summary' | 'review'>(() => (search.get('ply') ? 'review' : 'summary'));
   const [playing, setPlaying] = useState(false);
   const orientation: 'white' | 'black' = (mySide === 'b') !== flipped ? 'black' : 'white';
@@ -560,7 +561,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     arrowdown: () => stepBy(1),
     home: first,
     end: last,
-    f: () => setFlipped((f) => !f),
+    f: flip,
     escape: () => {
       if (explore || preview || retry || tipMode !== 'move') {
         setExplore(null);
@@ -655,12 +656,13 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     return best ? [best.slice(0, 2)] : undefined;
   }, [retry, moves]);
 
-  // Phones in review mode: the board column is capped so board + coach strip + action row + nav bar fit one screen.
+  // Phones in review mode: the board runs edge to edge (a thin eval bar on the left, Flip in the header line), and is
+  // only made smaller when the screen is too short for header + coach strip + board + buttons + tab bar.
   const phoneCoach = report !== null && mode === 'review';
   const board = (
-    <div className={phoneCoach ? 'max-lg:mx-auto max-lg:max-w-[max(15rem,calc(100dvh-29rem))]' : undefined}>
-      <div className="flex items-stretch gap-2">
-        <EvalBar fraction={fraction} e={shownEval} orientation={orientation} />
+    <div className={phoneCoach ? 'max-lg:-mx-4 max-lg:mt-2' : undefined}>
+      <div className={`flex items-stretch ${phoneCoach ? 'max-lg:mx-auto max-lg:max-w-[max(16rem,calc(100dvh-22.5rem))] lg:gap-2' : 'gap-2'}`}>
+        <EvalBar fraction={fraction} e={shownEval} orientation={orientation} slim={phoneCoach} />
         <div className="min-w-0 flex-1">
           <ReviewBoard
             fen={boardFen}
@@ -677,7 +679,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
           />
         </div>
       </div>
-      <div className="mt-1 flex items-center justify-end gap-1.5 lg:mt-3">
+      <div className={`mt-1 flex items-center justify-end gap-1.5 lg:mt-3 ${phoneCoach ? 'max-lg:hidden' : ''}`}>
         {report && mode === 'summary' && (
           // Phones: the summary is long and its Start Review button sits at the bottom; this one is right here.
           <Button
@@ -692,7 +694,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
             Start Review
           </Button>
         )}
-        <Button size="sm" variant="ghost" onClick={() => setFlipped((f) => !f)} aria-label="Flip board (F)">
+        <Button size="sm" variant="ghost" onClick={flip} aria-label="Flip board (F)">
           {Icons.flip('h-4 w-4')} Flip
         </Button>
         <Button size="sm" variant="ghost" onClick={help.openHelp} aria-label="Keyboard shortcuts">?</Button>
@@ -862,7 +864,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
 
   return (
     <div className="w-full">
-      <ReviewHeader game={g} report={report} />
+      <ReviewHeader game={g} report={report} onFlip={phoneCoach ? flip : undefined} />
       {status === 'analysing' && <ProgressBar done={s.done} total={s.total} engineLabel={ENGINES[engine].label} depth={s.depth} onCancel={s.cancel} />}
       {status === 'error' && (
         <div className="mx-auto mb-4 flex w-full max-w-6xl items-center justify-between gap-3 rounded-xl border border-bad-500/40 bg-bad-500/10 px-4 py-3 text-sm" role="alert">
@@ -874,9 +876,10 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         board={board}
         side={side$}
         wideSide
+        fullWidth={phoneCoach}
         top={
           phoneCoach ? (
-            <div className="mb-2 lg:hidden">
+            <div className="lg:hidden">
               <PhoneCoach
                 move={shownMove}
                 evalAfter={evals[ply]}
@@ -895,7 +898,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         }
         dock={
           report && reviewing ? (
-            <div className="space-y-2 lg:hidden">
+            <div className="mt-2 space-y-2 lg:hidden">
               <ActionRow a={actions} onExplain={toggleExplain} onBest={toggleBest} onRetry={toggleRetry} onNext={() => stepBy(1)} />
               <ReviewNav explore={!!explore} lineMode={!!lineView} ply={lineView ? lineView.current + 1 : curIndex} count={lineView ? lineView.rows.length : N} playing={nav.playing} onFirst={nav.onFirst} onBack={nav.onBack} onNext={nav.onNext} onLast={nav.onLast} onTogglePlay={nav.onTogglePlay} />
             </div>

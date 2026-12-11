@@ -218,10 +218,11 @@ export function EmptyState({ icon, title, children, action }: { icon?: ReactNode
  * `dock` is a compact control bar shown directly under the board below lg; when present the board is also
  * capped by the viewport height there, so board + dock fit on one phone screen without scrolling.
  */
-export function GameLayout({ board, side, top, dock, wideSide }: { board: ReactNode; side: ReactNode; top?: ReactNode; dock?: ReactNode; wideSide?: boolean }) {
+/** `fullWidth`: on phones the column is not capped as a whole (the page caps the board itself, so the rest stays wide). */
+export function GameLayout({ board, side, top, dock, wideSide, fullWidth }: { board: ReactNode; side: ReactNode; top?: ReactNode; dock?: ReactNode; wideSide?: boolean; fullWidth?: boolean }) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 lg:flex-row lg:items-start lg:gap-4">
-      <div className={`w-full min-w-0 lg:max-w-[min(78vh,720px)] lg:flex-1 ${dock ? 'max-lg:mx-auto max-lg:max-w-[max(15rem,calc(100dvh-23rem))]' : ''}`}>
+      <div className={`w-full min-w-0 lg:max-w-[min(78vh,720px)] lg:flex-1 ${dock && !fullWidth ? 'max-lg:mx-auto max-lg:max-w-[max(15rem,calc(100dvh-23rem))]' : ''}`}>
         {top}
         {board}
         {dock}

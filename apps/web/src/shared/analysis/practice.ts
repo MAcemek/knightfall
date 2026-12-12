@@ -9,7 +9,7 @@ import { getAnalysisPrefs } from './store.ts';
 /**
  * "Practice your mistakes": turn one side's blunders, mistakes and misses into puzzles, store them in
  * customPuzzles (themes: 'from-game' + the class, ids "game-<gameKey>-<ply>") and put them in the
- * spaced-repetition queue, due immediately. They then show up in Train -> Review mistakes, which finds
+ * spaced-repetition queue, due immediately. They then show up in Train -> My mistakes, which finds
  * them through findPuzzle() (shared/puzzleSource.ts resolves "game-" ids from customPuzzles).
  */
 

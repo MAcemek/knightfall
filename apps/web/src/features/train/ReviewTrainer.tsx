@@ -39,7 +39,7 @@ export function ReviewTrainer() {
 
   return (
     <TrainSession
-      title="Review mistakes"
+      title="Due mistakes"
       subtitle="Puzzles you missed, spaced out until they stick"
       icon={Icons.layers('h-6 w-6')}
       source={source}

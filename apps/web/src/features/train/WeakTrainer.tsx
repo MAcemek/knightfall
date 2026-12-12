@@ -85,7 +85,7 @@ function WeakSession({ stats }: { stats: ThemeStat[] }) {
 
   return (
     <TrainSession
-      title="Weak spots"
+      title="Weak themes"
       subtitle="Unrated · the themes you miss most"
       icon={Icons.target('h-6 w-6')}
       badges={

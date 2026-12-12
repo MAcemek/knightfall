@@ -292,8 +292,8 @@ export const SummaryView = memo(function SummaryView(props: {
             </div>
           </div>
         )}
-        <Link to="/train/review" className="block text-center text-xs font-semibold text-ink-400 underline hover:text-ink-200">
-          Open Review mistakes
+        <Link to="/train/mistakes?tab=games" className="block text-center text-xs font-semibold text-ink-400 underline hover:text-ink-200">
+          Open My mistakes
         </Link>
       </div>
 

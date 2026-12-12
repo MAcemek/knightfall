@@ -251,9 +251,11 @@ export function DailyView({ date, today, records, streak, best, calendar }: Dail
                   action={dayAction}
                   extra={
                     <div className="flex items-center gap-1">
-                      <Button size="sm" variant="ghost" onClick={help.openHelp} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
-                        {Icons.help('h-4 w-4')}
-                      </Button>
+                      <span className="hidden fine:contents">
+                        <Button size="sm" variant="ghost" onClick={help.openHelp} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+                          {Icons.help('h-4 w-4')}
+                        </Button>
+                      </span>
                       <Button size="sm" variant="ghost" disabled={!canPrev} onClick={() => go(prevDay)} title="Previous day (←)" aria-label="Previous day">
                         <span className="inline-block rotate-180">{Icons.next('h-4 w-4')}</span>
                       </Button>

@@ -35,7 +35,7 @@ export function GamesTab() {
   const due = counts?.due ?? 0;
   const addButton = (
     <Button variant={total ? 'secondary' : 'primary'} disabled={busy || !fresh} onClick={() => void addAll()}>
-      {Icons.layers('h-4 w-4')} Add from all analysed games ({fresh ?? 0} new)
+      {Icons.layers('h-4 w-4')} {fresh ? `Add ${fresh} new puzzle${fresh === 1 ? '' : 's'}` : 'No new puzzles to add'}
     </Button>
   );
 
@@ -47,7 +47,7 @@ export function GamesTab() {
           title="No game puzzles yet"
           action={
             <div className="flex flex-col items-center gap-3">
-              {addButton}
+              {(fresh ?? 0) > 0 && addButton}
               <Link to="/analysis" className="font-bold text-ember-400">
                 Analyse a game
               </Link>

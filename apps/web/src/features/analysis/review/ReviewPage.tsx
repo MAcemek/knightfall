@@ -749,10 +749,10 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
       const r = await addMistakesToPractice(g, report, side);
       toast({
         title: r.added > 0 ? `Added ${r.added} puzzle${r.added === 1 ? '' : 's'} to practice` : 'Already in your practice queue',
-        body: r.queued > 0 ? `${r.queued} due now in Review mistakes` : 'Open Review mistakes to play them',
+        body: r.queued > 0 ? `${r.queued} due now in My mistakes` : 'Open My mistakes to play them',
         icon: 'target',
         tone: 'good',
-        to: '/train/review',
+        to: '/train/mistakes?tab=games',
       });
     } catch {
       toast({ title: 'Could not add the puzzles', body: 'Please try again.', icon: 'x', tone: 'ember' });
@@ -812,7 +812,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
           <Button
             size="sm"
             variant="good"
-            className="mr-auto lg:hidden"
+            className="mr-auto whitespace-nowrap lg:hidden"
             onClick={() => {
               goTo(0, false);
               setMode('review');
@@ -822,14 +822,20 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
           </Button>
         )}
         {report && mode === 'summary' && keyList.length > 0 && (
-          <Button size="sm" variant="secondary" className="lg:hidden" onClick={startKeyMoments}>
-            Key moments {'\u00b7'} {keyList.length}
+          <Button size="sm" variant="secondary" className="whitespace-nowrap lg:hidden" onClick={startKeyMoments} aria-label={`Key moments, ${keyList.length} in this game`}>
+            Key moments
+            <span className="rounded-full bg-ink-900/70 px-1.5 text-xs tabular-nums text-ink-200">{keyList.length}</span>
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={flip} aria-label="Flip board (F)">
-          {Icons.flip('h-4 w-4')} Flip
+          {Icons.flip('h-4 w-4')}
+          {/* Phones on the summary: icon only, so Start Review and Key moments fit on one line. */}
+          <span className={report && mode === 'summary' ? 'max-lg:hidden' : undefined}>Flip</span>
         </Button>
-        <Button size="sm" variant="ghost" onClick={help.openHelp} aria-label="Keyboard shortcuts">?</Button>
+        {/* Keyboard shortcuts: only with a mouse (as in the puzzle controls); the phone summary row needs the room. */}
+        <span className="hidden fine:contents">
+          <Button size="sm" variant="ghost" onClick={help.openHelp} aria-label="Keyboard shortcuts">?</Button>
+        </span>
       </div>
     </div>
   );

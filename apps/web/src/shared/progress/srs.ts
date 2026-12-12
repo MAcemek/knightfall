@@ -1,6 +1,6 @@
 import type { ReviewItem } from '../db.ts';
 
-/** Pure spaced-repetition rules for the "Review mistakes" queue (Leitner boxes). No React, no IndexedDB. */
+/** Pure spaced-repetition rules for the "My mistakes" queue (Leitner boxes). No React, no IndexedDB. */
 
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;

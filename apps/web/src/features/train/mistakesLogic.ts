@@ -12,10 +12,10 @@ export function parseMistakesTab(raw: string | null | undefined): MistakesTab | 
   return raw === 'due' || raw === 'games' || raw === 'weak' ? raw : null;
 }
 
-/** Due if anything is due, else the game puzzles if there are any, else the weak themes. */
+/** Due if anything is due, else the game puzzles if there are any, else Due again (its empty state explains how the page fills up). */
 export function defaultMistakesTab(s: { due: number; gamePuzzles: number }): MistakesTab {
   if (s.due > 0) return 'due';
-  return s.gamePuzzles > 0 ? 'games' : 'weak';
+  return s.gamePuzzles > 0 ? 'games' : 'due';
 }
 
 /** The tab to show: one named in the address, else the one the player used last, else the default. */

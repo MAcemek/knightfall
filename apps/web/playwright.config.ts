@@ -32,17 +32,17 @@ export default defineConfig({
     { name: 'desktop', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { channel: 'chrome', viewport: { width: 1280, height: 800 } } },
     {
       name: 'phone',
-      testMatch: 'phone.spec.ts',
+      testMatch: ['phone.spec.ts', 'features.spec.ts'],
       use: { channel: 'chrome', viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
     },
     {
       // A small phone (360x640): the same flow, to catch what only breaks on the shortest screens.
       name: 'phone-small',
-      testMatch: 'phone.spec.ts',
+      testMatch: ['phone.spec.ts', 'features.spec.ts'],
       use: { channel: 'chrome', viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 },
     },
     // iPhone: Safari's engine (WebKit) with an iPhone 13 screen, the same phone flow.
-    { name: 'iphone', testMatch: 'phone.spec.ts', use: { ...devices['iPhone 13'] } },
+    { name: 'iphone', testMatch: ['phone.spec.ts', 'features.spec.ts'], use: { ...devices['iPhone 13'] } },
     // The desktop flows on WebKit too, so every battle and club path is checked in Safari's engine.
     { name: 'webkit', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { browserName: 'webkit', viewport: { width: 1280, height: 800 } } },
     // An Android phone (Chrome) and an iPhone (WebKit) together: a battle, a club race, a club assignment.

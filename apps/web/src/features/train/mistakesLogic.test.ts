@@ -16,7 +16,7 @@ describe('defaultMistakesTab', () => {
   it('prefers due, then game puzzles, then weak themes', () => {
     expect(defaultMistakesTab({ due: 3, gamePuzzles: 9 })).toBe('due');
     expect(defaultMistakesTab({ due: 0, gamePuzzles: 9 })).toBe('games');
-    expect(defaultMistakesTab({ due: 0, gamePuzzles: 0 })).toBe('weak');
+    expect(defaultMistakesTab({ due: 0, gamePuzzles: 0 })).toBe('due');
   });
 });
 

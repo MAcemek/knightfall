@@ -5,6 +5,7 @@ import { db } from '../../shared/db.ts';
 import { formatInterval, useReviewSummary } from '../../shared/progress/index.ts';
 import { Button, Icons, PageHeader, Panel, Segmented } from '../../shared/ui.tsx';
 import { GamesTab } from './GamesTab.tsx';
+import { HowItFills } from './HowItFills.tsx';
 import { MISTAKES_TABS, parseMistakesTab, pickMistakesTab, reviewLine, type MistakesTab } from './mistakesLogic.ts';
 import { WeakTab } from './WeakTab.tsx';
 
@@ -24,6 +25,7 @@ function DueTab() {
   const summary = useReviewSummary();
   const due = summary?.due ?? 0;
   const wait = formatInterval(Math.max(60_000, (summary?.nextDueAt ?? Date.now()) - Date.now()));
+  if (summary?.total === 0) return <HowItFills />;
   return (
     <Panel className="animate-rise space-y-4">
       <div className="flex items-baseline justify-between gap-3">

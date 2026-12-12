@@ -51,11 +51,10 @@ export function DailyCard({ runner, date, today, record, practice, finished, chi
     <div className="rounded-2xl border border-ink-700/60 bg-ink-850 p-4 shadow-xl shadow-black/20">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">{isToday ? 'Today' : 'Daily puzzle'}</div>
-          <div className="font-bold">{dayLabel(date)}</div>
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Daily puzzle</div>
+          <div className="font-bold">{isToday ? 'Today’s puzzle' : dayLabel(date)}</div>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {isToday && !record?.solved && <Pill className="bg-ember-500/15 text-ember-300">Today</Pill>}
           {record?.solved && <Pill className="bg-good-500/15 text-good-400">✓ Solved{record.clean ? ' · first try' : ''}</Pill>}
           {!record?.solved && record?.solvedLate && <Pill className="bg-sky-400/15 text-sky-400">✓ Solved late</Pill>}
           {late && !record?.solved && <Pill className="bg-sky-400/15 text-sky-400">Played late</Pill>}

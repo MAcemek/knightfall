@@ -58,16 +58,16 @@ describe('phoneTabIndex', () => {
     expect(phoneTabIndex('/battle')).toBe(3);
   });
 
-  it('puts Train, Daily, Rush and Custom under More', () => {
-    for (const p of ['/daily', '/daily/2026-11-20', '/rush', '/rush/play/3min', '/custom', '/train', '/train/woodpecker/abc', '/train/mistakes']) {
+  it('puts Train, Daily, Rush, Custom, Coach, Stats and Settings under More', () => {
+    for (const p of ['/daily', '/daily/2026-11-20', '/rush', '/rush/play/3min', '/custom', '/train', '/train/woodpecker/abc', '/train/mistakes', '/coach', '/coach/abc', '/stats', '/stats/x', '/settings', '/settings/backup']) {
       expect(phoneTabIndex(p)).toBe(4);
     }
   });
 
-  it('has no tab for top-bar pages or shared prefixes', () => {
-    expect(phoneTabIndex('/coach')).toBe(-1);
-    expect(phoneTabIndex('/stats')).toBe(-1);
-    expect(phoneTabIndex('/settings')).toBe(-1);
+  it('has no tab for Play or shared prefixes', () => {
+    expect(phoneTabIndex('/play')).toBe(-1);
+    expect(phoneTabIndex('/coachx')).toBe(-1);
+    expect(phoneTabIndex('/settingsx')).toBe(-1);
     expect(phoneTabIndex('/dailyx')).toBe(-1);
   });
 });

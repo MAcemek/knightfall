@@ -823,7 +823,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         )}
         {report && mode === 'summary' && keyList.length > 0 && (
           <Button size="sm" variant="secondary" className="whitespace-nowrap lg:hidden" onClick={startKeyMoments} aria-label={`Key moments, ${keyList.length} in this game`}>
-            Key moments
+            <span className="hidden max-[359px]:inline">{Icons.target('h-4 w-4')}</span>
+            <span className="max-[359px]:hidden">Key moments</span>
             <span className="rounded-full bg-ink-900/70 px-1.5 text-xs tabular-nums text-ink-200">{keyList.length}</span>
           </Button>
         )}

@@ -104,19 +104,19 @@ export function PuzzleList() {
         subtitle={hasAny ? `${puzzles.length} puzzle${puzzles.length === 1 ? '' : 's'} · ${totals.solves}/${totals.plays} solved` : 'Create, play and share your own tactics'}
         icon={Icons.pencil('h-6 w-6')}
         right={
+          hasAny ? (
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="ghost" onClick={() => fileInput.current?.click()} title="Import puzzles from a JSON file">
               <UploadIcon /> Import
             </Button>
-            {hasAny && (
-              <Button size="sm" variant="ghost" onClick={() => void onExport()} title="Download all puzzles as JSON">
-                <DownloadIcon /> Export all
-              </Button>
-            )}
+            <Button size="sm" variant="ghost" onClick={() => void onExport()} title="Download all puzzles as JSON">
+              <DownloadIcon /> Export all
+            </Button>
             <Button size="sm" variant="primary" onClick={() => navigate('/custom/new')}>
               <span className="text-lg leading-none">+</span> New puzzle
             </Button>
           </div>
+          ) : undefined
         }
       />
       <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onImport(e.target.files?.[0])} />

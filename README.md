@@ -2,8 +2,6 @@
   <img src="docs/screenshots/hero.png" alt="Knightfall: a free chess trainer with puzzles, live battles and game review, on desktop and phone" width="100%">
 </p>
 
-<h1 align="center">Knightfall</h1>
-
 <p align="center">
   <b>Free chess training that feels like a game.</b><br>
   Rated puzzles, live puzzle battles with your whole club, and a Stockfish review that turns your own blunders into puzzles.

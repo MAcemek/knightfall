@@ -1,16 +1,72 @@
-# Knightfall
+<p align="center">
+  <img src="docs/screenshots/hero.png" alt="Knightfall: a free chess trainer with puzzles, live battles and game review, on desktop and phone" width="100%">
+</p>
 
-A fast, satisfying chess trainer: rated puzzles with streaks, a daily puzzle, a timed rush mode,
-real-time head-to-head puzzle battles, a custom puzzle editor with shareable links, and a Stockfish
-game review for your own Lichess and chess.com games.
+<h1 align="center">Knightfall</h1>
 
-> Knightfall is an independent open project. It is inspired by the general mechanics of popular puzzle
-> trainers but uses its own name, design, sounds and code. Puzzles come from the
-> [Lichess puzzle database](https://database.lichess.org/#puzzles), released under CC0.
+<p align="center">
+  <b>Free chess training that feels like a game.</b><br>
+  Rated puzzles, live puzzle battles with your whole club, and a Stockfish review that turns your own blunders into puzzles.
+</p>
 
-## Modes
+<p align="center">
+  <a href="https://knightfall-flame.vercel.app"><img alt="Play now" src="https://img.shields.io/badge/play_now-knightfall--flame.vercel.app-f97316?style=for-the-badge"></a>
+  <a href="https://github.com/MAcemek/knightfall/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/MAcemek/knightfall/ci.yml?branch=main&style=for-the-badge&label=tests"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-22c55e?style=for-the-badge"></a>
+</p>
 
-On phones the bottom bar has Home, Puzzles, Review, Battle and More (Train, Daily, Rush, Custom, Coach, Stats, Settings). Home shows new players a quick start and a short guided tour of the app (it can be taken again from Settings), and returning players today's goal ring, the Daily, a code box for battles and their stats.
+<p align="center">
+  No account &nbsp;·&nbsp; No ads &nbsp;·&nbsp; Nothing to pay &nbsp;·&nbsp; Works offline &nbsp;·&nbsp; Installs on your phone
+</p>
+
+---
+
+## Why Knightfall
+
+- **Race your whole club.** Open a room, share a 6-character code, and up to 30 players race through the same puzzles
+  at once with a live ranking. Or challenge one friend by code, best of 3.
+- **Your mistakes come back.** Paste a Lichess or chess.com game (or just your username). Stockfish runs right in your
+  browser, labels every move from brilliant to blunder, and turns your errors into puzzles you replay until they stick.
+- **Ratings that mean something.** Glicko-2 rated puzzles from the Lichess database, a daily puzzle, Rush, theme
+  training, openings, endgames against a perfect tablebase defence, and a 12-week coach plan.
+- **Yours, not ours.** Everything is saved in your browser. No sign-up, no tracking, and a one-tap backup or move to a
+  new phone.
+
+## A look inside
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/battle-desktop.png" alt="A live Puzzle Battle between two players"></td>
+    <td width="50%"><img src="docs/screenshots/review-move-desktop.png" alt="Game Review showing a move label, coach note and eval graph"></td>
+  </tr>
+  <tr>
+    <td><b>Puzzle Battle.</b> Same puzzles, same clock, 3 strikes. Rated 1v1, friend challenges, and club rooms.</td>
+    <td><b>Game Review.</b> Accuracy, move labels, an eval graph, plain-English explanations and Key moments.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/puzzle-desktop.png" alt="A rated puzzle in progress"></td>
+    <td><img src="docs/screenshots/review-summary-desktop.png" alt="Game Review summary with accuracy for both players"></td>
+  </tr>
+  <tr>
+    <td><b>Rated puzzles.</b> Picked near your rating, with hints, streaks and "Why was that wrong?" after a miss.</td>
+    <td><b>Game summary.</b> What went well, the turning points, and one thing to practise.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/screenshots/phones.png" alt="Knightfall on a phone: puzzles, game review, battle and My mistakes" width="100%">
+</p>
+
+<p align="center"><i>Built for phones first: the board runs edge to edge, and it installs like an app.</i></p>
+
+## Every mode
+
+On phones the bottom bar has Home, Puzzles, Review, Battle and More (Train, Daily, Rush, Custom, Coach, Stats, Settings).
+Home shows new players a quick start and a short guided tour (it can be taken again from Settings), and returning
+players today's goal ring, the Daily, a code box for battles and their stats.
+
+<details>
+<summary><b>Show the full list of modes</b></summary>
 
 | Mode | Route | What it is |
 | --- | --- | --- |
@@ -28,9 +84,18 @@ On phones the bottom bar has Home, Puzzles, Review, Battle and More (Train, Dail
 | **Stats** | `/stats` | Rating chart, theme strengths, activity heatmap and achievements |
 | **Settings** | `/settings` | Board theme, coordinates, sound and volume, vibration on right and wrong moves (Android), a daily puzzle goal shown on Home, animation speed, auto-next, and **Backup**: save all progress to a file and restore it here or on another device, or **move it to another device** with a one-time 12-character code (Send on the old device, Receive on the new one, also inside an iPhone home-screen app; the new device keeps its own friend code). Replacing progress first saves a backup of this device unless it has no progress yet, a reminder appears after 14 days without a backup, and the app asks the browser to keep its storage. **Report a problem** puts the app version, device, browser and connection state in a note the player sends through their own share sheet or clipboard; the app sends nothing itself |
 
+</details>
+
 All progress is stored locally in your browser (IndexedDB). There are no accounts, so keep a backup file
 (Settings, then Backup). Restoring replaces everything on that device; the file never contains your friend code or its
 secret token.
+
+## Tech
+
+React 19, TypeScript, Vite and Tailwind 4 on the front end; Stockfish 17 compiled to WebAssembly in a worker pool; a
+small Node WebSocket server for live battles with an authoritative clock; Dexie (IndexedDB) for storage; a PWA
+service worker for offline play. More than 1,650 unit tests (Vitest) and Playwright end-to-end tests that play real
+battles between an Android phone and an iPhone.
 
 ## Quick start
 
@@ -51,7 +116,8 @@ npm run engine:deep  # fetch the full Stockfish 17 build (~79 MB, not committed)
 
 `npm test` runs every unit test; `npm run typecheck` and `npm run build` check everything. `npm run e2e` plays real
 battles, a club race and a club assignment in Google Chrome and in WebKit (Safari's engine, at iPhone size), including
-an Android phone against an iPhone, against its own test server (about 8 minutes; run
+an Android phone against an iPhone, against its own test server. It also checks My mistakes, Key moments and the
+install prompt on Android and iPhone (about 10 minutes; run
 `npx -w @knightfall/web playwright install webkit` once first).
 
 ## Deploy
@@ -84,7 +150,7 @@ apps/web          Vite + React + Tailwind client
                   pool, cloud evals), importers (Lichess, chess.com), settings, progress
   src/features    one folder per mode: puzzles, train, daily, rush, battle, custom, analysis, play, woodpecker,
                   blundercheck, coach, stats, settings, home
-  e2e             Playwright battle tests (npm run e2e)
+  e2e             Playwright tests: battles, club races, My mistakes, Key moments, install prompt (npm run e2e)
 apps/server       Node HTTP + ws server: battle matchmaking, rooms, authoritative clock; chess.com game lookup
 scripts           build-puzzles, build-openings, fetch-engine, fit-rating, build-vercel
 ```
@@ -117,6 +183,9 @@ Knightfall talks only to public endpoints and never sends credentials:
   The connection shares your display name and battle rating with that server, plus a random friend code and token. In a friend battle your friend code is shared with your opponent so they can re-challenge you.
 
 ## Credits
+
+Knightfall is an independent open project. It is inspired by the general mechanics of popular puzzle trainers but uses
+its own name, design, sounds and code.
 
 - Puzzles: Lichess puzzle database (CC0).
 - Piece set: "cburnett" by Colin M.L. Burnett (CC BY-SA 3.0 / GPL), via Lichess.

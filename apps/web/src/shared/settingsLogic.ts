@@ -38,6 +38,8 @@ export interface Settings {
   vibration: boolean;
   /** Daily puzzle goal shown on Home; 0 = off. */
   dailyGoal: DailyGoal;
+  /** Bot games: hold each move until checks, captures and threats are ticked. */
+  blunderCheck: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   selfReview: 'off',
   vibration: true,
   dailyGoal: 10,
+  blunderCheck: true,
 };
 
 export interface BoardTheme {
@@ -100,6 +103,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     selfReview: SELF_REVIEW_MODES.some((m) => m.id === r.selfReview) ? (r.selfReview as SelfReviewMode) : d.selfReview,
     vibration: typeof r.vibration === 'boolean' ? r.vibration : d.vibration,
     dailyGoal: DAILY_GOALS.some((g) => g === r.dailyGoal) ? (r.dailyGoal as DailyGoal) : d.dailyGoal,
+    blunderCheck: typeof r.blunderCheck === 'boolean' ? r.blunderCheck : d.blunderCheck,
   };
 }
 

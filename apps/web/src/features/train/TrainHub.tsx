@@ -98,7 +98,8 @@ export function TrainHub() {
           text={todo ? `${todo} to do · set puzzles for your club` : 'Set puzzles for your club and see how everyone did.'}
           onOpen={() => navigate('/train/assignments')}
         />
-        <HubCard icon={Icons.clock} title="Bot games" text="Slow training games with a blunder check before every move." onOpen={() => navigate('/play')} />
+        <HubCard icon={Icons.clock} title="Bot games" text="Slow training games against the engine, with an optional blunder check before every move." onOpen={() => navigate('/play')} />
+        <HubCard icon={Icons.swords} title="Over the board" text="Two players, one phone or tablet. With or without a clock." onOpen={() => navigate('/otb')} />
       </div>
 
       <div className="animate-rise" style={{ animationDelay: '60ms' }}>

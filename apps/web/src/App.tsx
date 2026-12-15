@@ -29,6 +29,7 @@ const Custom = lazy(() => import('./features/custom/Page.tsx'));
 const Analysis = lazy(() => import('./features/analysis/Page.tsx'));
 const AnalysisInsights = lazy(() => import('./features/analysis/insights/Page.tsx'));
 const Play = lazy(() => import('./features/play/Page.tsx'));
+const Otb = lazy(() => import('./features/otb/Page.tsx'));
 const Coach = lazy(() => import('./features/coach/Page.tsx'));
 const Stats = lazy(() => import('./features/stats/Page.tsx'));
 const Settings = lazy(() => import('./features/settings/Page.tsx'));
@@ -203,6 +204,7 @@ export function App() {
               <Route path="/analysis/insights" element={<AnalysisInsights />} />
               <Route path="/analysis/*" element={<Analysis />} />
               <Route path="/play/*" element={<Play />} />
+              <Route path="/otb" element={<Otb />} />
               <Route path="/coach/*" element={<Coach />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/settings" element={<Settings />} />

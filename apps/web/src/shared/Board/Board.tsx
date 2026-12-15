@@ -67,6 +67,8 @@ export interface BoardProps {
   sweepKey?: number;
   /** Rank/file labels. Leave undefined to follow the user's setting. */
   showCoords?: boolean;
+  /** Draw this colour's pieces upside down, for the player across the table (over the board, face to face). */
+  upsideDown?: 'w' | 'b';
   className?: string;
   children?: ReactNode;
 }
@@ -184,6 +186,7 @@ export function Board({
   shakeKey = 0,
   sweepKey = 0,
   showCoords,
+  upsideDown,
   className = '',
   children,
 }: BoardProps) {
@@ -612,7 +615,7 @@ export function Board({
           const { col, row } = squareToXY(g.sq, orientation);
           return (
             <div key={`ghost-${g.id}`} className="pointer-events-none absolute left-0 top-0 z-[15] h-[12.5%] w-[12.5%]" style={{ transform: `translate(${col * 100}%, ${row * 100}%)` }}>
-              <img src={pieceUrl(g.code)} alt="" draggable={false} className="h-full w-full animate-capture-out" onAnimationEnd={clearGhost} />
+              <img src={pieceUrl(g.code)} alt="" draggable={false} className={`h-full w-full animate-capture-out ${g.code[0] === upsideDown ? 'rotate-180' : ''}`} onAnimationEnd={clearGhost} />
             </div>
           );
         })()}
@@ -631,6 +634,7 @@ export function Board({
               dragging={dragging}
               snap={snapId === p.id}
               enter={p.isNew ? 'new' : cur.fresh ? 'fresh' : null}
+              upsideDown={p.code[0] === upsideDown}
               register={registerPiece}
             />
           );
@@ -677,6 +681,7 @@ export function Board({
         {promo && (
           <PromotionPicker
             color={color}
+            upsideDown={color === upsideDown}
             square={promo.to}
             orientation={orientation}
             onPick={(p) => {
@@ -758,7 +763,7 @@ const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selecte
 });
 
 /** One piece. Memoised so a move re-renders only the piece(s) whose transform changed. */
-const PieceView = memo(function PieceView({ id, code, transform, dragging, snap, enter, register }: {
+const PieceView = memo(function PieceView({ id, code, transform, dragging, snap, enter, upsideDown, register }: {
   id: number;
   code: PieceCode;
   transform: string;
@@ -766,6 +771,8 @@ const PieceView = memo(function PieceView({ id, code, transform, dragging, snap,
   snap: boolean;
   /** Entrance animation: 'new' = appeared mid-game (promotion / take-back), 'fresh' = position just dealt. */
   enter: 'new' | 'fresh' | null;
+  /** Turned round for the player across the table. `rotate` is its own CSS property, so the slide and the landing squash (both `transform`) leave it alone. */
+  upsideDown: boolean;
   register: (id: number, el: HTMLDivElement | null) => void;
 }) {
   const ref = useCallback((el: HTMLDivElement | null) => register(id, el), [id, register]);
@@ -775,7 +782,7 @@ const PieceView = memo(function PieceView({ id, code, transform, dragging, snap,
       className={`kf-piece pointer-events-none absolute left-0 top-0 z-20 h-[12.5%] w-[12.5%] ${dragging ? 'dragging' : ''} ${snap ? 'snap' : ''}`}
       style={{ transform }}
     >
-      <img src={pieceUrl(code)} alt={code} draggable={false} className={`h-full w-full ${enter === 'new' ? 'animate-piece-in' : enter === 'fresh' ? 'animate-piece-fresh' : ''}`} />
+      <img src={pieceUrl(code)} alt={code} draggable={false} className={`h-full w-full ${enter === 'new' ? 'animate-piece-in' : enter === 'fresh' ? 'animate-piece-fresh' : ''} ${upsideDown ? 'rotate-180' : ''}`} />
     </div>
   );
 });
@@ -831,8 +838,9 @@ function ArrowLayer({ arrows, orientation }: { arrows: BoardArrow[]; orientation
   );
 }
 
-function PromotionPicker({ color, square, orientation, onPick, onCancel }: {
+function PromotionPicker({ color, upsideDown, square, orientation, onPick, onCancel }: {
   color: 'w' | 'b';
+  upsideDown: boolean;
   square: string;
   orientation: 'white' | 'black';
   onPick: (p: 'q' | 'r' | 'b' | 'n') => void;
@@ -854,7 +862,7 @@ function PromotionPicker({ color, square, orientation, onPick, onCancel }: {
               onPick(p);
             }}
           >
-            <img src={pieceUrl(`${color}${p.toUpperCase()}` as PieceCode)} alt={p} className="h-[88%] w-[88%]" draggable={false} />
+            <img src={pieceUrl(`${color}${p.toUpperCase()}` as PieceCode)} alt={p} className={`h-[88%] w-[88%] ${upsideDown ? 'rotate-180' : ''}`} draggable={false} />
           </button>
         );
       })}

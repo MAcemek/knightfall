@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom';
 import { db } from '../../shared/db.ts';
 import { deleteGame } from '../../shared/analysis/index.ts';
 import { userSide } from '../../shared/analysis/side.ts';
-import { Button, EmptyState, Icons, PageHeader, Panel, Pill, Segmented } from '../../shared/ui.tsx';
+import { setSetting, useSettings } from '../../shared/settings.ts';
+import { Button, EmptyState, Icons, PageHeader, Panel, Pill, Segmented, Switch } from '../../shared/ui.tsx';
 import {
   BOT_MAX, BOT_MIN, defaultElo, formatClock, latestRapidRating, levelLabel, pastGameRow, resolveColor, snapElo, TIME_CONTROLS,
   type ColorChoice,
@@ -89,6 +90,7 @@ export function Lobby({ api }: { api: BotGameApi }) {
   const elo = picked ?? suggested;
   const tc = TIME_CONTROLS.find((t) => t.id === tcId) ?? TIME_CONTROLS[0];
   const saved = api.saved;
+  const { blunderCheck } = useSettings();
 
   const setLevel = (v: number) => {
     setPicked(snapElo(v));
@@ -104,7 +106,7 @@ export function Lobby({ api }: { api: BotGameApi }) {
     <div className="mx-auto max-w-3xl">
       <PageHeader
         title="Play the bot"
-        subtitle="Slow games where you check every move before it is played"
+        subtitle="Slow training games against the engine"
         icon={Icons.swords('h-6 w-6')}
         right={
           <Link to="/train" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
@@ -112,6 +114,13 @@ export function Lobby({ api }: { api: BotGameApi }) {
           </Link>
         }
       />
+
+      <Link
+        to="/otb"
+        className="-mt-2 mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+      >
+        Play a friend on this device
+      </Link>
 
       {saved && (
         <Panel className="mb-4 animate-rise">
@@ -189,13 +198,21 @@ export function Lobby({ api }: { api: BotGameApi }) {
           <Segmented label="Your colour" options={COLORS} value={color} onChange={setColor} />
         </div>
 
+        <Switch
+          checked={blunderCheck}
+          onChange={(v) => setSetting('blunderCheck', v)}
+          label="Blunder check"
+          hint="Tick checks, captures and threats before each move is played"
+        />
+
         <Button variant="primary" size="lg" className="w-full" onClick={start}>
           Start
         </Button>
 
         <p className="text-sm text-ink-400">
-          Before each move is played you tick three boxes: the checks they have, the pieces they can take and what they threaten next. No
-          evaluation is shown during the game. When it ends you can review it with the engine.
+          {blunderCheck
+            ? 'Before each move is played you tick three boxes: the checks they have, the pieces they can take and what they threaten next. No evaluation is shown during the game. When it ends you can review it with the engine.'
+            : 'The blunder check is off, so your moves are played at once. No evaluation is shown during the game. When it ends you can review it with the engine.'}
         </p>
       </Panel>
 

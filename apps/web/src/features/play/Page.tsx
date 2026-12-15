@@ -4,7 +4,7 @@ import { useBotGame } from './useBotGame.ts';
 
 /**
  * Slow training games against a limited-strength Stockfish, mounted at /play/*.
- * Every move you make is held on the board until you have ticked the blunder check.
+ * With the blunder check on (the default), every move is held until checks, captures and threats are ticked.
  */
 export default function PlayPage() {
   const api = useBotGame();

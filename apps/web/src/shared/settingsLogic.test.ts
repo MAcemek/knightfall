@@ -8,8 +8,8 @@ describe('sanitizeSettings', () => {
     expect(sanitizeSettings([1, 2])).toEqual(DEFAULT_SETTINGS);
   });
   it('keeps valid fields and drops invalid ones', () => {
-    const s = sanitizeSettings({ sound: false, volume: 0.4, boardTheme: 'dusk', animSpeed: 'off', showCoords: false, autoAdvance: true, premoves: false, autoGamePuzzles: false, selfReview: 'all', vibration: false, dailyGoal: 20, extra: 1 });
-    expect(s).toEqual({ sound: false, volume: 0.4, boardTheme: 'dusk', animSpeed: 'off', showCoords: false, autoAdvance: true, premoves: false, autoGamePuzzles: false, selfReview: 'all', vibration: false, dailyGoal: 20 });
+    const s = sanitizeSettings({ sound: false, volume: 0.4, boardTheme: 'dusk', animSpeed: 'off', showCoords: false, autoAdvance: true, premoves: false, autoGamePuzzles: false, selfReview: 'all', vibration: false, dailyGoal: 20, blunderCheck: false, extra: 1 });
+    expect(s).toEqual({ sound: false, volume: 0.4, boardTheme: 'dusk', animSpeed: 'off', showCoords: false, autoAdvance: true, premoves: false, autoGamePuzzles: false, selfReview: 'all', vibration: false, dailyGoal: 20, blunderCheck: false });
     expect(sanitizeSettings({ boardTheme: 'green', animSpeed: 'slow', sound: 'yes' })).toEqual(DEFAULT_SETTINGS);
   });
   it('clamps volume to 0..1', () => {
@@ -71,6 +71,16 @@ describe('vibration and dailyGoal settings', () => {
     expect(sanitizeSettings({ dailyGoal: 7 }).dailyGoal).toBe(10);
     expect(sanitizeSettings({ dailyGoal: '5' }).dailyGoal).toBe(10);
     expect(sanitizeSettings({ dailyGoal: null }).dailyGoal).toBe(10);
+  });
+});
+
+describe('sanitizeSettings blunderCheck', () => {
+  it('defaults to on, keeps false, and ignores non-booleans', () => {
+    expect(sanitizeSettings({}).blunderCheck).toBe(true);
+    expect(sanitizeSettings({ blunderCheck: false }).blunderCheck).toBe(false);
+    expect(sanitizeSettings({ blunderCheck: true }).blunderCheck).toBe(true);
+    expect(sanitizeSettings({ blunderCheck: 'no' }).blunderCheck).toBe(true);
+    expect(sanitizeSettings({ blunderCheck: 0 }).blunderCheck).toBe(true);
   });
 });
 

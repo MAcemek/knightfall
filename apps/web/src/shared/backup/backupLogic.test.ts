@@ -35,6 +35,7 @@ function rows(): Record<TableName, unknown[]> {
       { key: 'battleCode', value: 'ABCD' },
       { key: 'battleToken', value: 'secret' },
       { key: 'botGame', value: { id: 'b1' } },
+      { key: 'otbGame', value: { id: 'o1' } },
       { key: 'coachPlan', value: { startDate: '2026-11-24' } },
       { key: 'coachActivity', value: { games: [] } },
       { key: 'blunderCheck', value: { days: {} } },

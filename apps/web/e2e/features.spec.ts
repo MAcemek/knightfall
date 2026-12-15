@@ -167,3 +167,28 @@ test.describe('install prompt', () => {
     await expect(page.getByRole('dialog', { name: 'Add Knightfall to your home screen' })).toHaveCount(0);
   });
 });
+
+test("Over the board: two players play fool's mate on one device", async ({ page }) => {
+  await returningPlayer(page);
+  await page.goto('/otb');
+  await expect(page.getByRole('heading', { name: 'Over the board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+
+  // Tap the two squares of each move, at their position right now (the board turns after every move).
+  const tap = async (sq: string) => {
+    const box = await page.locator(`[data-square="${sq}"]`).boundingBox();
+    if (!box) throw new Error(`Square ${sq} is not on the page`);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+  for (const [i, uci] of moves.entries()) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await tap(uci.slice(0, 2));
+    await tap(uci.slice(2, 4));
+    await expect(page.getByRole('list', { name: 'Moves' }).getByRole('listitem').filter({ hasText: /\d\./ })).toHaveCount(Math.ceil((i + 1) / 2));
+  }
+
+  await expect(page.getByText('Black won by checkmate').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Review it' }).click();
+  await expect(page).toHaveURL(/\/analysis\//);
+});

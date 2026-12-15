@@ -7,6 +7,7 @@ import { isAbortError } from '../../shared/engine/pool.ts';
 import { workerTransport } from '../../shared/engine/uci.ts';
 import { playMoveSound } from '../../shared/PuzzlePlayer/index.ts';
 import { getPlayerName } from '../../shared/profile.ts';
+import { getSettings, setSetting } from '../../shared/settings.ts';
 import {
   allTicked, applyMove, botMoveContext, botSide, clockNow, flagged, latestRapidRating, NO_TICKS, pause, previewMove, recordCheck, resign,
   resume, sanitizeBotGame, START_FEN, startGame, thinkMs, timeOut, toggleTick, toSaved, toStoredGame, turnOf,
@@ -348,9 +349,14 @@ export function useBotGame() {
       const p = previewMove(g, uci);
       if (!p) return;
       playMoveSound(p.move);
+      if (!getSettings().blunderCheck) {
+        const r = applyMove(g, p.move.lan, Date.now());
+        if (r.kind === 'moved' || r.kind === 'flagged') commit(r.state);
+        return;
+      }
       setHeld({ uci: p.move.lan, san: p.move.san, ply: g.moves.length, ticks: NO_TICKS });
     },
-    [setHeld],
+    [setHeld, commit],
   );
 
   const toggle = useCallback(
@@ -369,6 +375,17 @@ export function useBotGame() {
     const r = applyMove(g, h.uci, Date.now());
     if (r.kind === 'moved') commit(recordCheck(r.state, 'shown'));
     else if (r.kind === 'flagged') commit(r.state);
+  }, [commit, setHeld]);
+
+  /** Turn the blunder check off for good and play the held move, if there is one, without the ticks. */
+  const playHeldNow = useCallback(() => {
+    setSetting('blunderCheck', false);
+    const h = heldRef.current;
+    const g = gameRef.current;
+    if (!h || !g) return;
+    setHeld(null);
+    const r = applyMove(g, h.uci, Date.now());
+    if (r.kind === 'moved' || r.kind === 'flagged') commit(r.state);
   }, [commit, setHeld]);
 
   const takeBack = useCallback(() => {
@@ -408,6 +425,7 @@ export function useBotGame() {
     makeMove,
     toggle,
     confirm,
+    playHeldNow,
     takeBack,
     resignNow,
   };

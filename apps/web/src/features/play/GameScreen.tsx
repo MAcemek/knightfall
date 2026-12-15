@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Board } from '../../shared/Board/index.ts';
 import { getPlayerName } from '../../shared/profile.ts';
+import { setSetting, useSettings } from '../../shared/settings.ts';
 import { Button, GameLayout, Icons, Panel } from '../../shared/ui.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
 import {
@@ -102,6 +103,7 @@ export function GameScreen({ api }: { api: BotGameApi }) {
   const navigate = useNavigate();
   const playerName = usePlayerName();
   const [flipped, setFlipped] = useState(false);
+  const { blunderCheck } = useSettings();
 
   const over = game.status === 'over';
   const turn = turnOf(game);
@@ -186,13 +188,24 @@ export function GameScreen({ api }: { api: BotGameApi }) {
       </div>
     );
   } else if (held) {
-    actions = <CheckPanel san={held.san} ticks={held.ticks} onToggle={api.toggle} onPlay={api.confirm} onTakeBack={api.takeBack} />;
+    actions = <CheckPanel san={held.san} ticks={held.ticks} onToggle={api.toggle} onPlay={api.confirm} onTakeBack={api.takeBack} onTurnOff={api.playHeldNow} />;
   } else {
     actions = (
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <Button size="sm" variant="ghost" onClick={() => setFlipped((f) => !f)} aria-label="Flip the board">
           {Icons.flip('h-4 w-4')}
           Flip
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-pressed={blunderCheck}
+          aria-label="Blunder check"
+          className="gap-1.5 whitespace-nowrap px-1.5"
+          onClick={() => setSetting('blunderCheck', !blunderCheck)}
+        >
+          {Icons.lock('h-4 w-4')}
+          <span className="max-[359px]:hidden">{blunderCheck ? 'Check on' : 'Check off'}</span>
         </Button>
         <Button
           size="sm"
@@ -220,7 +233,7 @@ export function GameScreen({ api }: { api: BotGameApi }) {
             : 'Paused';
 
   // While the blunder check shows, the panel needs room on a phone: the board gets a smaller cap.
-  const cap = held ? 'max(11rem,calc(100dvh - 27rem))' : 'max(16rem,calc(100dvh - 19rem))';
+  const cap = held ? 'max(11rem,calc(100dvh - 28.5rem))' : 'max(16rem,calc(100dvh - 19rem))';
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -253,6 +266,7 @@ export function GameScreen({ api }: { api: BotGameApi }) {
               <p className="text-sm text-ink-400">
                 Level {levelLabel(game.elo)}, {Math.round(game.base / 60000)} + {Math.round(game.inc / 1000)}
               </p>
+              {!blunderCheck && <p className="mt-0.5 text-xs text-ink-500">Blunder check off: moves are played at once.</p>}
             </div>
             <p role="status" aria-live="polite" className="text-sm font-semibold text-ink-200">
               {turnText}

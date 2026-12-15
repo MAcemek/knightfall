@@ -61,9 +61,9 @@ export const BACKUP_TABLES: readonly TableName[] = [
 /**
  * kv keys that belong to this device only: never written to a backup and never taken from one.
  * battleToken is a secret that proves ownership of the friend code; a restored ratedPending could be settled as a miss;
- * botGame is a game in progress with running clocks; lastBackupAt is when a backup file was last saved FROM this device.
+ * botGame and otbGame are games in progress with running clocks; lastBackupAt is when a backup file was last saved FROM this device.
  */
-export const DEVICE_KEYS: readonly string[] = ['battleCode', 'battleToken', 'ratedPending', 'botGame', 'lastBackupAt'];
+export const DEVICE_KEYS: readonly string[] = ['battleCode', 'battleToken', 'ratedPending', 'botGame', 'otbGame', 'lastBackupAt'];
 
 export interface BackupFile {
   format: string;

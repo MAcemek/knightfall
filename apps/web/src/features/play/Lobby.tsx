@@ -116,7 +116,7 @@ export function Lobby({ api }: { api: BotGameApi }) {
       />
 
       <Link
-        to="/otb"
+        to="/legacy/otb"
         className="-mt-2 mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
       >
         Play a friend on this device

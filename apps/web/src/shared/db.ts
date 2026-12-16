@@ -360,8 +360,14 @@ export const KEYS = {
   coachLibrary: 'coachLibrary',
   /** The bot game being played (features/play). Belongs to this device. */
   botGame: 'botGame',
-  /** The over-the-board game being played (features/otb). Belongs to this device. */
+  /** The over-the-board game being played (legacy/otb). Belongs to this device. */
   otbGame: 'otbGame',
+  /** The computer game being played (legacy/ai). Belongs to this device. */
+  legacyAiGame: 'legacyAiGame',
+  /** Setup choices of the computer games (legacy/ai). Belongs to this device. */
+  legacyAiPrefs: 'legacyAiPrefs',
+  /** Setup choices of the over-the-board games (legacy/otb). Belongs to this device. */
+  legacyOtbPrefs: 'legacyOtbPrefs',
   /** ISO time a backup file was last saved from this device (shared/backup). Device-only: never in a backup. */
   lastBackupAt: 'lastBackupAt',
   /** This person's id on club assignment results (string, features/assignments). Not a device key: it survives a restore so a resent result replaces the old one. */

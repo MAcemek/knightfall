@@ -3,15 +3,21 @@ import { parsePgnGame } from '@knightfall/core';
 import { getKV, KEYS, setKV } from '../../shared/db.ts';
 import { saveGames } from '../../shared/analysis/index.ts';
 import { gameFromPgn } from '../../shared/importers/index.ts';
-import { playMoveSound } from '../../shared/PuzzlePlayer/index.ts';
+import { sfx } from '../../shared/fx/sound.ts';
+import type { ClockSpec } from '../clocks/clockLogic.ts';
+import type { VariantKey } from '../rules/index.ts';
 import {
-  applyOtbMove, drawOtb, flaggedOtb, otbPgn, pauseOtb, resignOtb, resumeOtb, sanitizeOtbGame, startOtb, takeBackOtb, timeOutOtb, toSavedOtb,
-  type OtbClock, type OtbGame, type Side,
+  applyOtbMove, drawOtb, flaggedOtb, otbPgn, otbTimeToFlag, pauseOtb, resignOtb, resumeOtb, sanitizeOtbGame, startOtb, takeBackOtb, timeOutOtb,
+  toSavedOtb, uciFromBoard,
+  type OtbGame, type OtbNames, type Side,
 } from './otbLogic.ts';
+import { defaultPrefs, sanitizeOtbPrefs, type OtbPrefs } from './otbSetup.ts';
 
 export interface NewOtbOptions {
-  clock: OtbClock | null;
+  variant: VariantKey;
+  clock: ClockSpec | null;
   flip: boolean;
+  names: OtbNames;
 }
 
 const SAVE_EVERY_MS = 5000;
@@ -25,6 +31,7 @@ const TICK_MS = 200;
 export function useOtbGame() {
   const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState<OtbGame | null>(null);
+  const [prefs, setPrefs] = useState<OtbPrefs>(() => defaultPrefs());
   const [game, setGame] = useState<OtbGame | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -67,10 +74,11 @@ export function useOtbGame() {
 
   useEffect(() => {
     let cancelled = false;
-    void getKV<unknown>(KEYS.otbGame, null)
-      .then((raw) => {
+    void Promise.all([getKV<unknown>(KEYS.otbGame, null), getKV<unknown>(KEYS.legacyOtbPrefs, null)])
+      .then(([raw, rawPrefs]) => {
         if (cancelled) return;
         setSaved(sanitizeOtbGame(raw));
+        setPrefs(sanitizeOtbPrefs(rawPrefs));
         setLoaded(true);
       })
       .catch(() => {
@@ -86,6 +94,8 @@ export function useOtbGame() {
   const status = game?.status ?? null;
   const gameId = game?.id ?? null;
   const timed = !!game?.clock;
+  const turnStartedAt = game?.turnStartedAt ?? null;
+  const plies = game?.moves.length ?? 0;
   useEffect(() => {
     if (status !== 'playing' || !timed) return;
     const tick = () => {
@@ -94,12 +104,19 @@ export function useOtbGame() {
       const g = gameRef.current;
       if (!g) return;
       const side = flaggedOtb(g, t);
-      if (side) commit(timeOutOtb(g, side));
+      if (side) commit(timeOutOtb(g, side, t));
     };
     tick();
     const id = setInterval(tick, TICK_MS);
-    return () => clearInterval(id);
-  }, [status, timed, gameId, commit]);
+    // The interval only redraws; this timer fires the moment the running clock reaches zero.
+    const g = gameRef.current;
+    const left = g ? otbTimeToFlag(g, Date.now()) : null;
+    const flagTimer = left !== null && Number.isFinite(left) ? setTimeout(tick, left + 1) : null;
+    return () => {
+      clearInterval(id);
+      if (flagTimer !== null) clearTimeout(flagTimer);
+    };
+  }, [status, timed, gameId, turnStartedAt, plies, commit]);
 
   /* ---------- saving while playing ---------- */
 
@@ -189,17 +206,39 @@ export function useOtbGame() {
     clearSaved();
   }, [clearSaved]);
 
+  /** Play a move in its stored form (a drop is "N@e4"). */
   const move = useCallback(
     (uci: string) => {
       const g = gameRef.current;
       if (!g || g.status !== 'playing') return;
       const r = applyOtbMove(g, uci, Date.now());
       if (r.kind === 'illegal') return;
-      if (r.kind === 'moved') playMoveSound(r.move);
+      if (r.kind === 'moved') {
+        if (r.san.startsWith('O-O')) sfx.castle();
+        else if (r.san.includes('=')) sfx.promote();
+        else if (r.san.includes('+') || r.san.includes('#')) sfx.check();
+        else if (r.capture) sfx.capture();
+        else sfx.move();
+      }
       commit(r.state);
     },
     [commit],
   );
+
+  /** Play a move as the board reports it (from, to, promotion letter). */
+  const boardMove = useCallback(
+    (boardUci: string) => {
+      const g = gameRef.current;
+      const uci = g ? uciFromBoard(g, boardUci) : null;
+      if (uci) move(uci);
+    },
+    [move],
+  );
+
+  const savePrefs = useCallback((p: OtbPrefs) => {
+    setPrefs(p);
+    void setKV(KEYS.legacyOtbPrefs, p).catch(() => undefined);
+  }, []);
 
   const takeBack = useCallback(() => {
     const g = gameRef.current;
@@ -252,7 +291,7 @@ export function useOtbGame() {
     return stored.key;
   }, [pgn]);
 
-  return { loaded, saved, game, now, start, continueSaved, discardSaved, move, takeBack, pause, resume, resign, draw, leave, pgn, review };
+  return { loaded, saved, prefs, savePrefs, game, now, start, continueSaved, discardSaved, move, boardMove, takeBack, pause, resume, resign, draw, leave, pgn, review };
 }
 
 export type OtbGameApi = ReturnType<typeof useOtbGame>;

@@ -54,6 +54,28 @@ describe('BotEngine', () => {
     ]);
   });
 
+  it('sends exact options instead of an Elo, and a depth limit and startpos when asked', async () => {
+    const f = fake();
+    const bot = new BotEngine(f.transport, [
+      ['Skill Level', '3'],
+      ['UCI_Variant', 'atomic'],
+    ]);
+    const move = bot.bestMove('startpos', ['e2e4'], { moveTimeMs: 625, depth: 5 });
+    await tick();
+    await tick();
+    expect(f.posted).toEqual([
+      'uci',
+      'setoption name Skill Level value 3',
+      'setoption name UCI_Variant value atomic',
+      'ucinewgame',
+      'isready',
+      'position startpos moves e2e4',
+      'go movetime 625 depth 5',
+    ]);
+    f.say('bestmove e7e5');
+    await expect(move).resolves.toBe('e7e5');
+  });
+
   it('clamps the strength it sends', async () => {
     const f = fake();
     await new BotEngine(f.transport, 100).ready();

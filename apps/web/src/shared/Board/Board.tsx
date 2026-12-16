@@ -69,11 +69,22 @@ export interface BoardProps {
   showCoords?: boolean;
   /** Draw this colour's pieces upside down, for the player across the table (over the board, face to face). */
   upsideDown?: 'w' | 'b';
+  /**
+   * Legal moves supplied by the caller, as from-square -> target squares, for chess variants the board's own rules
+   * do not know. When given, the board reads no rules from `fen` (it then only needs the placement and the side to
+   * move), a pawn reaching the last rank opens the promotion picker, and `checkSquare` marks check.
+   */
+  legalDests?: ReadonlyMap<string, readonly string[]>;
+  /** With `legalDests`: the square of the king in check, or null. */
+  checkSquare?: string | null;
+  /** The pieces offered on promotion (default queen, knight, rook, bishop; antichess adds the king). */
+  promotionPieces?: readonly PromoPiece[];
   className?: string;
   children?: ReactNode;
 }
 
-const PROMO: ('q' | 'r' | 'b' | 'n')[] = ['q', 'n', 'r', 'b'];
+type PromoPiece = 'q' | 'r' | 'b' | 'n' | 'k';
+const PROMO: readonly PromoPiece[] = ['q', 'n', 'r', 'b'];
 
 /** Feedback colours per mark kind, as "r g b" triplets. */
 const MARK_RGB: Record<MarkKind, string> = {
@@ -187,6 +198,9 @@ export function Board({
   sweepKey = 0,
   showCoords,
   upsideDown,
+  legalDests,
+  checkSquare: checkSquareProp,
+  promotionPieces = PROMO,
   className = '',
   children,
 }: BoardProps) {
@@ -285,21 +299,38 @@ export function Board({
   }, [sweepKey]);
 
   const chess = useMemo(() => {
+    if (legalDests) return null;
     try {
       return new Chess(fen, { skipValidation: true });
     } catch {
       return null;
     }
-  }, [fen]);
+  }, [fen, legalDests]);
 
   const turn = (fen.split(' ')[1] as 'w' | 'b') ?? 'w';
   const color = movableColor ?? turn;
-  const canMove = interactive && !!chess && color === turn;
+  const canMove = interactive && (!!legalDests || !!chess) && color === turn;
   const premoveMode = !canMove && !!onPremove && !freeMove && settings.premoves;
 
   const legal = useMemo(() => {
     const map = new Map<string, { to: string; promotion: boolean; capture: boolean }[]>();
-    if (!canMove || !chess) return map;
+    if (!canMove) return map;
+    if (legalDests) {
+      const lastRank = color === 'w' ? '8' : '1';
+      const codeAt = (sq: string) => pieces.find((p) => p.sq === sq)?.code;
+      for (const [from, tos] of legalDests) {
+        const pawn = codeAt(from) === `${color}P`;
+        map.set(
+          from,
+          tos.map((to) => {
+            const there = codeAt(to);
+            return { to, promotion: pawn && to[1] === lastRank, capture: !!there && there[0] !== color };
+          }),
+        );
+      }
+      return map;
+    }
+    if (!chess) return map;
     for (const m of chess.moves({ verbose: true })) {
       if (m.color !== color) continue;
       const list = map.get(m.from) ?? [];
@@ -307,14 +338,15 @@ export function Board({
       map.set(m.from, list);
     }
     return map;
-  }, [chess, canMove, color]);
+  }, [chess, canMove, color, legalDests, pieces]);
 
   const checkSquare = useMemo(() => {
+    if (legalDests) return checkSquareProp ?? null;
     if (!chess || !chess.inCheck()) return null;
     const b = chess.board();
     for (const row of b) for (const p of row) if (p && p.type === 'k' && p.color === turn) return p.square;
     return null;
-  }, [chess, turn]);
+  }, [chess, turn, legalDests, checkSquareProp]);
 
   const pieceAt = useCallback((sq: string) => pieces.find((p) => p.sq === sq), [pieces]);
 
@@ -684,6 +716,7 @@ export function Board({
             upsideDown={color === upsideDown}
             square={promo.to}
             orientation={orientation}
+            choices={promotionPieces}
             onPick={(p) => {
               const { from, to } = promo;
               setPromo(null);
@@ -838,19 +871,20 @@ function ArrowLayer({ arrows, orientation }: { arrows: BoardArrow[]; orientation
   );
 }
 
-function PromotionPicker({ color, upsideDown, square, orientation, onPick, onCancel }: {
+function PromotionPicker({ color, upsideDown, square, orientation, choices, onPick, onCancel }: {
   color: 'w' | 'b';
   upsideDown: boolean;
   square: string;
   orientation: 'white' | 'black';
-  onPick: (p: 'q' | 'r' | 'b' | 'n') => void;
+  choices: readonly PromoPiece[];
+  onPick: (p: PromoPiece) => void;
   onCancel: () => void;
 }) {
   const { col, row } = squareToXY(square, orientation);
   const down = row === 0;
   return (
     <div className="absolute inset-0 z-50 animate-fade-in bg-black/40" onPointerDown={(e) => { e.stopPropagation(); onCancel(); }}>
-      {PROMO.map((p, i) => {
+      {choices.map((p, i) => {
         const r = down ? row + i : row - i;
         return (
           <button

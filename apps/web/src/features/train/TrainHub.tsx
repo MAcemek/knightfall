@@ -99,7 +99,7 @@ export function TrainHub() {
           onOpen={() => navigate('/train/assignments')}
         />
         <HubCard icon={Icons.clock} title="Bot games" text="Slow training games against the engine, with an optional blunder check before every move." onOpen={() => navigate('/play')} />
-        <HubCard icon={Icons.swords} title="Over the board" text="Two players, one phone or tablet. With or without a clock." onOpen={() => navigate('/otb')} />
+        <HubCard icon={Icons.swords} title="Play offline" text="The computer at levels 1 to 8, or a friend on this device. Nine variants." onOpen={() => navigate('/legacy')} />
       </div>
 
       <div className="animate-rise" style={{ animationDelay: '60ms' }}>

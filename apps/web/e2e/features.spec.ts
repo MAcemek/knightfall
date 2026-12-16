@@ -168,24 +168,30 @@ test.describe('install prompt', () => {
   });
 });
 
-test("Over the board: two players play fool's mate on one device", async ({ page }) => {
-  await returningPlayer(page);
-  await page.goto('/otb');
-  await expect(page.getByRole('heading', { name: 'Over the board' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start' }).click();
-
-  // Tap the two squares of each move, at their position right now (the board turns after every move).
-  const tap = async (sq: string) => {
+/** Tap the two squares of a move, at their position right now (the board may turn after every move). */
+async function tapMove(page: Page, uci: string): Promise<void> {
+  for (const sq of [uci.slice(0, 2), uci.slice(2, 4)]) {
     const box = await page.locator(`[data-square="${sq}"]`).boundingBox();
     if (!box) throw new Error(`Square ${sq} is not on the page`);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  };
+  }
+}
+
+const moveRows = (page: Page) => page.getByRole('list', { name: 'Moves' }).getByRole('listitem').filter({ hasText: /\d\./ });
+
+test("Over the board: two players play fool's mate on one device", async ({ page }) => {
+  await returningPlayer(page);
+  // The old address still works and lands in Play offline.
+  await page.goto('/otb');
+  await expect(page).toHaveURL(/\/legacy\/otb$/);
+  await expect(page.getByRole('heading', { name: 'Over the board' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start' }).click();
+
   const moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
   await page.evaluate(() => window.scrollTo(0, 0));
   for (const [i, uci] of moves.entries()) {
-    await tap(uci.slice(0, 2));
-    await tap(uci.slice(2, 4));
-    await expect(page.getByRole('list', { name: 'Moves' }).getByRole('listitem').filter({ hasText: /\d\./ })).toHaveCount(Math.ceil((i + 1) / 2));
+    await tapMove(page, uci);
+    await expect(moveRows(page)).toHaveCount(Math.ceil((i + 1) / 2));
     // The move list keeps up with the game without scrolling the page under the players' fingers.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   }
@@ -193,4 +199,35 @@ test("Over the board: two players play fool's mate on one device", async ({ page
   await expect(page.getByText('Black won by checkmate').first()).toBeVisible();
   await page.getByRole('button', { name: 'Review it' }).click();
   await expect(page).toHaveURL(/\/analysis\//);
+});
+
+test('Over the board: a king reaching the centre wins King of the Hill', async ({ page }) => {
+  await returningPlayer(page);
+  await page.goto('/legacy/otb');
+  await page.getByRole('button', { name: 'King of the Hill' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  const moves = ['e2e3', 'a7a6', 'e1e2', 'a6a5', 'e2d3', 'a5a4', 'd3e4'];
+  for (const [i, uci] of moves.entries()) {
+    await tapMove(page, uci);
+    await expect(moveRows(page)).toHaveCount(Math.ceil((i + 1) / 2));
+  }
+  await expect(page.getByText('White won: king in the centre').first()).toBeVisible();
+  // Game Review only reads standard chess.
+  await expect(page.getByRole('button', { name: 'Review it' })).toHaveCount(0);
+});
+
+test('Play offline: Stockfish plays a variant at level 1', async ({ page }) => {
+  await returningPlayer(page);
+  await page.goto('/legacy');
+  await page.getByRole('link', { name: /Computer/ }).click();
+  await expect(page).toHaveURL(/\/legacy\/computer$/);
+  await expect(page.getByRole('button', { name: 'Antichess' })).toHaveAttribute('aria-disabled', 'true');
+  await page.getByRole('button', { name: 'Level 1' }).click();
+  await page.getByRole('button', { name: 'Black' }).click();
+  await page.getByRole('button', { name: 'King of the Hill' }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  // The engine plays White's first move, the player answers, and the engine moves again.
+  await expect(moveRows(page)).toHaveCount(1, { timeout: 20_000 });
+  await tapMove(page, 'a7a6');
+  await expect(moveRows(page)).toHaveCount(2, { timeout: 20_000 });
 });

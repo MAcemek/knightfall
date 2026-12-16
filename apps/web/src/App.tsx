@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { FxLayer } from './shared/fx/index.ts';
 import { Icons } from './shared/ui.tsx';
 import { ErrorBoundary } from './shared/ErrorBoundary.tsx';
@@ -29,7 +29,7 @@ const Custom = lazy(() => import('./features/custom/Page.tsx'));
 const Analysis = lazy(() => import('./features/analysis/Page.tsx'));
 const AnalysisInsights = lazy(() => import('./features/analysis/insights/Page.tsx'));
 const Play = lazy(() => import('./features/play/Page.tsx'));
-const Otb = lazy(() => import('./features/otb/Page.tsx'));
+const Legacy = lazy(() => import('./legacy/Page.tsx'));
 const Coach = lazy(() => import('./features/coach/Page.tsx'));
 const Stats = lazy(() => import('./features/stats/Page.tsx'));
 const Settings = lazy(() => import('./features/settings/Page.tsx'));
@@ -204,7 +204,8 @@ export function App() {
               <Route path="/analysis/insights" element={<AnalysisInsights />} />
               <Route path="/analysis/*" element={<Analysis />} />
               <Route path="/play/*" element={<Play />} />
-              <Route path="/otb" element={<Otb />} />
+              <Route path="/legacy/*" element={<Legacy />} />
+              <Route path="/otb" element={<Navigate to="/legacy/otb" replace />} />
               <Route path="/coach/*" element={<Coach />} />
               <Route path="/stats" element={<Stats />} />
               <Route path="/settings" element={<Settings />} />

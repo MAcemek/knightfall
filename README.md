@@ -78,7 +78,7 @@ players today's goal ring, the Daily, a code box for battles and their stats.
 | **Woodpecker** | `/train/woodpecker` | Make a fixed set of puzzles and solve all of them again and again, each cycle in fewer days. Pace per day, accuracy and median time per cycle, and a practice round for the misses |
 | **Blunder check** | `/train/blunder-check` | Is the planned move safe? Look for checks, captures and threats before you play it. Counts toward the Coach's daily list |
 | **Bot games** | `/play` | Slow training games against a limited-strength Stockfish in your browser. With the blunder check on (the default), each move is held until you have ticked checks, captures and threats; one button turns it off. Games are stored so you can review them |
-| **Over the board** | `/otb` | Two players on one phone or tablet, with no clock, a preset from 1 + 0 bullet to 30 + 0, or your own minutes and seconds per move. The board turns to the player to move, or stays put for face-to-face play, with the far player's pieces and clock turned to face them. Take back, pause, draw and resign; the game is kept if you leave, the screen stays on while you play, and a finished game opens in Game Review |
+| **Play offline** | `/legacy` | The offline play of the very first Lichess phone app, rebuilt. **Computer**: Stockfish at levels 1 to 8 in eight variants, as White, Black or a random side, with take back; the game is kept if you leave. **Over the board** (`/legacy/otb`; `/otb` still works): two players on one phone or tablet in nine variants (Standard, Crazyhouse with drops, Chess960, King of the Hill, Three-check, Antichess, Atomic, Horde, Racing Kings) with no clock or one of seven kinds: sudden death, increment (presets from 1 + 0 bullet to 30 + 0, or your own), increment with a handicap, simple delay, Bronstein delay, hourglass and stage. Players can be named. The board turns to the player to move, or stays put for face-to-face play, with the far player's pieces and clock turned to face them. Take back, pause, draw and resign; the screen stays on while you play. A finished standard game opens in Game Review |
 | **Coach** | `/coach` | A 12-week plan: a short list of tasks for each day (Woodpecker, Rush, blunder check, study, Daily games, weekend rapid games and reviews), a bullet limit of 10 a week, a blitz stop rule after two losses in a row, a task list that adapts to you (a focus theme from your mistakes, Woodpecker catch-up advice, a higher blunder check target after many blunders), a Week page with a review of each plan week (the same weeks as the Today page) and advice for the next one, a rating chart against your targets, a helper for Daily games with no board or engine, and a library of videos, books and tools. Everything stays in this browser |
 | **Stats** | `/stats` | Rating chart, theme strengths, activity heatmap and achievements |
 | **Settings** | `/settings` | Board theme, coordinates, sound and volume, vibration on right and wrong moves (Android), a daily puzzle goal shown on Home, animation speed, auto-next, and **Backup**: save all progress to a file and restore it here or on another device, or **move it to another device** with a one-time 12-character code (Send on the old device, Receive on the new one, also inside an iPhone home-screen app; the new device keeps its own friend code). Replacing progress first saves a backup of this device unless it has no progress yet, a reminder appears after 14 days without a backup, and the app asks the browser to keep its storage. **Report a problem** puts the app version, device, browser and connection state in a note the player sends through their own share sheet or clipboard; the app sends nothing itself |
@@ -105,7 +105,7 @@ npm install
 npm run dev       # web on http://localhost:5173, server (battles + chess.com lookup) on :8787
 ```
 
-The repository already includes a ready-built puzzle set (up to 1,200 puzzles per 100-point rating bucket), the opening book and the Stockfish lite engine, so
+The repository already includes a ready-built puzzle set (up to 1,200 puzzles per 100-point rating bucket), the opening book and the Stockfish engines (lite, and the multi-variant build for Play offline), so
 `npm run dev` works straight after install. Optional extras:
 
 ```bash
@@ -116,7 +116,7 @@ npm run engine:deep  # fetch the full Stockfish 17 build (~79 MB, not committed)
 `npm test` runs every unit test; `npm run typecheck` and `npm run build` check everything. `npm run e2e` plays real
 battles, a club race and a club assignment in Google Chrome and in WebKit (Safari's engine, at iPhone size), including
 an Android phone against an iPhone, against its own test server. It also checks My mistakes, Key moments, the
-install prompt and an over-the-board game on Android and iPhone (about 10 minutes; run
+install prompt, over-the-board games and a game against the computer in a variant on Android and iPhone (about 10 minutes; run
 `npx -w @knightfall/web playwright install webkit` once first).
 
 ## Deploy
@@ -149,7 +149,8 @@ apps/web          Vite + React + Tailwind client
                   pool, cloud evals), importers (Lichess, chess.com), settings, progress
   src/features    one folder per mode: puzzles, train, daily, rush, battle, custom, analysis, play, woodpecker,
                   blundercheck, coach, stats, settings, home
-  e2e             Playwright tests: battles, club races, My mistakes, Key moments, install prompt, over the board (npm run e2e)
+  src/legacy      Play offline: variant rules, the seven clocks, the computer and over the board
+  e2e             Playwright tests: battles, club races, My mistakes, Key moments, install prompt, Play offline (npm run e2e)
 apps/server       Node HTTP + ws server: battle matchmaking, rooms, authoritative clock; chess.com game lookup
 scripts           build-puzzles, build-openings, fetch-engine, fit-rating, build-vercel
 ```
@@ -189,7 +190,8 @@ its own name, design, sounds and code.
 - Puzzles: Lichess puzzle database (CC0).
 - Piece set: "cburnett" by Colin M.L. Burnett (CC BY-SA 3.0 / GPL), via Lichess.
 - Openings: lichess-org/chess-openings (CC0).
-- Engine: Stockfish via stockfish.js 17.1.0 (GPL-3.0), shipped unmodified as separate files. See `THIRD_PARTY_NOTICES.md`.
+- Engine: Stockfish via stockfish.js 17.1.0 (GPL-3.0), shipped unmodified as separate files. Variant games against the computer use
+  the multi-variant stockfish.js 10.0.2 (GPL-3.0), also unmodified. See `THIRD_PARTY_NOTICES.md`.
 - All sound effects are synthesized at runtime with the Web Audio API.
 
 ## License

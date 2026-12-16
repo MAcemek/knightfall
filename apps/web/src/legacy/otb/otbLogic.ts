@@ -47,6 +47,8 @@ export interface OtbGame {
   clock: ClockSpec | null;
   /** True: the board turns to the side to move after each move. */
   flip: boolean;
+  /** Board staying put only: after each move every piece turns to face the player to move. Missing in older saves. */
+  turnPieces?: boolean;
   names: OtbNames;
   moves: OtbMove[];
   /** Both clocks as they were when `turnStartedAt` was set. All zero in a game without a clock. */
@@ -125,6 +127,8 @@ export interface OtbStartOptions {
   variant: VariantKey;
   clock: ClockSpec | null;
   flip: boolean;
+  /** With `flip` off: every piece turns to face the player to move. */
+  turnPieces?: boolean;
   names?: Partial<OtbNames>;
   /** Chess960 only: which of the 960 starts. Random when missing. */
   chess960Index?: number;
@@ -141,6 +145,7 @@ export function startOtb(o: OtbStartOptions): OtbGame {
     startFen: o.startFen ?? startFenFor(o.variant, o.chess960Index),
     clock: o.clock,
     flip: o.flip,
+    ...(o.turnPieces && !o.flip ? { turnPieces: true } : {}),
     names: cleanNames(o.names),
     moves: [],
     clockState: o.clock ? initialClock(o.clock) : NO_CLOCK,
@@ -304,6 +309,18 @@ export function orientationFor(g: Pick<OtbGame, 'flip' | 'moves'>, manualFlip: b
   return white !== manualFlip ? 'white' : 'black';
 }
 
+/**
+ * Which pieces are drawn upside down. None when the board turns. With the phone flat between the players: the top
+ * player's pieces, or, when the pieces turn, every piece while the top player is to move (so the pieces always face
+ * whoever moves next).
+ */
+export function upsideDownFor(g: Pick<OtbGame, 'flip' | 'turnPieces' | 'moves'>, bottom: Side): Side | 'all' | undefined {
+  if (g.flip) return undefined;
+  const top = opposite(bottom);
+  if (g.turnPieces) return turnOf(g) === top ? 'all' : undefined;
+  return top;
+}
+
 /* ---------- saving ---------- */
 
 const SAVED_UCI = /^(?:[a-h][1-8][a-h][1-8][qrbnk]?|[pnbrqPNBRQ]@[a-h][1-8])$/;
@@ -402,6 +419,7 @@ export function sanitizeOtbGame(raw: unknown): OtbGame | null {
     startFen,
     clock,
     flip: r.flip,
+    ...(r.turnPieces === true && !r.flip ? { turnPieces: true } : {}),
     names: cleanNames(r.names),
     moves,
     clockState,

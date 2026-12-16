@@ -6,7 +6,7 @@ import { displayFen, VARIANTS } from '../rules/index.ts';
 import type { VariantKey } from '../rules/index.ts';
 import {
   applyOtbMove, cleanNames, drawOtb, dropUci, flaggedOtb, orientationFor, otbLive, otbPgn, otbPosition, otbTimeToFlag, pauseOtb, resignOtb,
-  resumeOtb, sanitizeOtbGame, startOtb, takeBackOtb, timeOutOtb, toSavedOtb, turnOf, uciFromBoard, type OtbGame,
+  resumeOtb, sanitizeOtbGame, startOtb, takeBackOtb, timeOutOtb, toSavedOtb, turnOf, uciFromBoard, upsideDownFor, type OtbGame,
 } from './otbLogic.ts';
 
 const T0 = 1_700_000_000_000;
@@ -511,5 +511,45 @@ describe('pgn', () => {
     expect(otbPgn(g, new Date(T0))).toContain('[Variant "Atomic"]');
     const c = fresh(null, true, 'chess960', 'r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1');
     expect(otbPgn(c, new Date(T0))).toContain('[FEN "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"]');
+  });
+});
+
+describe('pieces facing the players', () => {
+  const after = (g: OtbGame, ucis: string[]) => ucis.reduce((cur, u, i) => {
+    const r = applyOtbMove(cur, u, T0 + 1000 * (i + 1));
+    if (r.kind !== 'moved') throw new Error(`${u} was not played`);
+    return r.state;
+  }, g);
+
+  it('a turning board draws every piece upright', () => {
+    expect(upsideDownFor(fresh(null, true), 'w')).toBeUndefined();
+  });
+
+  it('a board staying put turns the top player\'s pieces, whoever is to move', () => {
+    const g = fresh(null, false);
+    expect(upsideDownFor(g, 'w')).toBe('b');
+    expect(upsideDownFor(after(g, ['e2e4']), 'w')).toBe('b');
+    expect(upsideDownFor(g, 'b')).toBe('w');
+  });
+
+  it('turning pieces face whoever is to move, on a board that stays put', () => {
+    const g = startOtb({ id: 'p', now: T0, variant: 'standard', clock: null, flip: false, turnPieces: true });
+    expect(g.turnPieces).toBe(true);
+    expect(upsideDownFor(g, 'w')).toBeUndefined();
+    expect(upsideDownFor(after(g, ['e2e4']), 'w')).toBe('all');
+    expect(upsideDownFor(after(g, ['e2e4', 'e7e5']), 'w')).toBeUndefined();
+    // Flipped by hand, Black sits at the bottom: the pieces face Black on Black's move.
+    expect(upsideDownFor(g, 'b')).toBe('all');
+    expect(upsideDownFor(after(g, ['e2e4']), 'b')).toBeUndefined();
+  });
+
+  it('only applies when the board stays put, and survives saving', () => {
+    expect(startOtb({ id: 'p', now: T0, variant: 'standard', clock: null, flip: true, turnPieces: true }).turnPieces).toBeUndefined();
+    const g = after(startOtb({ id: 'p', now: T0, variant: 'standard', clock: null, flip: false, turnPieces: true }), ['e2e4']);
+    expect(sanitizeOtbGame(JSON.parse(JSON.stringify(toSavedOtb(g, T0 + 5000))))?.turnPieces).toBe(true);
+    // Games saved before this mode existed load with the board simply staying put.
+    const { turnPieces: _drop, ...older } = toSavedOtb(g, T0 + 5000);
+    expect(sanitizeOtbGame(JSON.parse(JSON.stringify(older)))?.turnPieces).toBeUndefined();
+    expect(sanitizeOtbGame(JSON.parse(JSON.stringify({ ...older, turnPieces: 'yes' })))?.turnPieces).toBeUndefined();
   });
 });

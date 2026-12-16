@@ -34,6 +34,7 @@ const LABEL = 'mb-1 block text-xs font-semibold uppercase tracking-wider text-in
 const BOARDS: readonly { id: BoardMode; label: string }[] = [
   { id: 'turns', label: 'Turns each move' },
   { id: 'still', label: 'Stays put' },
+  { id: 'pieces', label: 'Pieces turn' },
 ];
 
 const PRESET_CHOICES = [...INCREMENT_PRESETS.map((p) => ({ id: p.id, label: p.label })), { id: CUSTOM_PRESET, label: 'Custom' }];
@@ -93,7 +94,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
     if (error) return;
     if (saved && !window.confirm('Starting a new game replaces the game you have saved. Start anyway?')) return;
     api.savePrefs(prefs);
-    api.start({ variant, clock: spec, flip: board === 'turns', names: namesFromForm(names) });
+    api.start({ variant, clock: spec, flip: board === 'turns', turnPieces: board === 'pieces', names: namesFromForm(names) });
   };
 
   const hint = CLOCK_KINDS.find((k) => k.kind === kind)?.hint;
@@ -258,12 +259,14 @@ export function Setup({ api }: { api: OtbGameApi }) {
         <div>
           <span className="text-sm font-semibold text-ink-300">Board</span>
           <div className="mt-2">
-            <Choice label="Board" cols="grid-cols-2" options={BOARDS} value={board} onChange={(b) => setPrefs((p) => ({ ...p, board: b }))} />
+            <Choice label="Board" cols="grid-cols-3" options={BOARDS} value={board} onChange={(b) => setPrefs((p) => ({ ...p, board: b }))} />
           </div>
           <p className="mt-1 text-xs text-ink-500">
             {boardInfo.id === 'turns'
               ? 'The board turns to the player to move. Pass the phone after each move.'
-              : "The phone lies flat between you. The top player's pieces and clock are turned to face them across the table."}
+              : boardInfo.id === 'still'
+                ? "The phone lies flat between you. The top player's pieces and clock are turned to face them across the table."
+                : 'The phone lies flat between you. After each move all the pieces turn round to face the player whose move it is.'}
           </p>
         </div>
 

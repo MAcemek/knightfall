@@ -151,6 +151,10 @@ describe('what is kept for next time', () => {
     expect(sanitizeOtbPrefs(JSON.parse(JSON.stringify(p)))).toEqual(p);
   });
 
+  it('keeps each board mode', () => {
+    for (const board of ['turns', 'still', 'pieces'] as const) expect(sanitizeOtbPrefs({ ...defaultPrefs(), board }).board).toBe(board);
+  });
+
   it('keeps one bad field from spoiling the rest', () => {
     const p = sanitizeOtbPrefs({ variant: 'horde', kind: 'delay', form: { suddenMinutes: 12, delayMinutes: '8', incrementPreset: 'weird', stageRows: [1, 2] }, names: { w: 'z'.repeat(60) } });
     expect(p.variant).toBe('horde');

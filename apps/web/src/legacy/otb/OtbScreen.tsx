@@ -10,7 +10,7 @@ import { resultText, reviewable } from '../game/gameLogic.ts';
 import { checkSquare, displayFen, dropDests, promotionRoles, squareName, uiDests, VARIANTS } from '../rules/index.ts';
 import type { PocketRole } from '../rules/index.ts';
 import { Pocket, dropTints } from '../ui/Pocket.tsx';
-import { dropUci, orientationFor, otbLive, otbPosition, sideName, turnOf, type OtbGame, type Side } from './otbLogic.ts';
+import { dropUci, orientationFor, otbLive, otbPosition, sideName, turnOf, upsideDownFor, type OtbGame, type Side } from './otbLogic.ts';
 import type { OtbGameApi } from './useOtbGame.ts';
 
 type PromoPiece = 'q' | 'r' | 'b' | 'n' | 'k';
@@ -294,7 +294,7 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
             orientation={orientation}
             interactive={playing}
             lastMove={lastSquares(game)}
-            upsideDown={game.flip ? undefined : top}
+            upsideDown={upsideDownFor(game, bottom)}
             legalDests={legalDests}
             checkSquare={check === null ? null : squareName(check)}
             promotionPieces={promotionRoles(game.variant) as PromoPiece[]}
@@ -317,7 +317,7 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
               <h1 className="text-lg font-extrabold leading-tight">Over the board</h1>
               <p className="text-sm text-ink-400">
                 {variantName}, {clockText(game.clock)}
-                {game.flip ? ', the board turns' : ', the board stays put'}
+                {game.flip ? ', the board turns' : game.turnPieces ? ', the pieces turn' : ', the board stays put'}
               </p>
             </div>
             <p role="status" aria-live="polite" className="text-sm font-semibold text-ink-200">

@@ -67,8 +67,11 @@ export interface BoardProps {
   sweepKey?: number;
   /** Rank/file labels. Leave undefined to follow the user's setting. */
   showCoords?: boolean;
-  /** Draw this colour's pieces upside down, for the player across the table (over the board, face to face). */
-  upsideDown?: 'w' | 'b';
+  /**
+   * Draw this colour's pieces upside down, for the player across the table (over the board, face to face), or 'all'
+   * to turn every piece round to face them.
+   */
+  upsideDown?: 'w' | 'b' | 'all';
   /**
    * Legal moves supplied by the caller, as from-square -> target squares, for chess variants the board's own rules
    * do not know. When given, the board reads no rules from `fen` (it then only needs the placement and the side to
@@ -647,7 +650,7 @@ export function Board({
           const { col, row } = squareToXY(g.sq, orientation);
           return (
             <div key={`ghost-${g.id}`} className="pointer-events-none absolute left-0 top-0 z-[15] h-[12.5%] w-[12.5%]" style={{ transform: `translate(${col * 100}%, ${row * 100}%)` }}>
-              <img src={pieceUrl(g.code)} alt="" draggable={false} className={`h-full w-full animate-capture-out ${g.code[0] === upsideDown ? 'rotate-180' : ''}`} onAnimationEnd={clearGhost} />
+              <img src={pieceUrl(g.code)} alt="" draggable={false} className={`h-full w-full animate-capture-out ${(upsideDown === 'all' || g.code[0] === upsideDown) ? 'rotate-180' : ''}`} onAnimationEnd={clearGhost} />
             </div>
           );
         })()}
@@ -666,7 +669,7 @@ export function Board({
               dragging={dragging}
               snap={snapId === p.id}
               enter={p.isNew ? 'new' : cur.fresh ? 'fresh' : null}
-              upsideDown={p.code[0] === upsideDown}
+              upsideDown={upsideDown === 'all' || p.code[0] === upsideDown}
               register={registerPiece}
             />
           );
@@ -713,7 +716,7 @@ export function Board({
         {promo && (
           <PromotionPicker
             color={color}
-            upsideDown={color === upsideDown}
+            upsideDown={upsideDown === 'all' || color === upsideDown}
             square={promo.to}
             orientation={orientation}
             choices={promotionPieces}
@@ -815,7 +818,7 @@ const PieceView = memo(function PieceView({ id, code, transform, dragging, snap,
       className={`kf-piece pointer-events-none absolute left-0 top-0 z-20 h-[12.5%] w-[12.5%] ${dragging ? 'dragging' : ''} ${snap ? 'snap' : ''}`}
       style={{ transform }}
     >
-      <img src={pieceUrl(code)} alt={code} draggable={false} className={`h-full w-full ${enter === 'new' ? 'animate-piece-in' : enter === 'fresh' ? 'animate-piece-fresh' : ''} ${upsideDown ? 'rotate-180' : ''}`} />
+      <img src={pieceUrl(code)} alt={code} draggable={false} className={`h-full w-full ${enter === 'new' ? 'animate-piece-in' : enter === 'fresh' ? 'animate-piece-fresh' : ''} transition-transform duration-300 motion-reduce:transition-none ${upsideDown ? 'rotate-180' : ''}`} />
     </div>
   );
 });

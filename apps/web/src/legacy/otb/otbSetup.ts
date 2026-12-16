@@ -196,7 +196,7 @@ export function setStageRow(form: ClockForm, index: number, patch: Partial<Stage
 
 /* ---------- what is kept for next time ---------- */
 
-export type BoardMode = 'turns' | 'still';
+export type BoardMode = 'turns' | 'still' | 'pieces';
 
 export interface OtbPrefs {
   variant: VariantKey;
@@ -250,7 +250,7 @@ export function sanitizeOtbPrefs(raw: unknown): OtbPrefs {
   if (!isRecord(raw)) return d;
   const variant = VARIANTS.find((v) => v.key === raw.variant)?.key ?? d.variant;
   const kind = SETUP_CLOCK_OPTIONS.find((o) => o.id === raw.kind)?.id ?? d.kind;
-  const board: BoardMode = raw.board === 'still' ? 'still' : 'turns';
+  const board: BoardMode = raw.board === 'still' || raw.board === 'pieces' ? raw.board : 'turns';
   const names = isRecord(raw.names) ? raw.names : {};
   return {
     variant,

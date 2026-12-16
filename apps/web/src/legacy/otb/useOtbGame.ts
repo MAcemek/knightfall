@@ -17,6 +17,7 @@ export interface NewOtbOptions {
   variant: VariantKey;
   clock: ClockSpec | null;
   flip: boolean;
+  turnPieces?: boolean;
   names: OtbNames;
 }
 

@@ -5,7 +5,10 @@ import type { Color, Pocket as PocketCounts, PocketRole } from '../rules/index.t
 const ORDER: readonly PocketRole[] = ['p', 'n', 'b', 'r', 'q'];
 const NAMES: Record<PocketRole, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen' };
 
-/** The pieces one side holds in crazyhouse. Tap a kind to pick it up, then tap a highlighted square. */
+/**
+ * The pieces one side holds in crazyhouse. Tap a kind to pick it up, then tap a highlighted square. The tiles take the
+ * board's light-square colour, so black pieces stand out as well as they do on the board.
+ */
 export function Pocket({ color, pocket, selected, onSelect, interactive, upsideDown }: {
   color: Color;
   pocket: PocketCounts;
@@ -27,11 +30,11 @@ export function Pocket({ color, pocket, selected, onSelect, interactive, upsideD
             aria-pressed={on}
             disabled={!interactive || n === 0}
             onClick={() => onSelect(on ? null : role)}
-            className={`relative flex min-h-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 ${on ? 'bg-ink-700 ring-2 ring-ember-400' : 'bg-ink-900'} ${n === 0 ? 'opacity-40' : ''}`}
+            className={`relative flex min-h-11 items-center justify-center rounded-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400 bg-[var(--color-sq-light)] ${on ? 'ring-[3px] ring-ember-400' : ''} ${n === 0 ? 'opacity-35' : ''}`}
           >
             <img src={pieceUrl(`${color}${role.toUpperCase()}` as PieceCode)} alt="" draggable={false} className="h-9 w-9" />
             {n > 0 && (
-              <span className="absolute bottom-0.5 right-1 rounded-full bg-ink-700 px-1.5 font-mono text-xs font-bold tabular-nums text-ink-100">{n}</span>
+              <span className="absolute bottom-0.5 right-1 rounded-full bg-ink-900 px-1.5 font-mono text-xs font-bold tabular-nums text-ink-100">{n}</span>
             )}
           </button>
         );

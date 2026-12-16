@@ -181,11 +181,13 @@ test("Over the board: two players play fool's mate on one device", async ({ page
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   const moves = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
+  await page.evaluate(() => window.scrollTo(0, 0));
   for (const [i, uci] of moves.entries()) {
-    await page.evaluate(() => window.scrollTo(0, 0));
     await tap(uci.slice(0, 2));
     await tap(uci.slice(2, 4));
     await expect(page.getByRole('list', { name: 'Moves' }).getByRole('listitem').filter({ hasText: /\d\./ })).toHaveCount(Math.ceil((i + 1) / 2));
+    // The move list keeps up with the game without scrolling the page under the players' fingers.
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
   }
 
   await expect(page.getByText('Black won by checkmate').first()).toBeVisible();

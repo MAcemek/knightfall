@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, Icons, PageHeader, Panel } from '../../shared/ui.tsx';
 import { formatClock } from '../play/playLogic.ts';
-import { DEFAULT_OTB_CLOCK, OTB_CLOCKS } from './otbLogic.ts';
+import { clockSpeed, CUSTOM_CLOCK, customClock, DEFAULT_OTB_CLOCK, OTB_CLOCKS, type OtbClock } from './otbLogic.ts';
 import type { OtbGameApi } from './useOtbGame.ts';
+
+const CLOCK_CHOICES = [...OTB_CLOCKS.map((c) => ({ id: c.id, label: c.label })), { id: 'custom', label: 'Custom' }];
+
+const FIELD =
+  'h-11 w-full min-w-0 rounded-xl border border-ink-700 bg-ink-900 px-3 text-center font-mono font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
 
 const BOARDS = [
   { id: 'turns', label: 'Turns each move', flip: true },
@@ -40,12 +45,20 @@ export function Setup({ api }: { api: OtbGameApi }) {
   const [clockId, setClockId] = useState<string>(DEFAULT_OTB_CLOCK);
   const [boardId, setBoardId] = useState<(typeof BOARDS)[number]['id']>('turns');
   const saved = api.saved;
-  const option = OTB_CLOCKS.find((c) => c.id === clockId) ?? OTB_CLOCKS[0];
+  const [minutes, setMinutes] = useState('5');
+  const [increment, setIncrement] = useState('3');
+  const id = useId();
+  const custom = clockId === 'custom' ? customClock(minutes, increment) : null;
+  const clock: OtbClock | null = custom
+    ? ('clock' in custom ? custom.clock : null)
+    : (OTB_CLOCKS.find((c) => c.id === clockId) ?? OTB_CLOCKS[0]).clock;
+  const error = custom && 'error' in custom ? custom.error : null;
   const board = BOARDS.find((b) => b.id === boardId) ?? BOARDS[0];
 
   const start = () => {
+    if (error) return;
     if (saved && !window.confirm('Starting a new game replaces the game you have saved. Start anyway?')) return;
-    api.start({ clock: option.clock, flip: board.flip });
+    api.start({ clock, flip: board.flip });
   };
 
   return (
@@ -94,15 +107,54 @@ export function Setup({ api }: { api: OtbGameApi }) {
             <Choice
               label="Clock"
               cols="grid-cols-3"
-              options={OTB_CLOCKS.map((c) => ({ id: c.id, label: c.label }))}
+              options={CLOCK_CHOICES}
               value={clockId}
               onChange={setClockId}
             />
           </div>
-          <p className="mt-1 text-xs text-ink-500">
-            {option.clock
-              ? 'Minutes plus seconds added after each move. White\'s clock starts after White\'s first move.'
-              : 'No time limit. Take as long as you like.'}
+          {clockId === 'custom' && (
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <label htmlFor={`${id}-min`} className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-400">
+                  Minutes each
+                </label>
+                <input
+                  id={`${id}-min`}
+                  type="number"
+                  inputMode="numeric"
+                  min={CUSTOM_CLOCK.minMinutes}
+                  max={CUSTOM_CLOCK.maxMinutes}
+                  value={minutes}
+                  onChange={(e) => setMinutes(e.target.value)}
+                  aria-invalid={error?.startsWith('Minutes') || undefined}
+                  aria-describedby={`${id}-hint`}
+                  className={FIELD}
+                />
+              </div>
+              <div className="min-w-0">
+                <label htmlFor={`${id}-inc`} className="mb-1 block text-xs font-semibold uppercase tracking-wider text-ink-400">
+                  Seconds per move
+                </label>
+                <input
+                  id={`${id}-inc`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={CUSTOM_CLOCK.maxIncrement}
+                  value={increment}
+                  onChange={(e) => setIncrement(e.target.value)}
+                  aria-invalid={error?.startsWith('Seconds') || undefined}
+                  aria-describedby={`${id}-hint`}
+                  className={FIELD}
+                />
+              </div>
+            </div>
+          )}
+          <p id={`${id}-hint`} className={`mt-1 text-xs ${error ? 'font-semibold text-bad-400' : 'text-ink-500'}`} role={error ? 'alert' : undefined}>
+            {error ??
+              (clock
+                ? `${clockSpeed(clock)}: ${clock.base / 60000} min each, ${clock.inc / 1000} s added after each move. White's clock starts after White's first move.`
+                : 'No time limit. Take as long as you like.')}
           </p>
         </div>
 
@@ -118,7 +170,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
           </p>
         </div>
 
-        <Button variant="primary" size="lg" className="w-full" onClick={start}>
+        <Button variant="primary" size="lg" className="w-full" onClick={start} disabled={!!error}>
           Start
         </Button>
       </Panel>

@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Board } from '../../shared/Board/index.ts';
 import { getPlayerName } from '../../shared/profile.ts';
 import { setSetting, useSettings } from '../../shared/settings.ts';
 import { Button, GameLayout, Icons, Panel } from '../../shared/ui.tsx';
 import { CheckPanel } from './CheckPanel.tsx';
+import { MoveList } from './MoveList.tsx';
 import {
-  allTicked, clockNow, currentFen, formatClock, lastMoveSquares, levelLabel, LOW_CLOCK_MS, mindText, moveRows, previewMove,
+  allTicked, clockNow, currentFen, formatClock, lastMoveSquares, levelLabel, LOW_CLOCK_MS, mindText, previewMove,
   resultText, turnOf, type BotGame, type Side,
 } from './playLogic.ts';
 import type { BotGameApi } from './useBotGame.ts';
@@ -73,27 +74,6 @@ function usePlayerName(): string {
     };
   }, []);
   return name;
-}
-
-function MoveList({ game }: { game: BotGame }) {
-  const rows = useMemo(() => moveRows(game.moves), [game.moves]);
-  const end = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' });
-  }, [rows.length, game.moves.length]);
-  if (!rows.length) return <p className="text-sm text-ink-500">No moves yet.</p>;
-  return (
-    <ol className="max-h-56 overflow-y-auto font-mono text-sm tabular-nums" aria-label="Moves">
-      {rows.map((r) => (
-        <li key={r.n} className="grid grid-cols-[2.5rem_1fr_1fr] gap-1 py-0.5">
-          <span className="text-ink-500">{r.n}.</span>
-          <span>{r.w}</span>
-          <span>{r.b ?? ''}</span>
-        </li>
-      ))}
-      <li ref={end} aria-hidden className="h-0" />
-    </ol>
-  );
 }
 
 /** One bot game: board, clocks, the blunder check and, at the end, the result. */
@@ -271,7 +251,7 @@ export function GameScreen({ api }: { api: BotGameApi }) {
             <p role="status" aria-live="polite" className="text-sm font-semibold text-ink-200">
               {turnText}
             </p>
-            <MoveList game={game} />
+            <MoveList moves={game.moves} />
             <p className="text-xs text-ink-500">Leave the page and the game is paused. Come back to continue it.</p>
           </Panel>
         }

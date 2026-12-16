@@ -52,6 +52,8 @@ export interface OtbClockOption {
 
 export const OTB_CLOCKS: readonly OtbClockOption[] = [
   { id: 'none', label: 'No clock', clock: null },
+  { id: '1+0', label: '1 + 0', clock: { base: 60_000, inc: 0 } },
+  { id: '2+1', label: '2 + 1', clock: { base: 120_000, inc: 1000 } },
   { id: '3+2', label: '3 + 2', clock: { base: 180_000, inc: 2000 } },
   { id: '5+0', label: '5 + 0', clock: { base: 300_000, inc: 0 } },
   { id: '10+0', label: '10 + 0', clock: { base: 600_000, inc: 0 } },
@@ -60,6 +62,35 @@ export const OTB_CLOCKS: readonly OtbClockOption[] = [
 ];
 
 export const DEFAULT_OTB_CLOCK = 'none';
+
+/** Limits of a clock the players set themselves: whole minutes to start with, whole seconds added per move. */
+export const CUSTOM_CLOCK = { minMinutes: 1, maxMinutes: 180, maxIncrement: 180 } as const;
+
+/**
+ * A clock from what the players typed: minutes per side and seconds added after each move, both whole numbers.
+ * Returns the error to show instead when either is out of range or not a number.
+ */
+export function customClock(minutes: string, increment: string): { clock: OtbClock } | { error: string } {
+  const { minMinutes, maxMinutes, maxIncrement } = CUSTOM_CLOCK;
+  const m = minutes.trim();
+  const i = increment.trim();
+  if (!/^\d+$/.test(m) || +m < minMinutes || +m > maxMinutes) {
+    return { error: `Minutes must be a whole number from ${minMinutes} to ${maxMinutes}.` };
+  }
+  if (!/^\d+$/.test(i) || +i > maxIncrement) {
+    return { error: `Seconds added must be a whole number from 0 to ${maxIncrement}.` };
+  }
+  return { clock: { base: +m * 60_000, inc: +i * 1000 } };
+}
+
+/** How fast a clock is, from the time a 40-move game would take one player: start time plus 40 increments. */
+export function clockSpeed(c: OtbClock): 'Bullet' | 'Blitz' | 'Rapid' | 'Classical' {
+  const s = (c.base + 40 * c.inc) / 1000;
+  if (s < 180) return 'Bullet';
+  if (s < 480) return 'Blitz';
+  if (s < 1500) return 'Rapid';
+  return 'Classical';
+}
 
 const MAX_PLIES = 800;
 

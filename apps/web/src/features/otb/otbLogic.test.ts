@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parsePgnGame } from '@knightfall/core';
 import {
-  applyOtbMove, clockNow, drawOtb, flaggedOtb, orientationFor, OTB_CLOCKS, otbPgn, otbResultText, pauseOtb, resignOtb, resumeOtb,
+  applyOtbMove, clockNow, clockSpeed, customClock, drawOtb, flaggedOtb, orientationFor, OTB_CLOCKS, otbPgn, otbResultText, pauseOtb, resignOtb, resumeOtb,
   sanitizeOtbGame, startOtb, takeBackOtb, timeOutOtb, toSavedOtb, turnOf, type OtbGame,
 } from './otbLogic.ts';
 
@@ -27,10 +27,10 @@ function play(g: OtbGame, ucis: string[], step = 1000, t = T0): OtbGame {
 const FOOLS = ['f2f3', 'e7e5', 'g2g4', 'd8h4'];
 
 describe('options', () => {
-  it('lists no clock first and six options', () => {
-    expect(OTB_CLOCKS).toHaveLength(6);
+  it('lists no clock first, then bullet to classical', () => {
     expect(OTB_CLOCKS[0]).toMatchObject({ id: 'none', clock: null });
-    expect(OTB_CLOCKS.map((c) => c.id)).toEqual(['none', '3+2', '5+0', '10+0', '15+10', '30+0']);
+    expect(OTB_CLOCKS.map((c) => c.id)).toEqual(['none', '1+0', '2+1', '3+2', '5+0', '10+0', '15+10', '30+0']);
+    expect(OTB_CLOCKS.find((c) => c.id === '2+1')?.clock).toEqual({ base: 120_000, inc: 1000 });
   });
 });
 
@@ -238,5 +238,41 @@ describe('pgn', () => {
     expect(pgn).toContain('[TimeControl "-"]');
     const parsed = parsePgnGame(pgn);
     expect(parsed.ok && parsed.game.ucis).toEqual(FOOLS);
+  });
+});
+
+describe('a custom clock', () => {
+  it('turns minutes and seconds into a clock', () => {
+    expect(customClock('4', '3')).toEqual({ clock: { base: 240_000, inc: 3000 } });
+    expect(customClock(' 1 ', '0')).toEqual({ clock: { base: 60_000, inc: 0 } });
+    expect(customClock('180', '180')).toEqual({ clock: { base: 10_800_000, inc: 180_000 } });
+  });
+
+  it('refuses minutes outside 1 to 180 or not whole', () => {
+    for (const m of ['0', '181', '', 'abc', '2.5', '-3', '1e2']) {
+      expect(customClock(m, '0')).toEqual({ error: 'Minutes must be a whole number from 1 to 180.' });
+    }
+  });
+
+  it('refuses seconds outside 0 to 180 or not whole', () => {
+    for (const i of ['181', '', 'x', '1.5', '-1']) {
+      expect(customClock('5', i)).toEqual({ error: 'Seconds added must be a whole number from 0 to 180.' });
+    }
+  });
+
+  it('makes a clock that a saved game keeps', () => {
+    const made = customClock('180', '180');
+    if (!('clock' in made)) throw new Error('expected a clock');
+    const g = startOtb({ id: 'c', now: 0, clock: made.clock, flip: true });
+    expect(sanitizeOtbGame(JSON.parse(JSON.stringify(g)))?.clock).toEqual(made.clock);
+  });
+});
+
+describe('clock speed', () => {
+  it('names each preset by start time plus 40 increments', () => {
+    const speed = Object.fromEntries(OTB_CLOCKS.filter((c) => c.clock).map((c) => [c.id, clockSpeed(c.clock!)]));
+    expect(speed).toEqual({
+      '1+0': 'Bullet', '2+1': 'Bullet', '3+2': 'Blitz', '5+0': 'Blitz', '10+0': 'Rapid', '15+10': 'Rapid', '30+0': 'Classical',
+    });
   });
 });

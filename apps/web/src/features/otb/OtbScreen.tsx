@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Board } from '../../shared/Board/index.ts';
 import { Button, GameLayout, Panel } from '../../shared/ui.tsx';
-import { formatClock, LOW_CLOCK_MS, moveRows } from '../play/playLogic.ts';
+import { MoveList } from '../play/MoveList.tsx';
+import { formatClock, LOW_CLOCK_MS } from '../play/playLogic.ts';
 import { clockNow, orientationFor, otbFen, otbResultText, sideName, turnOf, type OtbGame, type Side } from './otbLogic.ts';
 import type { OtbGameApi } from './useOtbGame.ts';
 
@@ -40,27 +41,6 @@ function PlayerBar({ side, clock, timed, toMove, running, low, turned }: {
         </div>
       )}
     </div>
-  );
-}
-
-function MoveList({ game }: { game: OtbGame }) {
-  const rows = useMemo(() => moveRows(game.moves), [game.moves]);
-  const end = useRef<HTMLLIElement>(null);
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' });
-  }, [rows.length, game.moves.length]);
-  if (!rows.length) return <p className="text-sm text-ink-500">No moves yet.</p>;
-  return (
-    <ol className="max-h-56 overflow-y-auto font-mono text-sm tabular-nums" aria-label="Moves">
-      {rows.map((r) => (
-        <li key={r.n} className="grid grid-cols-[2.5rem_1fr_1fr] gap-1 py-0.5">
-          <span className="text-ink-500">{r.n}.</span>
-          <span>{r.w}</span>
-          <span>{r.b ?? ''}</span>
-        </li>
-      ))}
-      <li ref={end} aria-hidden className="h-0" />
-    </ol>
   );
 }
 
@@ -233,7 +213,7 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
             <p role="status" aria-live="polite" className="text-sm font-semibold text-ink-200">
               {turnText}
             </p>
-            <MoveList game={game} />
+            <MoveList moves={game.moves} />
             <p className="text-xs text-ink-500">Leave the page and the game is kept. Come back to continue it.</p>
           </Panel>
         }

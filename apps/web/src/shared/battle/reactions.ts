@@ -61,6 +61,11 @@ function add(reaction: ReactionId, from: string | null): void {
 
 conn.subscribe((ev) => {
   if (ev.type !== 'message') return;
+  // A new battle starts clean: a bubble from the last end screen must not show up on the next one.
+  if (ev.msg.type === 'matched' && items.length > 0) {
+    items = [];
+    emit();
+  }
   const r = incomingReaction(ev.msg);
   if (!r) return;
   add(r.reaction, r.from);

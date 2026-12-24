@@ -29,12 +29,15 @@ describe('difficulty', () => {
   it('parses with a normal fallback', () => {
     expect(parseDifficulty('easier')).toBe('easier');
     expect(parseDifficulty('harder')).toBe('harder');
+    expect(parseDifficulty('easiest')).toBe('easiest');
+    expect(parseDifficulty('hardest')).toBe('hardest');
     expect(parseDifficulty('wat')).toBe('normal');
     expect(parseDifficulty(null)).toBe('normal');
   });
   it('shifts and clamps the target rating', () => {
-    expect(difficultyOffset('easier')).toBe(-200);
-    expect(trainTargetRating(1500.4, 'harder')).toBe(1700);
+    expect(difficultyOffset('easier')).toBe(-300);
+    expect(difficultyOffset('hardest')).toBe(600);
+    expect(trainTargetRating(1500.4, 'harder')).toBe(1800);
     expect(trainTargetRating(450, 'easier')).toBe(400);
     expect(trainTargetRating(2850, 'harder')).toBe(2900);
   });

@@ -29,6 +29,7 @@ export const PGN_VARIANT: Record<VariantKey, string> = {
   atomic: 'Atomic',
   horde: 'Horde',
   racingKings: 'Racing Kings',
+  trapDoor: 'Trap Door',
 };
 
 export function startFenFor(variant: VariantKey, chess960Index?: number): string {
@@ -196,13 +197,14 @@ const UCI_VARIANT: Partial<Record<VariantKey, string>> = {
 
 /** Which engine file plays this variant, and its UCI options. Null when no engine can (antichess). */
 export function engineSetup(variant: VariantKey): { url: string; options: [string, string][] } | null {
-  if (variant === 'standard') return { url: ENGINES.lite.url, options: [] };
+  // Trap Door opens as ordinary chess; the engine for it takes over before the ring falls.
+  if (variant === 'standard' || variant === 'trapDoor') return { url: ENGINES.lite.url, options: [] };
   if (variant === 'chess960') return { url: ENGINES.lite.url, options: [['UCI_Chess960', 'true']] };
   const v = UCI_VARIANT[variant];
   return v ? { url: VARIANT_ENGINE_URL, options: [['UCI_Variant', v]] } : null;
 }
 
-const NORMAL_START: readonly VariantKey[] = ['standard', 'crazyhouse', 'kingOfTheHill', 'threeCheck', 'atomic'];
+const NORMAL_START: readonly VariantKey[] = ['standard', 'crazyhouse', 'kingOfTheHill', 'threeCheck', 'atomic', 'trapDoor'];
 
 /** What to hand the engine as the position the move list starts from. */
 export function engineStart(variant: VariantKey, startFen: string): string {

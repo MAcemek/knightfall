@@ -1,5 +1,7 @@
 /** Rules of the "My mistakes" page: its three tabs, which one opens first and what the Home-style summary line says. No DOM. */
 
+import { isTrainableTheme } from '../../shared/themes.ts';
+
 export type MistakesTab = 'due' | 'games' | 'weak';
 
 export const MISTAKES_TABS: readonly { id: MistakesTab; label: string }[] = [
@@ -29,4 +31,28 @@ export function reviewLine(summary: { due: number; total: number } | undefined, 
   if (summary.total === 0) return 'Puzzles you miss in Puzzles, Rush or theme training, and mistakes from your analysed games, land here automatically.';
   if (summary.due === 0) return `All caught up · ${summary.total} in rotation · next in ${waitText}`;
   return `${summary.due} ready now · ${summary.total} in rotation`;
+}
+
+export interface ThemeMisses {
+  theme: string;
+  missed: number;
+  attempts: number;
+}
+
+/** The trainable themes missed most often, most misses first. */
+export function missedByTheme(rows: readonly { themes: readonly string[]; solved: boolean }[], limit = 4): ThemeMisses[] {
+  const map = new Map<string, ThemeMisses>();
+  for (const r of rows) {
+    for (const theme of new Set(r.themes)) {
+      if (!isTrainableTheme(theme)) continue;
+      const t = map.get(theme) ?? { theme, missed: 0, attempts: 0 };
+      t.attempts++;
+      if (!r.solved) t.missed++;
+      map.set(theme, t);
+    }
+  }
+  return [...map.values()]
+    .filter((t) => t.missed > 0)
+    .sort((a, b) => b.missed - a.missed || b.missed / b.attempts - a.missed / a.attempts || a.theme.localeCompare(b.theme))
+    .slice(0, limit);
 }

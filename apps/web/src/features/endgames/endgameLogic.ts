@@ -80,25 +80,16 @@ export type MoveJudgement = { ok: true } | { ok: false; message: string };
 export function judgeUserMove(goal: EndgameGoal, categoryAfter: TbCategory): MoveJudgement {
   const kept = goal === 'win' ? categoryAfter === 'win' : categoryAfter !== 'loss' && categoryAfter !== 'maybe-loss' && categoryAfter !== 'unknown';
   if (kept) return { ok: true };
-  return { ok: false, message: `That lets it slip: it's now ${describeCategory(categoryAfter)}` };
+  return { ok: false, message: slipLine(goal, categoryAfter) };
 }
 
-function describeCategory(c: TbCategory): string {
-  switch (c) {
-    case 'draw':
-      return 'a draw';
-    case 'cursed-win':
-      return 'only a draw by the 50-move rule';
-    case 'maybe-win':
-      return 'no longer a clear win';
-    case 'loss':
-    case 'maybe-loss':
-      return 'lost';
-    case 'blessed-loss':
-      return 'a draw by the 50-move rule';
-    default:
-      return 'unclear';
-  }
+/** One plain line on what the wrong move changed. */
+function slipLine(goal: EndgameGoal, c: TbCategory): string {
+  const from = goal === 'win' ? 'win' : 'draw';
+  if (c === 'loss' || c === 'maybe-loss') return `That move turned your ${from} into a loss.`;
+  if (c === 'draw') return 'That move turned your win into a draw.';
+  if (c === 'cursed-win' || c === 'blessed-loss') return 'That move turned your win into a draw, because of the 50-move rule.';
+  return `That move lets the ${from} slip.`;
 }
 
 /**

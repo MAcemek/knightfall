@@ -5,10 +5,12 @@ import { MoveList } from '../../features/play/MoveList.tsx';
 import { getPlayerName } from '../../shared/profile.ts';
 import { Button, GameLayout, Icons, Panel } from '../../shared/ui.tsx';
 import { PGN_VARIANT, resultText, reviewable } from '../game/gameLogic.ts';
+import { fallenPieces, trapDoorState, voidSquares, warnTints } from '../game/trapDoorLogic.ts';
 import { checkSquare, displayFen, dropDests, opposite, promotionRoles, squareName, uiDests } from '../rules/index.ts';
 import type { Color, PocketRole } from '../rules/index.ts';
 import { Pocket, dropTints } from '../ui/Pocket.tsx';
-import { aiPosition, engineName, takeBackAi, type AiGame } from './aiLogic.ts';
+import { TRAP_PROMOTION_RANKS, TrapCountdown, TrapFall } from '../ui/TrapDoor.tsx';
+import { aiPositions, engineName, ownEngineTurn, takeBackAi, type AiGame } from './aiLogic.ts';
 import type { AiGameApi } from './useAiGame.ts';
 
 const NO_DESTS: ReadonlyMap<string, readonly string[]> = new Map();
@@ -67,7 +69,13 @@ export function AiScreen({ api }: { api: AiGameApi }) {
   const [pick, setPick] = useState<{ role: PocketRole; at: number } | null>(null);
 
   const over = game.status === 'over';
-  const pos = useMemo(() => aiPosition(game), [game]);
+  const positions = useMemo(() => aiPositions(game), [game]);
+  const pos = positions?.[positions.length - 1] ?? null;
+  const trap = pos ? trapDoorState(pos) : null;
+  const fallen = useMemo(() => {
+    const last = game.moves[game.moves.length - 1];
+    return last && positions ? fallenPieces(positions[positions.length - 2], last.uci) : null;
+  }, [game, positions]);
   const yourTurn = !over && !!pos && pos.turn === game.you;
   const engine = game.you === 'w' ? 'b' : 'w';
   const orientation = (game.you === 'w') !== flipped ? 'white' : 'black';
@@ -93,7 +101,7 @@ export function AiScreen({ api }: { api: AiGameApi }) {
     );
   }
 
-  const nameOf = (s: Color) => (s === game.you ? playerName : engineName(game.level));
+  const nameOf = (s: Color) => (s === game.you ? playerName : engineName(game.level, game.variant));
   const checksOf = (s: Color) => (pos.checksLeft ? pos.checksLeft[s] : null);
 
   const onSquareClick = (sq: string): boolean => {
@@ -138,7 +146,7 @@ export function AiScreen({ api }: { api: AiGameApi }) {
       </div>
     ) : null;
 
-  const statusText = over ? resultText(game.result!) : yourTurn ? 'Your move' : 'Stockfish is thinking...';
+  const statusText = over ? resultText(game.result!) : yourTurn ? 'Your move' : ownEngineTurn(game) ? 'The computer is thinking...' : 'Stockfish is thinking...';
 
   let status: ReactNode;
   if (api.engineFailed && !over) {
@@ -213,9 +221,10 @@ export function AiScreen({ api }: { api: AiGameApi }) {
   return (
     <div className="mx-auto max-w-6xl">
       <GameLayout
-        boardCap={pockets ? 'max(13rem,calc(100dvh - 25rem))' : 'max(16rem,calc(100dvh - 19rem))'}
+        boardCap={pockets ? 'max(13rem,calc(100dvh - 25rem))' : trap ? 'max(15rem,calc(100dvh - 22rem))' : 'max(16rem,calc(100dvh - 19rem))'}
         top={
           <div className="mb-1.5">
+            {trap && <TrapCountdown state={trap} className="mb-1.5 lg:hidden" />}
             <PlayerBar side={top} name={nameOf(top)} toMove={!over && (top === engine ? !yourTurn : yourTurn)} checks={checksOf(top)} />
             {pocketRow(top)}
           </div>
@@ -230,12 +239,16 @@ export function AiScreen({ api }: { api: AiGameApi }) {
             legalDests={legalDests}
             checkSquare={check === null ? null : squareName(check)}
             promotionPieces={promotion}
-            tints={tints}
+            tints={tints ?? warnTints(trap)}
+            voidSquares={voidSquares(trap)}
+            promotionRanks={trap?.dropped ? TRAP_PROMOTION_RANKS : undefined}
             onMove={api.move}
             onSquareClick={onSquareClick}
             annotationKey={game.id}
             positionKey={game.id}
-          />
+          >
+            {trap && <TrapFall key={game.moves.length} pieces={trap.dropped ? fallen : null} orientation={orientation} />}
+          </Board>
         }
         dock={
           <div className="mt-1.5 space-y-1.5">
@@ -247,10 +260,11 @@ export function AiScreen({ api }: { api: AiGameApi }) {
         }
         side={
           <Panel className="space-y-3">
+            {trap && <TrapCountdown state={trap} className="hidden lg:block" />}
             <div>
               <h1 className="text-lg font-extrabold leading-tight">Computer</h1>
               <p className="text-sm text-ink-400">
-                {PGN_VARIANT[game.variant]}, {engineName(game.level)}, you play {game.you === 'w' ? 'White' : 'Black'}
+                {PGN_VARIANT[game.variant]}, {engineName(game.level, game.variant)}, you play {game.you === 'w' ? 'White' : 'Black'}
               </p>
             </div>
             <MoveList moves={game.moves} />

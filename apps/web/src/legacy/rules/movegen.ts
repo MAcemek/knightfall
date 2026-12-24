@@ -12,7 +12,7 @@ import type {
   Role,
   VariantKey,
 } from './types.ts'
-import { opposite } from './types.ts'
+import { TRAP_DOOR_MOVE, isRing, opposite } from './types.ts'
 
 type Board = (Piece | null)[]
 
@@ -53,9 +53,38 @@ export function isCapture(pos: Position, m: Move): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Trap Door
+
+/**
+ * Trap Door: has the ring fallen? It falls after Black's 12th move, unless that move ends the game on the full board,
+ * in which case the ring stays occupied and the position still counts as the full board.
+ */
+export function isDropped(pos: Position): boolean {
+  if (pos.variant !== 'trapDoor' || pos.fullmoves <= TRAP_DOOR_MOVE) return false
+  return !pos.board.some((p, sq) => p && isRing(sq))
+}
+
+function dropRing(pos: Position): Position {
+  return {
+    ...pos,
+    board: pos.board.map((p, sq) => (isRing(sq) ? null : p)),
+    castling: { w: [], b: [] },
+    epSquare: pos.epSquare !== null && isRing(pos.epSquare) ? null : pos.epSquare,
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Making a move
 
 export function play(pos: Position, move: Move): Position {
+  const next = playOnBoard(pos, move)
+  // Mate or stalemate on the full board ends the game before anything falls.
+  if (pos.variant !== 'trapDoor' || pos.turn !== 'b' || pos.fullmoves !== TRAP_DOOR_MOVE) return next
+  return rawLegalMoves(next).length ? dropRing(next) : next
+}
+
+/** The position after `move` with the board left whole. Trap Door uses it to judge legality and to show what fell. */
+export function playOnBoard(pos: Position, move: Move): Position {
   const us = pos.turn
   const them = opposite(us)
   const variant = pos.variant
@@ -220,7 +249,9 @@ function genPseudo(pos: Position): Move[] {
   const atomic = variant === 'atomic'
   const promos = promotionRoles(variant)
   const dir = turn === 'w' ? 1 : -1
-  const lastRank = turn === 'w' ? 7 : 0
+  const gone = isDropped(pos)
+  const off = (sq: number): boolean => gone && isRing(sq)
+  const lastRank = gone ? (turn === 'w' ? 6 : 1) : turn === 'w' ? 7 : 0
   const startRank = turn === 'w' ? 1 : 6
 
   const addPawn = (from: number, to: number): void => {
@@ -241,6 +272,7 @@ function genPseudo(pos: Position): Move[] {
           const nf = f + df
           if (nf < 0 || nf > 7) continue
           const to = nr * 8 + nf
+          if (off(to)) continue
           const t = board[to]
           if (t) {
             if (t.color !== turn) addPawn(from, to)
@@ -250,7 +282,7 @@ function genPseudo(pos: Position): Move[] {
           }
         }
         const one = from + dir * 8
-        if (!board[one]) {
+        if (!board[one] && !off(one)) {
           addPawn(from, one)
           const canDouble = r === startRank || (variant === 'horde' && turn === 'w' && r === 0)
           if (canDouble) {
@@ -263,12 +295,14 @@ function genPseudo(pos: Position): Move[] {
       case 'n':
         for (const to of KNIGHT[from]) {
           const t = board[to]
+          if (off(to)) continue
           if (!t || t.color !== turn) out.push({ from, to })
         }
         break
       case 'k':
         for (const to of KING[from]) {
           const t = board[to]
+          if (off(to)) continue
           if (!t || (t.color !== turn && !atomic)) out.push({ from, to })
         }
         break
@@ -277,6 +311,7 @@ function genPseudo(pos: Position): Move[] {
         const last = p.role === 'r' ? 4 : 8
         for (let d = first; d < last; d++) {
           for (const to of RAYS[from][d]) {
+            if (off(to)) break
             const t = board[to]
             if (!t) {
               out.push({ from, to })
@@ -290,7 +325,7 @@ function genPseudo(pos: Position): Move[] {
     }
   }
 
-  if (variant !== 'antichess' && variant !== 'racingKings') genCastling(pos, out)
+  if (variant !== 'antichess' && variant !== 'racingKings' && !gone) genCastling(pos, out)
 
   if (variant === 'crazyhouse' && pos.pockets) {
     const pocket: Pocket = pos.pockets[turn]
@@ -322,7 +357,7 @@ function rawLegalMoves(pos: Position): Move[] {
     }
     case 'racingKings':
       return pseudo.filter((m) => {
-        const next = play(pos, m)
+        const next = playOnBoard(pos, m)
         const own = findKing(next.board, us)
         const enemy = findKing(next.board, them)
         if (own >= 0 && attackedBy(next.board, own, them)) return false
@@ -331,7 +366,7 @@ function rawLegalMoves(pos: Position): Move[] {
       })
     case 'atomic':
       return pseudo.filter((m) => {
-        const next = play(pos, m)
+        const next = playOnBoard(pos, m)
         const own = findKing(next.board, us)
         if (own < 0) return false
         if (findKing(next.board, them) < 0) return true
@@ -340,7 +375,7 @@ function rawLegalMoves(pos: Position): Move[] {
     default: {
       if (findKing(pos.board, us) < 0) return pseudo
       return pseudo.filter((m) => {
-        const next = play(pos, m)
+        const next = playOnBoard(pos, m)
         const own = findKing(next.board, us)
         return own < 0 || !attackedBy(next.board, own, them)
       })
@@ -398,6 +433,13 @@ function variantEnd(pos: Position): Outcome | null {
       return null
     case 'racingKings':
       return racingEnd(pos)
+    case 'trapDoor': {
+      // A king can only be missing because it fell.
+      const w = findKing(pos.board, 'w') >= 0
+      const b = findKing(pos.board, 'b') >= 0
+      if (w && b) return null
+      return { winner: w ? 'w' : b ? 'b' : null, reason: 'kingFell' }
+    }
     case 'antichess':
       for (const c of order) if (countPieces(pos.board, c) === 0) return { winner: c, reason: 'noPieces' }
       return null
@@ -423,6 +465,10 @@ export function insufficientMaterial(pos: Position): boolean {
   const v = pos.variant
   if (v === 'kingOfTheHill' || v === 'crazyhouse' || v === 'antichess' || v === 'horde' || v === 'racingKings')
     return false
+  const gone = isDropped(pos)
+  // Before the ring falls a king can still be lost to it.
+  if (v === 'trapDoor' && !gone) return false
+  let stuck = 0
   let minors = 0
   const bishopColors: number[] = []
   let bishops = 0
@@ -430,7 +476,9 @@ export function insufficientMaterial(pos: Position): boolean {
   for (let sq = 0; sq < 64; sq++) {
     const p = pos.board[sq]
     if (!p || p.role === 'k') continue
-    if (p.role === 'n') {
+    // A pawn left on the last rank but one when the ring fell can never move or capture.
+    if (gone && p.role === 'p' && sq >> 3 === (p.color === 'w' ? 6 : 1)) stuck++
+    else if (p.role === 'n') {
       knights++
       minors++
     } else if (p.role === 'b') {
@@ -440,6 +488,7 @@ export function insufficientMaterial(pos: Position): boolean {
     } else return false
   }
   if (v === 'threeCheck') return minors === 0
+  if (stuck) return minors === 0
   if (minors <= 1) return true
   if (v === 'atomic') return false
   if (knights === 0 && bishops === 2) {
@@ -489,6 +538,10 @@ export function reasonText(reason: Reason, winner: Color | null): string {
       return `${side} won: king reached the last rank`
     case 'raceDraw':
       return 'Draw: both kings reached the last rank'
+    case 'kingFell':
+      return winner
+        ? `${side} won: the ${winner === 'w' ? 'black' : 'white'} king fell through the trap door`
+        : 'Draw: both kings fell through the trap door'
   }
 }
 
@@ -499,6 +552,7 @@ export function positionKey(pos: Position): string {
     s += p ? (p.color === 'w' ? p.role.toUpperCase() : p.role) + (p.promoted ? '~' : '') : '.'
   }
   s += pos.turn
+  if (isDropped(pos)) s += '|dropped'
   s += `|${[...pos.castling.w].sort().join(',')}|${[...pos.castling.b].sort().join(',')}`
   // Only count the en-passant square when a pawn could really use it.
   let ep = '-'

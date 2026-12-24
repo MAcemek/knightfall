@@ -82,6 +82,10 @@ export interface BoardProps {
   checkSquare?: string | null;
   /** The pieces offered on promotion (default queen, knight, rook, bishop; antichess adds the king). */
   promotionPieces?: readonly PromoPiece[];
+  /** Squares that no longer exist (Trap Door): drawn as a dark pit, with no coordinates, and they ignore the pointer. */
+  voidSquares?: ReadonlySet<string>;
+  /** With `legalDests`: the rank a pawn of each colour promotes on. Default 8 for White, 1 for Black. */
+  promotionRanks?: Readonly<Record<'w' | 'b', string>>;
   className?: string;
   children?: ReactNode;
 }
@@ -204,6 +208,8 @@ export function Board({
   legalDests,
   checkSquare: checkSquareProp,
   promotionPieces = PROMO,
+  voidSquares,
+  promotionRanks,
   className = '',
   children,
 }: BoardProps) {
@@ -319,7 +325,7 @@ export function Board({
     const map = new Map<string, { to: string; promotion: boolean; capture: boolean }[]>();
     if (!canMove) return map;
     if (legalDests) {
-      const lastRank = color === 'w' ? '8' : '1';
+      const lastRank = promotionRanks?.[color] ?? (color === 'w' ? '8' : '1');
       const codeAt = (sq: string) => pieces.find((p) => p.sq === sq)?.code;
       for (const [from, tos] of legalDests) {
         const pawn = codeAt(from) === `${color}P`;
@@ -341,7 +347,7 @@ export function Board({
       map.set(m.from, list);
     }
     return map;
-  }, [chess, canMove, color, legalDests, pieces]);
+  }, [chess, canMove, color, legalDests, pieces, promotionRanks]);
 
   const checkSquare = useMemo(() => {
     if (legalDests) return checkSquareProp ?? null;
@@ -435,6 +441,10 @@ export function Board({
     // A new left press while a drag is "active" means the old gesture ended without a pointerup: drop it.
     if (dragActive && e.button !== 2) setDragBoth(null);
     if (!sq) return;
+    if (voidSquares?.has(sq)) {
+      setSelected(null);
+      return;
+    }
 
     const leftFree = e.button === 0 && !promo;
     if (leftFree) clearAnnotations();
@@ -626,6 +636,7 @@ export function Board({
           checkSquare={checkSquare}
           pulse={pulse}
           coords={coords}
+          voidSquares={voidSquares}
         />
 
         {/* Legal move / premove dots */}
@@ -739,7 +750,7 @@ export function Board({
  * The 64 squares with their tints. Memoised: it re-renders only when a highlight actually changes,
  * not on every parent render (Rush re-renders its board 10×/s for the clock) and never during a drag.
  */
-const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selected, premove, premoveMode, tints, userMarks, mark, checkSquare, pulse, coords }: {
+const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selected, premove, premoveMode, tints, userMarks, mark, checkSquare, pulse, coords, voidSquares }: {
   orientation: 'white' | 'black';
   lastMove: [string, string] | null | undefined;
   selected: string | null;
@@ -751,7 +762,10 @@ const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selecte
   checkSquare: string | null;
   pulse: string[] | undefined;
   coords: boolean;
+  voidSquares: ReadonlySet<string> | undefined;
 }) {
+  // Rank labels go down the left edge and file labels along the bottom; with the outer ring gone, both move in one.
+  const edge = voidSquares?.size ? 1 : 0;
   const squares = useMemo(() => {
     const out: string[] = [];
     for (let row = 0; row < 8; row++) for (let col = 0; col < 8; col++) out.push(xyToSquare(col, row, orientation)!);
@@ -767,6 +781,13 @@ const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selecte
         const isPremove = premove && (premove[0] === sq || premove[1] === sq);
         const userMark = userMarks[sq];
         const { col, row } = squareToXY(sq, orientation);
+        if (voidSquares?.has(sq)) {
+          return (
+            <div key={sq} className="relative bg-ink-950" data-square={sq} data-gone="true">
+              <div className="absolute inset-0 shadow-[inset_0_0_10px_rgb(0_0_0/0.9)]" />
+            </div>
+          );
+        }
         return (
           <div key={sq} className="relative" style={{ background: light ? 'var(--color-sq-light)' : 'var(--color-sq-dark)' }} data-square={sq}>
             {isLast && <div className="absolute inset-0" style={{ background: 'rgb(255 196 84 / 0.42)' }} />}
@@ -781,12 +802,12 @@ const SquaresLayer = memo(function SquaresLayer({ orientation, lastMove, selecte
               <div className="absolute inset-0 animate-check" style={{ background: 'radial-gradient(circle, rgb(255 60 60 / 0.95) 0%, rgb(230 30 30 / 0.55) 40%, transparent 72%)' }} />
             )}
             {pulse?.includes(sq) && <div className="kf-hint-fill absolute inset-0" />}
-            {coords && col === 0 && (
+            {coords && col === edge && (
               <span className={`absolute left-[3%] top-[2%] text-[clamp(10px,2.6vw,13px)] font-semibold ${light ? 'text-[var(--color-sq-dark)]' : 'text-[var(--color-sq-light)]'}`}>
                 {sq[1]}
               </span>
             )}
-            {coords && row === 7 && (
+            {coords && row === 7 - edge && (
               <span className={`absolute bottom-[1%] right-[4%] text-[clamp(10px,2.6vw,13px)] font-semibold ${light ? 'text-[var(--color-sq-dark)]' : 'text-[var(--color-sq-light)]'}`}>
                 {sq[0]}
               </span>
@@ -884,7 +905,8 @@ function PromotionPicker({ color, upsideDown, square, orientation, choices, onPi
   onCancel: () => void;
 }) {
   const { col, row } = squareToXY(square, orientation);
-  const down = row === 0;
+  // Open towards the middle: after a Trap Door drop the last rank is one row in from the edge.
+  const down = row < 4;
   return (
     <div className="absolute inset-0 z-50 animate-fade-in bg-black/40" onPointerDown={(e) => { e.stopPropagation(); onCancel(); }}>
       {choices.map((p, i) => {

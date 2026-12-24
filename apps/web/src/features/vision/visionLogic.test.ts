@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   accuracyPercent,
+  attackPuzzle,
+  attacks,
+  blindfoldLength,
+  blindfoldPuzzle,
   clockText,
   isKnightMove,
   isLightSquare,
@@ -191,5 +195,51 @@ describe('bests', () => {
 
   it('does not store a zero score as a best', () => {
     expect(recordBest({}, 'knight', 'w', 0)).toEqual({ bests: {}, isNew: false, previous: null });
+  });
+});
+
+describe('attacks', () => {
+  const occ = (...n: string[]) => new Set(n.map(sq));
+  it('slides until something is in the way', () => {
+    expect(attacks({ kind: 'R', sq: sq('a1') }, sq('a8'), occ('a1'))).toBe(true);
+    expect(attacks({ kind: 'R', sq: sq('a1') }, sq('a8'), occ('a1', 'a4'))).toBe(false);
+    expect(attacks({ kind: 'B', sq: sq('c1') }, sq('h6'), occ('c1'))).toBe(true);
+    expect(attacks({ kind: 'Q', sq: sq('d1') }, sq('e3'), occ('d1'))).toBe(false);
+  });
+  it('knows knights jump and pawns take diagonally forward', () => {
+    expect(attacks({ kind: 'N', sq: sq('g1') }, sq('f3'), occ('g1', 'g2', 'f2'))).toBe(true);
+    expect(attacks({ kind: 'P', sq: sq('e5') }, sq('d4'), occ())).toBe(true);
+    expect(attacks({ kind: 'P', sq: sq('e5') }, sq('e4'), occ())).toBe(false);
+    expect(attacks({ kind: 'P', sq: sq('e5') }, sq('d6'), occ())).toBe(false);
+  });
+});
+
+describe('attackPuzzle', () => {
+  it('always has attackers and non attackers, and pieces never share a square', () => {
+    const rng = seeded(7);
+    for (let i = 0; i < 100; i++) {
+      const p = attackPuzzle(rng);
+      const squares = p.pieces.map((x) => x.sq);
+      expect(new Set([...squares, p.target]).size).toBe(squares.length + 1);
+      expect(p.answers.length).toBeGreaterThan(0);
+      expect(p.answers.length).toBeLessThan(p.pieces.length);
+    }
+  });
+});
+
+describe('blindfold', () => {
+  it('gets longer as answers are right', () => {
+    expect([0, 1, 2, 4, 6, 20].map(blindfoldLength)).toEqual([1, 1, 2, 3, 4, 4]);
+  });
+  it('replaying the moves lands the asked piece on the answer', () => {
+    const rng = seeded(3);
+    for (let i = 0; i < 100; i++) {
+      const p = blindfoldPuzzle(rng, 1 + (i % 4));
+      const now = new Map(p.pieces.map((x) => [x.kind, x.sq]));
+      expect(now.size).toBe(p.pieces.length);
+      expect(p.moves).toHaveLength(1 + (i % 4));
+      for (const m of p.moves) now.set(m[0] as 'N', sq(m.slice(1)));
+      expect(now.get(p.asked)).toBe(p.answer);
+    }
   });
 });

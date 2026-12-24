@@ -1,7 +1,9 @@
+import { isTrainableTheme } from '../../shared/themes.ts';
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import type { Puzzle } from '@knightfall/core';
 import {
+  TEMPLATES, MAX_PUZZLES as TEMPLATE_MAX,
   MAX_LINK_CHARS,
   MAX_PUZZLES,
   addResult,
@@ -481,5 +483,15 @@ describe('coachView', () => {
     const a = owner('a', 1, 2, [{ memberId: 'm1', name: 'Ana', results: [ok, null] }]);
     const c = coachView([a]).members[0].cells[0]!;
     expect(c).toMatchObject({ solved: 1, total: 2, firstTryPct: 50, missed: [] });
+  });
+});
+
+describe('TEMPLATES', () => {
+  it('only use themes and sizes the builder offers', () => {
+    for (const t of TEMPLATES) {
+      expect(t.themes.every(isTrainableTheme)).toBe(true);
+      expect(Number(t.count)).toBeLessThanOrEqual(TEMPLATE_MAX);
+      expect(t.title.length).toBeLessThanOrEqual(60);
+    }
   });
 });

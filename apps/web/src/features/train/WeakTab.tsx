@@ -25,7 +25,7 @@ export function WeakTab() {
           </Link>
         }
       >
-        Solve some puzzles first. A theme counts once you have tried at least five of its puzzles.
+        Solve some puzzles first. A theme counts once you have tried at least five of its puzzles, then this tab picks the ones to work on.
       </EmptyState>
     );
   }

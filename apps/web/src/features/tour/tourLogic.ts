@@ -39,7 +39,7 @@ const ITEMS: Record<string, { title: string; body: string }> = {
     title: 'Train',
     body: 'Practise one idea at a time: tactics themes, My mistakes (puzzles you missed, from your games and your weak themes), openings, endgames and club assignments. Nothing here changes your rating.',
   },
-  play: { title: 'Play', body: 'Whole games: bot games, the computer in eight variants, or two players over the board on one device.' },
+  play: { title: 'Play', body: 'Whole games: bot games, the computer in nine variants, or two players over the board on one device.' },
   battle: {
     title: 'Battle',
     body: "Race a friend or your whole club on the same puzzles. Share your code, or type a friend's code to challenge them.",

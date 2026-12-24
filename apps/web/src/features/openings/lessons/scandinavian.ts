@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'scandinavian',
+  goodFor: 'you want to reach your own kind of game on move one.',
+  white: ['Develop with a gain of time by attacking the black queen.', 'Use the extra central pawn to get more room.'],
+  black: ['Recapture, then keep the queen somewhere safe.', 'Build a wall with ...c6 and ...e6 and develop behind it.'],
+  intro: 'The Scandinavian hits the e4 pawn right away. You decide what kind of game it will be.',
+  main: [
+    ['e4', 'White puts a pawn in the centre to claim space.'],
+    ['d5', 'You challenge that pawn at once, before White can settle.', 'd5e4'],
+    ['exd5', 'White captures, since leaving the pawn would let you take it.'],
+    ['Qxd5', 'Take back with the queen.'],
+    ['Nc3', 'White develops and attacks the queen, gaining time.', 'c3d5'],
+    ['Qa5', 'A good square: out of reach and watching the c3 knight.', 'a5c3'],
+    ['d4', 'White fills the centre while your queen is out early.'],
+    ['Nf6', 'Your knight comes out and keeps an eye on d5 and e4.'],
+    ['Nf3', 'White brings out a knight and protects d4.'],
+    ['c6', 'Gives the queen a way home and keeps white knights out of d5.', 'a5d8'],
+    ['Bc4', 'White aims the bishop at f7, your weakest square.', 'c4f7'],
+    ['Bf5', 'The light bishop gets out before ...e6 closes the door.'],
+    ['Bd2', 'White sets up a surprise against your queen by opening the knight to move.', 'd2a5'],
+    ['e6', 'A solid wall, and the dark bishop can now move.'],
+    ['Qe2', 'White prepares to castle on the long side.'],
+    ['Bb4', 'Pin the knight so it cannot jump and uncover an attack.', 'b4d2'],
+  ],
+  sides: [
+    {
+      title: 'What if they do not take, with 2.e5?',
+      after: 2,
+      moves: [
+        ['e5', 'White pushes past your pawn to gain space instead of trading.'],
+        ['Bf5', 'Free the bishop while you can.'],
+        ['d4', 'White supports the e5 pawn so it cannot be picked off.'],
+        ['e6', 'Now close the pawn chain, a line of pawns protecting each other.'],
+        ['Nf3', 'White develops and gets ready to castle.'],
+        ['c5', 'Attack the base of the chain.', 'c5d4'],
+      ],
+    },
+    {
+      title: 'What if you play 2...Nf6 instead?',
+      after: 3,
+      moves: [
+        ['Nf6', 'You leave the pawn for now and take it back with the knight.', 'f6d5'],
+        ['d4', 'White takes more of the centre before winning back d5.'],
+        ['Nxd5', 'You recover the pawn without moving the queen.'],
+        ['c4', 'White chases your knight and gains space at the same time.', 'c4d5'],
+        ['Nb6', 'Step back and aim at c4.'],
+      ],
+    },
+    {
+      title: 'A mistake to punish: the loose bishop',
+      after: 8,
+      moves: [
+        ['Nf3', 'White develops a knight and prepares to castle.'],
+        ['Bg4', 'You pin the knight to the queen.'],
+        ['h3', 'White asks your bishop to trade or retreat.'],
+        ['Bxf3', 'Give the bishop for the knight.'],
+        ['gxf3?', 'This capture wrecks the pawns around the white king. Qxf3 was right.'],
+        ['c6', 'Stay calm. The damaged pawns will be a target for a long time.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Bd2 Bg4 Nb5',
+      q: 'The bishop behind d2 is hitting your queen. Where should she go?',
+      ok: 'Qb6',
+      hint: 'Step off the line and keep watching b2 and b5.',
+      yes: 'Good. The queen is safe and still active.',
+      no: { Qxd2: 'That gives the queen away for a bishop.', Qxb5: 'That trades your queen for a knight.' },
+    },
+    {
+      pos: 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 Bg4 h3 Bh5 g4 Bg6 Ne5 c6 h4 Nbd7 Nxd7 Nxd7 h5',
+      q: 'White is trying to trap your bishop. Where does it go?',
+      ok: 'Be4',
+      hint: 'Look forward, not back.',
+      yes: 'Well found. The bishop escapes to a strong square.',
+      no: { 'O-O-O': 'Castling leaves the bishop to be taken.', f6: 'The bishop is attacked right now. Move it.' },
+    },
+    {
+      pos: 'e4 d5 exd5 Qxd5 Nc3 Qa5 b4',
+      q: 'White offered a pawn on b4. Is it free?',
+      ok: 'Qxb4',
+      hint: 'What protects b4?',
+      yes: 'Yes. Nothing useful defends it, so you take it.',
+      no: { Qb6: 'You can simply take the pawn.' },
+    },
+    {
+      pos: 'e4 d5 exd5 Qxd5 Nc3 Qa5 Nf3 Nf6 Bc4 Bg4 Bxf7+',
+      q: 'White gives up a bishop with check. Should you take it?',
+      ok: 'Kxf7',
+      hint: 'Count what White gets back for the bishop.',
+      yes: 'Right. White does not get enough for the piece.',
+      no: { Kd8: 'There is no need to move away. The bishop can be taken.' },
+    },
+    {
+      pos: 'e4 d5 exd5 Qxd5 Bc4',
+      q: 'White developed the bishop to attack your queen. Look again.',
+      ok: 'Qxc4',
+      hint: 'Is the bishop protected?',
+      yes: 'Yes. Nothing defends c4, so the bishop is free.',
+      no: { Qd8: 'You do not need to run. The bishop can be captured.', 'Qe5+': 'A check, but there is a whole bishop to take.' },
+    },
+  ],
+};
+
+export default lesson;

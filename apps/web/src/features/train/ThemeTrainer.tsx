@@ -7,6 +7,7 @@ import { themeLabel } from '../../shared/themes.ts';
 import { EmptyState, Icons, Pill } from '../../shared/ui.tsx';
 import { DIFFICULTIES, parseDifficulty, parseThemeParam, trainTargetRating } from './trainLogic.ts';
 import { recordTheme } from './recordTheme.ts';
+import { SessionGuide } from './SessionGuide.tsx';
 import { TrainSession, type TrainSource } from './TrainSession.tsx';
 
 /** /train/theme/:keys — unrated puzzles that match any of the chosen themes, near the player's level. */
@@ -45,6 +46,7 @@ export function ThemeTrainer() {
             </Pill>
           ))}
           <Pill>{DIFFICULTIES.find((d) => d.id === difficulty)?.label}</Pill>
+          {themes.length === 1 && <SessionGuide key={themes[0]} theme={themes[0]} />}
         </div>
       }
       source={source}

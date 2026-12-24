@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'sicilian-dragon',
+  goodFor: 'you love a race where both sides attack.',
+  white: ['Castle on the queen side and push the h-pawn.', 'Trade off the g7 bishop with Bh6.'],
+  black: ['Use the g7 bishop on the long diagonal.', 'Attack down the c-file.'],
+  intro: 'The Dragon puts a bishop on g7, pointing down the long diagonal. Both kings get attacked.',
+  main: [
+    ['e4', 'White takes the centre with the king pawn.'],
+    ['c5', 'You start the Sicilian, fighting for d4 from the side.'],
+    ['Nf3', 'White brings out a knight and prepares to push d4.'],
+    ['d6', 'Your pawn guards e5 and opens the bishop.'],
+    ['d4', 'White opens the centre so the pieces can get out.'],
+    ['cxd4', "You trade your c-pawn for White's centre pawn."],
+    ['Nxd4', 'White takes back and puts a knight in the middle.'],
+    ['Nf6', 'Your knight attacks the e4 pawn.', 'f6e4'],
+    ['Nc3', 'White brings out a knight to guard e4.'],
+    ['g6', 'Make a home for the bishop on g7. This is a fianchetto.', 'f8g7'],
+    ['Be3', 'White develops toward the queen side.'],
+    ['Bg7', 'This is the Dragon bishop, pointing down the long diagonal.', 'g7b2'],
+    ['f3', 'White guards e4 and stops ...Ng4.', 'f3g4'],
+    ['O-O', 'Your king is safe for now.'],
+    ['Qd2', 'White lines up the queen to play Bh6 later.', 'd2h6'],
+    ['Nc6', 'Your knight comes out and watches d4.'],
+    ['O-O-O', 'White castles on the queen side. A race begins.'],
+    ['d5', 'Strike in the centre when the king is on that side.', 'd5e4'],
+  ],
+  sides: [
+    {
+      title: 'What if they play 6.Be2?',
+      after: 10,
+      moves: [
+        ['Be2', 'White picks a calmer system with a quiet bishop.'],
+        ['Bg7', 'You fianchetto the bishop on the long diagonal.'],
+        ['O-O', 'White castles to get the king safe.'],
+        ['O-O', 'You castle too, so your king is safe.'],
+        ['Nb3', 'White steps back to keep the knight from being traded.'],
+        ['Nc6', 'Your knight comes out to fight for d4.'],
+      ],
+    },
+    {
+      title: 'Watch out: ...Ng4 at the wrong moment',
+      after: 10,
+      moves: [
+        ['Be3', 'White develops the bishop to support d4.'],
+        ['Ng4?', 'Too soon. A check refutes it.'],
+        ['Bb5+', 'This check wins material because your knight hangs.', 'b5e8 d1g4'],
+      ],
+    },
+    {
+      title: 'A plan to know: the queenside attack',
+      after: 16,
+      moves: [
+        ['Bc4', 'White puts the bishop on a strong diagonal.'],
+        ['Bd7', 'You prepare to put a rook on c8.'],
+        ['O-O-O', 'White castles long, on the queenside.'],
+        ['Rc8', 'The rook attacks down the c-file.', 'c8c4'],
+        ['Bb3', 'The bishop steps back away from your rook.'],
+        ['Ne5', 'The knight heads to c4.', 'e5c4'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Ng4',
+      q: 'You played ...Ng4 too early. Play as White: what punishes it?',
+      ok: 'Bb5+',
+      hint: 'A check that uncovers the queen.',
+      yes: 'Exactly. After Black blocks, the knight falls.',
+      no: { Qxg4: 'The c8 bishop takes the queen.' },
+    },
+    {
+      pos: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 g4 Nxd4',
+      q: 'As White would see it: which piece takes back on d4?',
+      ok: 'Bxd4',
+      hint: 'Keep the queen back.',
+      yes: 'Right. The bishop takes and faces your Dragon bishop.',
+      no: { Qxd4: 'Then ...Nxg4 uncovers the g7 bishop against your queen.' },
+    },
+    {
+      pos: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 Nc6 Nxc6',
+      q: 'White traded on c6. Which pawn takes back?',
+      ok: 'bxc6',
+      hint: 'Capture toward the centre.',
+      yes: 'Yes. You gain control of d5.',
+      no: { Qd7: 'Take back with a pawn.' },
+    },
+    {
+      pos: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 f3 Bg7 Nf5',
+      q: 'The knight landed on f5. What is the best capture?',
+      ok: 'gxf5',
+      hint: 'Which capture wins the knight and keeps your g7 bishop?',
+      yes: 'Good. You win a whole knight.',
+      no: { Bxf5: 'That trades a bishop for a knight. A pawn can capture instead.' },
+    },
+    {
+      pos: 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Bh6',
+      q: 'White put the bishop on h6 too soon. What do you do?',
+      ok: 'Bxh6',
+      hint: 'Your bishop is not on g7 yet.',
+      yes: 'Yes. The bishop on h6 had no defender.',
+      no: { Bg7: 'You can capture right away.' },
+    },
+  ],
+};
+
+export default lesson;

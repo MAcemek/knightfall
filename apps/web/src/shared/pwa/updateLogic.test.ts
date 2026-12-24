@@ -26,7 +26,7 @@ function memoryStorage(): KeyValueStorage & { data: Record<string, string> } {
 
 describe('canReloadNow', () => {
   it('allows calm pages', () => {
-    for (const p of ['/', '/play', '/stats', '/settings', '/train', '/train/woodpecker', '/train/endgames', '/train/openings', '/train/vision', '/custom', '/analysis', '/analysis/insights', '/coach', '/coach/week', '/coach/library/more']) {
+    for (const p of ['/', '/play', '/stats', '/settings', '/train', '/train/woodpecker', '/train/endgames', '/train/openings', '/train/vision', '/custom', '/analysis', '/analysis/insights', '/coach', '/train/endgames/s/rook', '/train/endgames/t/rook-minor', '/train/themes/guide/fork', '/coach/week', '/coach/library/more']) {
       expect(canReloadNow(p), p).toBe(true);
     }
   });
@@ -39,6 +39,8 @@ describe('canReloadNow', () => {
       '/daily',
       '/puzzles',
       '/train/theme/fork',
+      '/train/endgames/rook-v-bishop',
+      '/train/openings/learn/italian-game',
       '/train/review',
       '/train/weak',
       '/train/games/play',

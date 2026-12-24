@@ -5,6 +5,7 @@ import { db } from '../../shared/db.ts';
 import { deleteGame } from '../../shared/analysis/index.ts';
 import { userSide } from '../../shared/analysis/side.ts';
 import { setSetting, useSettings } from '../../shared/settings.ts';
+import { TrapDoorCard } from './TrapDoorCard.tsx';
 import { Button, EmptyState, Icons, PageHeader, Panel, Pill, Segmented, Switch } from '../../shared/ui.tsx';
 import {
   BOT_MAX, BOT_MIN, defaultElo, formatClock, latestRapidRating, levelLabel, pastGameRow, resolveColor, snapElo, TIME_CONTROLS,
@@ -121,6 +122,10 @@ export function Lobby({ api }: { api: BotGameApi }) {
       >
         Play a friend on this device
       </Link>
+
+      <div className="mb-4">
+        <TrapDoorCard title="Try Trap Door" />
+      </div>
 
       {saved && (
         <Panel className="mb-4 animate-rise">

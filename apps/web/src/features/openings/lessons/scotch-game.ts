@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'scotch-game',
+  goodFor: 'you like open positions where pieces move freely.',
+  white: ['Open the centre on move three.', 'Keep your extra space and develop before attacking.'],
+  black: ['Develop with threats against the e4 pawn.', 'Use the open lines and the two bishops.'],
+  intro: 'The Scotch opens the centre early. You get free piece play without much waiting.',
+  main: [
+    ['e4', 'White takes the centre and frees the queen and a bishop.'],
+    ['e5', 'Black does the same to claim an equal share.'],
+    ['Nf3', 'The knight comes out and attacks the e5 pawn.', 'f3e5'],
+    ['Nc6', 'Black brings out a knight to defend the pawn.'],
+    ['d4', 'The Scotch move. You challenge e5 at once.', 'd4e5'],
+    ['exd4', 'Black takes the pawn, or White would get too much centre.'],
+    ['Nxd4', 'Take back with the knight, which now stands in the centre.'],
+    ['Nf6', 'Black develops and attacks e4.', 'f6e4'],
+    ['Nxc6', 'Trade knights to gain time for your pawn to advance.'],
+    ['bxc6', 'Black takes back toward the centre.'],
+    ['e5', 'The pawn kicks the knight.', 'e5f6'],
+    ['Qe7', 'Black pins your pawn against your king, so it needs care.', 'e7e1'],
+    ['Qe2', 'Your queen covers e5 and blocks the pin.', 'e2e5'],
+    ['Nd5', 'The knight finds a good home in the centre.'],
+    ['c4', 'Chase the knight and take more space.', 'c4d5'],
+    ['Ba6', 'Black pins your c4 pawn to the queen.', 'a6e2'],
+  ],
+  sides: [
+    {
+      title: 'What if they play 4...Bc5?',
+      after: 7,
+      moves: [
+        ['Bc5', 'Black attacks your knight with a developing move.', 'c5d4'],
+        ['Be3', 'Protect the knight and face the bishop.'],
+        ['Qf6', 'The queen adds another attacker on the d4 knight.', 'f6d4'],
+        ['c3', 'A firm support for the knight.'],
+        ['Nge7', 'Black develops the last knight.'],
+      ],
+    },
+    {
+      title: 'What if they grab the e4 pawn too soon?',
+      after: 7,
+      moves: [
+        ['d6', 'Black supports the centre and opens a path for a bishop.'],
+        ['Nc3', 'Your knight comes out and protects e4.'],
+        ['Nf6', 'Black develops a knight and attacks e4.'],
+        ['Bc4', 'Your bishop aims at f7, the weak square.'],
+        ['Nxe4?', 'This grab leaves f7 with too little cover.'],
+        ['Qf3', 'Your queen hits the e4 knight and looks at f7.'],
+      ],
+    },
+    {
+      title: 'What if they bring the queen to h4?',
+      after: 7,
+      moves: [
+        ['Qh4', 'The queen comes out early to attack your e4 pawn.', 'h4e4'],
+        ['Nc3', 'Your knight comes out and protects e4.'],
+        ['Bb4', 'Black pins your knight so it stops guarding e4.', 'b4e1'],
+        ['Nb5', 'Your knight now threatens c7, even though it means letting e4 go.', 'b5c7'],
+        ['Qxe4+', 'Black grabs the pawn with check, which costs time later.'],
+        ['Be2', 'Block the check and develop. You have a big lead in development for one pawn.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nxd4',
+      q: 'Black traded knights on d4. How do you take back?',
+      ok: 'Qxd4',
+      hint: 'Only one piece can do it.',
+      yes: 'Right. Your queen is strong there, since nothing can easily chase it.',
+      no: { c3: 'Take the knight first.', Bd3: 'You would stay a piece down.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nc6 d4 d6 dxe5 dxe5',
+      q: 'Pawns were traded. Which move leaves the black king stuck in the middle?',
+      ok: 'Qxd8+',
+      hint: 'A queen trade with check.',
+      yes: 'Yes. Black can no longer castle after taking back with the king.',
+      no: { Nxe5: 'Black simply takes your queen on d1.', Bc4: 'Good, but trading queens first is stronger.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nc3 Bb4 Be2 Qxe4 Nb5 Qxg2',
+      q: 'The queen grabbed g2. What is your strongest reply?',
+      ok: 'Bf3 Nxc7+',
+      hint: 'Attack the queen, or check the king first.',
+      yes: 'Well done. Black now has real problems.',
+      no: { Rf1: 'Passive. You can attack the queen.', Qd5: 'Too slow. Hit the queen or the king.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Qh4 Nc3 Bb4 Be2 Bxc3+',
+      q: 'Black gave up the bishop with check. How do you take back?',
+      ok: 'bxc3',
+      hint: 'Use a pawn so your knight on d4 stays protected.',
+      yes: 'Yes. You keep the pair of bishops and a strong knight.',
+      no: { Kf1: 'There is no need to move the king. Capture the bishop.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Bb6 Nxc6 Bxe3',
+      q: 'Black took your bishop. Which move in between wins material?',
+      ok: 'Nxd8',
+      hint: 'Before taking back, look for something bigger.',
+      yes: 'Yes. Take the queen, and the bishop can be dealt with next.',
+      no: { fxe3: 'That takes a bishop but misses the queen.' },
+    },
+  ],
+};
+
+export default lesson;

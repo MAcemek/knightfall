@@ -94,7 +94,7 @@ export interface BackupSummary {
 export type ParseResult = { ok: true; backup: CleanBackup; summary: BackupSummary } | { ok: false; error: string };
 
 /** kv keys a device has before any progress: settings, the name, bookkeeping. Anything else counts as progress. */
-const FRESH_KEYS = new Set([...DEVICE_KEYS, 'settings', 'playerName', 'achievementsSeeded', 'reviewCursor', 'analysisPrefs']);
+const FRESH_KEYS = new Set([...DEVICE_KEYS, 'settings', 'playerName', 'achievementsSeeded', 'reviewCursor', 'analysisPrefs', 'puzzleRated', 'puzzleDifficulty', 'themeGuidesRead']);
 
 /**
  * Nothing on this device would be lost by replacing it: no rows outside kv and no progress key. Only then may a
@@ -152,7 +152,7 @@ const isSide = (x: unknown): boolean => isObj(x) && (x.white === null || isNum(x
 const isDateKey = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
 const isBox = (x: unknown): boolean => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 5;
 
-const ATTEMPT_MODES = ['rated', 'daily', 'rush', 'battle', 'custom', 'theme', 'review', 'woodpecker'];
+const ATTEMPT_MODES = ['rated', 'daily', 'rush', 'battle', 'custom', 'theme', 'review', 'woodpecker', 'casual'];
 const PUZZLE_SOURCES = ['lichess', 'custom'];
 const RUSH_MODES = ['3min', '5min', 'survival'];
 const RESULTS = ['win', 'loss', 'draw'];
@@ -377,7 +377,16 @@ function kvValueOk(key: string, v: unknown): boolean {
       return isStr(v) && /^[A-Za-z0-9]{8}$/.test(v);
     case 'tourState':
       return isObj(v) && (v.status === 'done' || v.status === 'skipped') && isNum(v.at);
+    case 'workout':
+      return isObj(v) && isDateKey(v.date) && Array.isArray(v.steps);
     // Training plan values: only the shape is checked here, their readers sanitise the rest.
+    case 'puzzleRated':
+      return isBool(v);
+    case 'puzzleDifficulty':
+      return isStr(v);
+    case 'themeGuidesRead':
+    case 'openingLessons':
+      return isObj(v) && isObj(v.done) && Object.values(v.done).every(isStrArr);
     case 'woodNext':
     case 'coachLibrary':
       return isStrArr(v);

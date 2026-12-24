@@ -3,7 +3,7 @@
  * own: every function that needs the time takes `now` (ms).
  *
  * The state is plain data so it can be saved as it is. Positions are never stored; they are rebuilt from the start
- * position and the moves (`otbPositions`). Any of the nine variants can be played, with no clock or with one of
+ * position and the moves (`otbPositions`). Any of the ten variants can be played, with no clock or with one of
  * the seven kinds of clock (`clock` is null without one).
  */
 import {

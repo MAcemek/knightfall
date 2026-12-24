@@ -3,12 +3,12 @@ import { bucketFor, BUCKET_SIZE, type Glicko, type Puzzle } from '@knightfall/co
 import { db, defaults, getKV, KEYS, setKV, type Attempt, type StreakState } from '../../shared/db.ts';
 import { findPuzzle, loadBucket, prefetchAround, puzzleNear } from '../../shared/puzzleSource.ts';
 import type { RunnerResult } from '../../shared/PuzzlePlayer/index.ts';
-import { nextStreak, pendingAction, ratedOutcome, type PendingRated, type StreakStep } from './logic.ts';
+import { nextStreak, parseDifficulty, pendingAction, ratedOutcome, ratedSwitchLocked, stillFits, targetRating, type Difficulty, type PendingRated, type StreakStep } from './logic.ts';
 
 /** How the current puzzle counts. */
-export type SessionMode = 'rated' | 'replay';
+export type SessionMode = 'rated' | 'casual' | 'replay';
 
-export type ResultKind = 'gain' | 'loss' | 'hinted' | 'replay-solved' | 'replay-failed';
+export type ResultKind = 'gain' | 'loss' | 'hinted' | 'casual-solved' | 'casual-failed' | 'replay-solved' | 'replay-failed';
 
 export interface PuzzleResult {
   kind: ResultKind;
@@ -66,11 +66,14 @@ export async function settleAbandoned(): Promise<number | null> {
   return rated.delta;
 }
 
-/** The untouched puzzle that was left last time, if it is still in the puzzle set (its marker is dropped if not). */
-async function waitingPuzzle(): Promise<Puzzle | null> {
+/**
+ * The untouched puzzle that was left last time, if it was picked at this difficulty and is still in the puzzle set
+ * (its marker is dropped if not).
+ */
+async function waitingPuzzle(difficulty: Difficulty): Promise<Puzzle | null> {
   const pending = await getKV<PendingRated | null>(KEYS.ratedPending, null);
   if (!pending || pendingAction(pending) !== 'resume') return null;
-  const p = await findPuzzle(pending.puzzleId, pending.puzzleRating);
+  const p = stillFits(pending.difficulty, difficulty) ? await findPuzzle(pending.puzzleId, pending.puzzleRating) : null;
   if (!p) await setKV<PendingRated | null>(KEYS.ratedPending, null);
   return p;
 }
@@ -83,9 +86,23 @@ async function markTouched(puzzleId: string): Promise<void> {
   });
 }
 
+/** An unrated puzzle leaves only an Attempt row: no rating, no streak, no pending marker. */
+async function recordCasual(r: RunnerResult): Promise<void> {
+  await db.attempts.add({
+    puzzleId: r.puzzle.id,
+    mode: 'casual',
+    solved: r.solved,
+    puzzleRating: r.puzzle.rating,
+    hintsUsed: r.hintsUsed,
+    timeMs: r.timeMs,
+    at: Date.now(),
+    themes: r.puzzle.themes,
+  });
+}
+
 /**
- * Rated-puzzle session: picks puzzles near the player's Glicko rating, applies the rating/streak
- * rules on the first outcome, writes Attempt rows, and prefetches the next puzzle.
+ * Puzzle session: picks puzzles near the player's Glicko rating (shifted by the difficulty), applies the
+ * rating/streak rules on the first outcome of a rated one, writes Attempt rows, and prefetches the next puzzle.
  */
 export function useRatedSession() {
   const [puzzle, setPuzzle] = useState<Puzzle | null>(null);
@@ -97,12 +114,24 @@ export function useRatedSession() {
   /** Rating change from a previously abandoned puzzle that was just settled as a miss. */
   const [abandonedDelta, setAbandonedDelta] = useState<number | null>(null);
 
+  const [rated, setRatedState] = useState(true);
+  const [difficulty, setDifficultyState] = useState<Difficulty>('normal');
+  /** A move was found or a hint taken on the current puzzle. */
+  const [touched, setTouched] = useState(false);
+
   const modeRef = useRef<SessionMode>('rated');
+  const ratedRef = useRef(true);
+  const difficultyRef = useRef<Difficulty>('normal');
+  const touchedRef = useRef(false);
+  /** The current puzzle has had its first outcome. */
+  const doneRef = useRef(false);
+  const currentId = useRef<string | null>(null);
   const recent = useRef<Set<string>>(new Set());
   const seen = useRef<Map<string, Puzzle>>(new Map());
-  const nextRef = useRef<Promise<Puzzle> | null>(null);
+  const nextRef = useRef<{ difficulty: Difficulty; puzzle: Promise<Puzzle> } | null>(null);
   const writeChain = useRef<Promise<unknown>>(Promise.resolve());
   const loadSeq = useRef(0);
+  const loadingRef = useRef(true);
   const eventKey = useRef(0);
   /** A rated puzzle was shown during this mount and has no outcome yet. */
   const unfinished = useRef(false);
@@ -114,10 +143,14 @@ export function useRatedSession() {
     modeRef.current = m;
     setMode(m);
     setResult(null);
+    currentId.current = p.id;
+    touchedRef.current = false;
+    doneRef.current = false;
+    setTouched(false);
     // Left untouched, a rated puzzle waits for the next visit; left after a move or a hint, it is a miss.
     unfinished.current = m === 'rated';
     if (m === 'rated') {
-      const mark: PendingRated = { puzzleId: p.id, puzzleRating: p.rating, themes: p.themes, at: Date.now() };
+      const mark: PendingRated = { puzzleId: p.id, puzzleRating: p.rating, themes: p.themes, at: Date.now(), difficulty: difficultyRef.current };
       writeChain.current = writeChain.current.then(() => setKV(KEYS.ratedPending, mark)).catch(() => {});
     }
     // Always a fresh object so the runner resets even if the same puzzle comes back.
@@ -126,12 +159,14 @@ export function useRatedSession() {
 
   const fetchNext = useCallback(async (): Promise<Puzzle> => {
     const rating = (await getKV<Glicko>(KEYS.puzzleRating, defaults.puzzleRating)).rating;
-    prefetchAround(rating);
-    return puzzleNear(rating, recent.current);
+    const target = targetRating(rating, difficultyRef.current);
+    prefetchAround(target);
+    return puzzleNear(target, recent.current);
   }, []);
 
   const next = useCallback(async () => {
     const seq = ++loadSeq.current;
+    loadingRef.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -140,19 +175,24 @@ export function useRatedSession() {
       // Left for a replay after starting it: a miss.
       const missed = await settleAbandoned();
       if (missed !== null) setAbandonedDelta(missed);
-      let p = await waitingPuzzle();
+      const isRated = ratedRef.current;
+      let p = isRated ? await waitingPuzzle(difficultyRef.current) : null;
       if (!p) {
         const prefetched = nextRef.current;
         nextRef.current = null;
-        p = prefetched ? await prefetched.catch(() => null) : null;
+        p = prefetched && stillFits(prefetched.difficulty, difficultyRef.current) ? await prefetched.puzzle.catch(() => null) : null;
         if (!p || recent.current.has(p.id)) p = await fetchNext();
       }
       if (seq !== loadSeq.current) return;
-      show(p, 'rated');
+      // The switch may have been turned while this loaded.
+      show(p, ratedRef.current ? 'rated' : 'casual');
     } catch (e) {
       if (seq === loadSeq.current) setError((e as Error).message || 'Could not load a puzzle.');
     } finally {
-      if (seq === loadSeq.current) setLoading(false);
+      if (seq === loadSeq.current) {
+        loadingRef.current = false;
+        setLoading(false);
+      }
     }
   }, [fetchNext, show]);
 
@@ -160,6 +200,15 @@ export function useRatedSession() {
   useEffect(() => {
     let alive = true;
     void (async () => {
+      // Read the choices first: an unrated player must never get a pending marker.
+      try {
+        ratedRef.current = await getKV<boolean>(KEYS.puzzleRated, true);
+        difficultyRef.current = parseDifficulty(await getKV<unknown>(KEYS.puzzleDifficulty, 'normal'));
+      } catch {
+        /* keep rated, Normal */
+      }
+      setRatedState(ratedRef.current);
+      setDifficultyState(difficultyRef.current);
       try {
         const rows = await db.attempts.orderBy('at').reverse().limit(RECENT_LIMIT).toArray();
         for (const r of rows) recent.current.add(r.puzzleId);
@@ -188,6 +237,9 @@ export function useRatedSession() {
 
   /** Call when the player finds a move or takes a hint. */
   const touch = useCallback((puzzleId: string) => {
+    if (currentId.current !== puzzleId) return;
+    touchedRef.current = true;
+    setTouched(true);
     if (modeRef.current !== 'rated' || !unfinished.current) return;
     writeChain.current = writeChain.current.then(() => markTouched(puzzleId)).catch(() => {});
   }, []);
@@ -198,8 +250,27 @@ export function useRatedSession() {
         setResult({ kind: r.solved ? 'replay-solved' : 'replay-failed', solved: r.solved, delta: 0 });
         return;
       }
+      doneRef.current = true;
       setAbandonedDelta(null);
       unfinished.current = false;
+      const prefetch = (rating: number) => {
+        const d = difficultyRef.current;
+        nextRef.current = { difficulty: d, puzzle: puzzleNear(targetRating(rating, d), recent.current) };
+        nextRef.current.puzzle.catch(() => {});
+      };
+      if (modeRef.current === 'casual') {
+        setResult({ kind: r.solved ? 'casual-solved' : 'casual-failed', solved: r.solved, delta: 0 });
+        writeChain.current = writeChain.current
+          .then(async () => {
+            await recordCasual(r);
+            prefetch((await getKV<Glicko>(KEYS.puzzleRating, defaults.puzzleRating)).rating);
+          })
+          .catch((e) => {
+            console.error('Failed to record attempt', e);
+            setError('Could not save your result.');
+          });
+        return;
+      }
       const job = writeChain.current.then(async () => {
         const { rated, step } = await applyRated({
           puzzleId: r.puzzle.id,
@@ -217,8 +288,7 @@ export function useRatedSession() {
         });
         setStreakEvent({ ...step, key: ++eventKey.current });
         // Warm up the next puzzle at the new rating.
-        nextRef.current = puzzleNear(rated.next.rating, recent.current);
-        nextRef.current.catch(() => {});
+        prefetch(rated.next.rating);
       });
       writeChain.current = job.catch((e) => {
         console.error('Failed to record attempt', e);
@@ -226,6 +296,45 @@ export function useRatedSession() {
       });
     },
     [],
+  );
+
+  const save = useCallback((key: string, value: unknown) => {
+    writeChain.current = writeChain.current.then(() => setKV(key, value)).catch(() => {});
+  }, []);
+
+  /** The Rated switch. Ignored while a started rated puzzle has no result. */
+  const setRated = useCallback(
+    (on: boolean) => {
+      if (ratedSwitchLocked(modeRef.current, touchedRef.current, doneRef.current)) return;
+      ratedRef.current = on;
+      setRatedState(on);
+      save(KEYS.puzzleRated, on);
+      if (!on) {
+        // An untouched rated puzzle stays on the board, now unrated. A finished one keeps its label.
+        if (modeRef.current === 'rated' && unfinished.current) {
+          unfinished.current = false;
+          modeRef.current = 'casual';
+          setMode('casual');
+          save(KEYS.ratedPending, null);
+        }
+      } else if (modeRef.current !== 'rated') {
+        void next();
+      }
+    },
+    [next, save],
+  );
+
+  /** Loads a new puzzle at once if this one is untouched, otherwise counts from the next one. */
+  const setDifficulty = useCallback(
+    (d: Difficulty) => {
+      if (d === difficultyRef.current) return;
+      difficultyRef.current = d;
+      setDifficultyState(d);
+      save(KEYS.puzzleDifficulty, d);
+      nextRef.current = null;
+      if (loadingRef.current || (modeRef.current !== 'replay' && !touchedRef.current && !doneRef.current)) void next();
+    },
+    [next, save],
   );
 
   /** Replay a puzzle from history (unrated). */
@@ -257,5 +366,7 @@ export function useRatedSession() {
     [show],
   );
 
-  return { puzzle, mode, result, streakEvent, error, loading, abandonedDelta, next, replay, touch, onComplete };
+  const locked = ratedSwitchLocked(mode, touched, result !== null);
+
+  return { puzzle, mode, result, streakEvent, error, loading, abandonedDelta, rated, difficulty, locked, setRated, setDifficulty, next, replay, touch, onComplete };
 }

@@ -8,6 +8,7 @@ export type VariantKey =
   | 'atomic'
   | 'horde'
   | 'racingKings'
+  | 'trapDoor'
 
 export type Color = 'w' | 'b'
 export type Role = 'p' | 'n' | 'b' | 'r' | 'q' | 'k'
@@ -64,6 +65,7 @@ export type Reason =
   | 'hordeDestroyed'
   | 'raceWon'
   | 'raceDraw'
+  | 'kingFell'
 
 export interface Outcome {
   winner: Color | null
@@ -116,6 +118,11 @@ export const VARIANTS: readonly { key: VariantKey; name: string; rule: string }[
     name: 'Racing Kings',
     rule: 'Checks are forbidden and there are no pawns; the first king to reach the eighth rank wins, or it is a draw if Black follows White there.',
   },
+  {
+    key: 'trapDoor',
+    name: 'Trap Door',
+    rule: "After Black's 12th move the outer ring falls away with every piece on it, so get your king off the edge in time. Play goes on from b2 to g7.",
+  },
 ]
 
 export const opposite = (c: Color): Color => (c === 'w' ? 'b' : 'w')
@@ -123,6 +130,16 @@ export const opposite = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 export const isDrop = (m: Move): m is DropMove => 'drop' in m
 
 const FILES = 'abcdefgh'
+
+/** True for the outer ring of the board (files a and h, ranks 1 and 8). */
+export function isRing(sq: number): boolean {
+  const f = sq & 7
+  const r = sq >> 3
+  return f === 0 || f === 7 || r === 0 || r === 7
+}
+
+/** Trap Door: the ring falls after Black's move of this full-move number. */
+export const TRAP_DOOR_MOVE = 12
 
 export function squareName(sq: number): string {
   return FILES[sq & 7] + String((sq >> 3) + 1)

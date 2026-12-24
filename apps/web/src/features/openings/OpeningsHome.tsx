@@ -7,6 +7,8 @@ import {
   familyStats, isChosen, OPENING_FAMILIES_KEY, progressMap, sanitizeChosen, searchFamilies, toggleChosen,
   type ChosenFamily, type OpeningFamily, type Side,
 } from './openingLogic.ts';
+import { LessonsSection } from './LessonsSection.tsx';
+import { drillPath } from './paths.ts';
 import { useOpeningData } from './useOpeningData.ts';
 
 const SIDES = [
@@ -17,11 +19,7 @@ const SIDES = [
 /** Show this many search results at once; the search box narrows the rest. */
 const MAX_RESULTS = 40;
 
-export function drillPath(name: string, color: Side): string {
-  return `/train/openings/drill?${new URLSearchParams({ f: name, c: color }).toString()}`;
-}
-
-/** /train/openings: searchable family list with a colour toggle, plus "My openings". */
+/** /train/openings: lessons first, then "My openings" and the searchable list of every opening. */
 export function OpeningsHome() {
   const navigate = useNavigate();
   const state = useOpeningData();
@@ -56,7 +54,9 @@ export function OpeningsHome() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <PageHeader title="Openings" subtitle="Pick openings, then play their named lines move by move." icon={Icons.layers('h-6 w-6')} />
+      <PageHeader title="Openings" subtitle="Learn an opening from Coach, then practise it until it sticks." icon={Icons.layers('h-6 w-6')} />
+
+      <LessonsSection />
 
       {state.status === 'error' && (
         <EmptyState icon={Icons.help('h-6 w-6')} title="Could not load the openings">
@@ -68,9 +68,12 @@ export function OpeningsHome() {
       {families && (
         <>
           <Panel className="mb-4 animate-rise">
-            <h2 className="mb-3 text-lg font-extrabold">My openings</h2>
+            <h2 className="text-lg font-extrabold">My openings</h2>
+            <p className="mb-3 text-sm text-ink-400">
+              A line is one named sequence of moves. A line that is due is ready to be practised again, so you do not forget it.
+            </p>
             {mine.length === 0 ? (
-              <p className="text-sm text-ink-400">Choose an opening below to add it here, with how many lines are due.</p>
+              <p className="text-sm text-ink-400">Add an opening from the list below and it appears here, ready to practise.</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {mine.map((c) => {
@@ -83,7 +86,7 @@ export function OpeningsHome() {
                         <div className="truncate font-bold">{c.name}</div>
                         <div className="mt-0.5 flex flex-wrap gap-1.5 text-xs text-ink-400">
                           <Pill>{c.color === 'w' ? 'White' : 'Black'}</Pill>
-                          {s.due > 0 && <Pill className="bg-ember-500/15 text-ember-400">{s.due} due</Pill>}
+                          {s.due > 0 && <Pill className="bg-ember-500/15 text-ember-400">{s.due} to review</Pill>}
                           <Pill>{s.fresh} new</Pill>
                           <Pill>{s.learned} of {s.total} learned</Pill>
                         </div>
@@ -117,7 +120,7 @@ export function OpeningsHome() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search openings or ECO (C50)"
+              placeholder="Search openings by name"
               aria-label="Search openings"
               className="mb-3 h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 text-base text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
             />
@@ -131,9 +134,11 @@ export function OpeningsHome() {
                   return (
                     <li key={f.name} className="flex items-center justify-between gap-3 rounded-xl bg-ink-800/50 px-3 py-1.5">
                       <div className="min-w-0">
-                        <div className="truncate font-semibold">{f.name}</div>
+                        <div className="truncate font-semibold" title={`ECO code ${f.eco}`}>
+                          {f.name}
+                        </div>
                         <div className="text-xs text-ink-400">
-                          {f.eco} · {s.total} line{s.total === 1 ? '' : 's'}
+                          {s.total} line{s.total === 1 ? '' : 's'} to practise
                         </div>
                       </div>
                       <Button variant={on ? 'good' : 'secondary'} size="sm" disabled={chosen === null} onClick={() => toggle(f.name, color)} aria-pressed={on}>

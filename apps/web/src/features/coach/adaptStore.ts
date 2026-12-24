@@ -15,7 +15,7 @@ export interface Snapshot {
 }
 
 export const EMPTY_SNAPSHOT: Snapshot = { focus: null, blunderAvg: null, blunderGames: 0, clock: null };
-const THEME_MODES: ReadonlySet<string> = new Set(['rated', 'rush', 'theme', 'review']);
+const THEME_MODES: ReadonlySet<string> = new Set(['rated', 'casual', 'rush', 'theme', 'review']);
 const THEME_ROWS = 300;
 const MOTIF_GAMES = 30;
 

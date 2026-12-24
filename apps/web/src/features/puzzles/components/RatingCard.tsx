@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { FloatingDelta, TickerNumber } from '../../../shared/fx/index.ts';
 import type { StreakState } from '../../../shared/db.ts';
 import { PROVISIONAL_RD } from '../logic.ts';
@@ -13,10 +13,12 @@ export interface RatingCardProps {
   deltaTrigger: unknown;
   streakEvent: StreakEvent | null;
   compact?: boolean;
+  /** Compact card only: sits between the rating and the streak (the phone settings button). */
+  extra?: ReactNode;
 }
 
 /** Big rating ticker with a floating ±delta, plus the solve-streak flame. */
-export function RatingCard({ rating, rd, streak, delta, deltaTrigger, streakEvent, compact = false }: RatingCardProps) {
+export function RatingCard({ rating, rd, streak, delta, deltaTrigger, streakEvent, compact = false, extra }: RatingCardProps) {
   const provisional = rd !== undefined && rd > PROVISIONAL_RD;
   const ratingTone = delta === null ? 'text-ink-100' : delta > 0 ? 'text-good-400' : delta < 0 ? 'text-bad-400' : 'text-ink-100';
   // Briefly tint the rating after a change, then settle back to neutral.
@@ -39,6 +41,7 @@ export function RatingCard({ rating, rd, streak, delta, deltaTrigger, streakEven
           </span>
           {provisional && <span className="text-xs text-ink-400">?</span>}
         </div>
+        {extra}
         <StreakFlame streak={streak} event={streakEvent} size="sm" />
       </div>
     );

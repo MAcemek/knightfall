@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Board, type BoardArrow, type BoardMark } from '../../../shared/Board/index.ts';
 import { Button, GameLayout, Icons, PageHeader, Panel, Pill } from '../../../shared/ui.tsx';
 import { failureMessage } from '../endgameLogic.ts';
-import { ENDGAMES, type EndgamePosition } from '../positions.ts';
+import { HINTS, LESSONS } from '../lessons.ts';
+import { nextPosition, taskLine } from '../navigation.ts';
+import { TOPICS, type EndgamePosition } from '../positions.ts';
 import { useEndgameProgress } from '../progressStore.ts';
 import { useEndgameDrill } from '../useEndgameDrill.ts';
+import { BackLink, FOCUS } from './shared.tsx';
 
 const goalText = (p: EndgamePosition) =>
   p.goal === 'win'
@@ -20,7 +23,9 @@ export function DrillView({ position }: { position: EndgamePosition }) {
   const [hintFor, setHintFor] = useState<string | null>(null);
   const showHint = hintFor === position.id;
 
-  const next = ENDGAMES[(ENDGAMES.findIndex((p) => p.id === position.id) + 1) % ENDGAMES.length]!;
+  const next = nextPosition(position.id);
+  const topic = TOPICS.find((t) => t.id === position.topic)!;
+  const lesson = LESSONS[topic.id]!;
   const best = progress?.[position.id]?.best;
   const { status } = state;
 
@@ -32,13 +37,9 @@ export function DrillView({ position }: { position: EndgamePosition }) {
       <PageHeader
         compact
         title={position.title}
-        subtitle={goalText(position)}
+        subtitle={taskLine(position)}
         icon={Icons.trophy('h-6 w-6')}
-        right={
-          <Link to="/train/endgames" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
-            ← Endgames
-          </Link>
-        }
+        right={<BackLink to={`/train/endgames/t/${topic.id}`}>{topic.title}</BackLink>}
       />
       <GameLayout
         boardCap="max(16rem,calc(100dvh - 24rem))"
@@ -63,7 +64,9 @@ export function DrillView({ position }: { position: EndgamePosition }) {
               <Pill>{position.side === 'w' ? 'You play White' : 'You play Black'}</Pill>
               <Pill className="font-mono">Moves {state.moves}</Pill>
             </div>
-            <p className="text-sm text-ink-300">{goalText(position)}</p>
+            <p className="text-sm text-ink-300">
+              <strong className="text-ink-100">{taskLine(position)}.</strong> {goalText(position)}
+            </p>
 
             {(status === 'loading' || status === 'thinking') && (
               <p role="status" className="min-h-6 text-sm font-semibold text-ink-400">
@@ -84,11 +87,12 @@ export function DrillView({ position }: { position: EndgamePosition }) {
             {status === 'slip' && state.slip && (
               <div role="alert" className="space-y-3 rounded-xl border border-bad-500/40 bg-bad-500/10 p-3">
                 <p className="text-sm font-bold text-bad-400">{state.slip.message}</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2">
                   <Button variant="primary" onClick={() => undo(false)}>
-                    {Icons.retry('h-4 w-4')} Undo
+                    {Icons.retry('h-4 w-4')} Try again
                   </Button>
-                  <Button onClick={() => undo(true)}>
+                  <Button onClick={restart}>From the start</Button>
+                  <Button variant="ghost" onClick={() => undo(true)}>
                     {Icons.eye('h-4 w-4')} Show best
                   </Button>
                 </div>
@@ -101,8 +105,8 @@ export function DrillView({ position }: { position: EndgamePosition }) {
                   {position.goal === 'win' ? 'Checkmate.' : 'Held.'} {state.moves} moves{best && best < state.moves ? ` · your best is ${best}` : ''}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button variant="good" onClick={() => navigate(`/train/endgames/${next.id}`)}>
-                    Next {Icons.next('h-4 w-4')}
+                  <Button variant="good" onClick={() => navigate(`/train/endgames/${next.position.id}`)}>
+                    {next.newTopic ? 'Next topic' : 'Next position'} {Icons.next('h-4 w-4')}
                   </Button>
                   <Button onClick={restart}>
                     {Icons.retry('h-4 w-4')} Again
@@ -121,7 +125,16 @@ export function DrillView({ position }: { position: EndgamePosition }) {
                 </Button>
               </div>
             )}
-            {showHint && status !== 'solved' && <p className="rounded-xl bg-ink-800/70 p-3 text-sm text-ink-300">{position.hint}</p>}
+            {showHint && status !== 'solved' && <p className="rounded-xl bg-ink-800/70 p-3 text-sm text-ink-300">{HINTS[position.id]}</p>}
+
+            <details open className="rounded-xl bg-ink-800/70 px-3">
+              <summary className={`flex min-h-11 cursor-pointer items-center text-sm font-bold ${FOCUS}`}>Coach: how to do it</summary>
+              <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm text-ink-300">
+                {lesson.steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </details>
           </Panel>
         }
       />

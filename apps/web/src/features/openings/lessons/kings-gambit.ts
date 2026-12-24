@@ -1,0 +1,106 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'kings-gambit',
+  goodFor: 'you love attacking and accept some risk.',
+  white: ['Remove the e5 pawn so you can build a big centre.', 'Use the f-file against f7.'],
+  black: ['Keep or return the pawn and develop fast.', 'Aim checks at the white king.'],
+  intro: 'The King\'s Gambit offers a pawn on move two. It is wild and fun, and you must develop quickly.',
+  main: [
+    ['e4', 'White takes the centre with the king pawn.'],
+    ['e5', 'Black does the same to claim an equal share.'],
+    ['f4', 'The gambit. You offer a pawn to pull e5 away.', 'f4e5'],
+    ['exf4', 'Black takes the offered pawn.'],
+    ['Nf3', 'Develop and stop the check on h4.', 'f3h4'],
+    ['g5', 'Black protects the extra pawn.'],
+    ['h4', 'Hit the support at once.', 'h4g5'],
+    ['g4', 'Black pushes the pawn to attack your knight.'],
+    ['Ne5', 'Your knight jumps forward to a strong central square.'],
+    ['Nf6', 'Black develops a knight and attacks e4.'],
+    ['Bc4', 'Your bishop aims at f7, the weakest Black square.', 'c4f7'],
+    ['d5', "Black blocks the bishop's path toward f7."],
+    ['exd5', 'You take the pawn and keep the centre open.'],
+    ['Bd6', 'Black develops and hits your knight.'],
+    ['d4', 'Support the knight and open your dark bishop.', 'd4e5'],
+    ['Nh5', 'Black guards the f4 pawn.'],
+  ],
+  sides: [
+    {
+      title: 'What if they decline with 2...Bc5?',
+      after: 3,
+      moves: [
+        ['Bc5', 'Black does not take. Note that fxe5 would now be a blunder.'],
+        ['Nf3', 'You develop and stop the check ...Qh4+.'],
+        ['d6', 'Black supports the e5 pawn.'],
+        ['Nc3', 'You bring out another knight and keep developing.'],
+        ['Nf6', 'Black brings out a knight and attacks e4.'],
+        ['Bc4', 'Your bishop aims at f7 to start the attack.'],
+      ],
+    },
+    {
+      title: 'A trap to avoid: 3.fxe5 against ...Bc5',
+      after: 3,
+      moves: [
+        ['Bc5', 'Black leaves the pawn on e5 hanging on purpose.'],
+        ['fxe5?', 'Taking the pawn looks greedy, but it opens your king.'],
+        ['Qh4+', 'Check. The white king cannot hide, and the e4 pawn will fall.', 'h4e1 h4e4'],
+      ],
+    },
+    {
+      title: 'What if they play the counter 2...d5?',
+      after: 3,
+      moves: [
+        ['d5', 'Black strikes in the centre.'],
+        ['exd5', 'You take the pawn because it was offered.'],
+        ['exf4', 'Only now Black takes on f4.'],
+        ['Nf3', 'You develop and stop the queen check on h4.'],
+        ['Nf6', 'Black develops a knight to attack your d5 pawn.'],
+        ['Bc4', 'Aim at f7 and keep d5.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 e5 f4 Bc5',
+      q: 'Which move is safe and useful?',
+      ok: 'Nf3',
+      hint: 'Look at h4.',
+      yes: 'Yes. It prevents the check and develops.',
+      no: { fxe5: 'Qh4+ would be crushing.' },
+    },
+    {
+      pos: 'e4 e5 f4 Qh4+',
+      q: 'Black checks you at once. What do you do?',
+      ok: 'g3',
+      hint: 'Block and hit the queen.',
+      yes: 'Good. The queen has to move and you are fine.',
+      no: { Ke2: 'The king steps into the middle and blocks your own pieces.' },
+    },
+    {
+      pos: 'e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 d6 Nxg4 Nf6',
+      q: 'A black knight attacks your g4 knight. How do you deal with it?',
+      ok: 'Nxf6+',
+      hint: 'Trade it with check.',
+      yes: 'Right. Black has to take back with the queen.',
+      no: { Nf2: 'Trading first is better.' },
+    },
+    {
+      pos: 'e4 e5 f4 exf4 Bc4 Qh4+',
+      q: 'You are in check. Where should the king go?',
+      ok: 'Kf1',
+      hint: 'Only one square is safe and sensible.',
+      yes: 'Yes. You lose castling but the queen will be chased by Nf3.',
+      no: { g3: 'fxg3 causes chaos.', Ke2: 'The king is more exposed in the middle.' },
+    },
+    {
+      pos: 'e4 e5 f4 d5 exd5 Qxd5',
+      q: 'The queen came out early. How do you gain time?',
+      ok: 'Nc3',
+      hint: 'Develop with an attack.',
+      yes: 'Good. The queen has to move again.',
+      no: { fxe5: 'Qxe5+ comes with check.', Nf3: 'Fine, but hit the queen.' },
+    },
+  ],
+};
+
+export default lesson;

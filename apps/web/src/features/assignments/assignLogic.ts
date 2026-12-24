@@ -440,3 +440,18 @@ export function linkPath(text: string): string | null {
   const m = /\/train\/assignments\/(open|result)#([A-Za-z0-9_-]+)/.exec(text);
   return m ? `/train/assignments/${m[1]}#${m[2]}` : null;
 }
+
+/** Ready-made starting points for the builder. A template only fills in the form. */
+export interface AssignmentTemplate {
+  title: string;
+  themes: readonly string[];
+  level: '700' | '1100' | '1500' | '1900';
+  count: '5' | '10' | '15' | '20';
+}
+
+export const TEMPLATES: readonly AssignmentTemplate[] = [
+  { title: 'Forks and pins, 10 puzzles', themes: ['fork', 'pin'], level: '1100', count: '10' },
+  { title: 'Mate in 2, 15 puzzles', themes: ['mateIn2'], level: '1100', count: '15' },
+  { title: 'Back rank mates, 10 puzzles', themes: ['backRankMate'], level: '1100', count: '10' },
+  { title: 'Endgame basics, 10 puzzles', themes: ['pawnEndgame', 'rookEndgame'], level: '700', count: '10' },
+];

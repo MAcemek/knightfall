@@ -324,6 +324,15 @@ describe('parseBackup', () => {
     expect(r.summary.puzzleRating).toBeNull();
   });
 
+  it('keeps lesson progress and drops a damaged one', () => {
+    const good = { key: 'openingLessons', value: { voice: false, done: { 'italian-game': ['watch'] } } };
+    const kept = parse(wrap({ kv: [good], daily: rows().daily }));
+    const dropped = parse(wrap({ kv: [{ key: 'openingLessons', value: { done: { 'italian-game': 3 } } }], daily: rows().daily }));
+    if (!kept.ok || !dropped.ok) throw new Error('backup rejected');
+    expect(kept.backup.tables.kv).toEqual([good]);
+    expect(dropped.backup.tables.kv).toEqual([]);
+  });
+
   it('rejects a NaN rating serialised as null', () => {
     const r = parse(wrap({ kv: [{ key: 'puzzleRating', value: JSON.parse('{"rating":null,"rd":1,"vol":1}') }] }));
     expect(r.ok).toBe(false);

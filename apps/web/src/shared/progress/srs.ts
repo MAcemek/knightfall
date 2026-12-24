@@ -106,7 +106,7 @@ export interface MissAttempt {
 }
 
 /** Modes whose misses feed the queue. 'review' grades itself; 'custom' puzzles are not in the puzzle set. */
-const QUEUE_MODES: ReadonlySet<string> = new Set(['rated', 'rush', 'theme']);
+const QUEUE_MODES: ReadonlySet<string> = new Set(['rated', 'casual', 'rush', 'theme']);
 
 /**
  * Fold new attempts (id ascending) into the queue. Returns only the rows to write.

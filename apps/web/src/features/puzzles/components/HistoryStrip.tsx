@@ -15,7 +15,7 @@ export function HistoryStrip({ activeId, onReplay, locked = false }: {
       db.attempts
         .orderBy('at')
         .reverse()
-        .filter((a) => a.mode === 'rated')
+        .filter((a) => a.mode === 'rated' || a.mode === 'casual')
         .limit(COUNT)
         .toArray(),
     [],
@@ -43,7 +43,7 @@ export function HistoryStrip({ activeId, onReplay, locked = false }: {
           {list.map((a) => {
             const d = a.delta ?? 0;
             const tone = a.solved
-              ? d > 0
+              ? d > 0 || (a.mode === 'casual' && !a.hintsUsed)
                 ? 'bg-good-500/15 text-good-400 ring-good-500/40 hover:bg-good-500/25'
                 : 'bg-sky-400/10 text-sky-400 ring-sky-400/30 hover:bg-sky-400/20'
               : 'bg-bad-500/15 text-bad-400 ring-bad-500/40 hover:bg-bad-500/25';
@@ -53,11 +53,11 @@ export function HistoryStrip({ activeId, onReplay, locked = false }: {
                 key={a.id}
                 onClick={() => onReplay(a)}
                 disabled={locked}
-                title={`Puzzle ${a.puzzleRating} · ${a.solved ? (a.hintsUsed ? 'solved with hint' : 'solved') : 'missed'} · click to replay (unrated)`}
+                title={`Puzzle ${a.puzzleRating} · ${a.solved ? (a.hintsUsed ? 'solved with hint' : 'solved') : 'missed'}${a.mode === 'casual' ? ' · unrated' : ''} · click to replay (unrated)`}
                 className={`flex h-10 flex-col items-center justify-center rounded-lg font-mono text-xs font-bold ring-1 transition enabled:hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${tone} ${active ? 'outline-2 outline-offset-2 outline-ember-400' : ''} ${a.id === newestId ? 'animate-pop' : ''}`}
               >
                 <span className="text-[13px] leading-none">{a.solved ? '✓' : '✗'}</span>
-                <span className="mt-0.5 leading-none">{d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : '0'}</span>
+                <span className="mt-0.5 leading-none">{a.mode === 'casual' ? '·' : d > 0 ? `+${d}` : d < 0 ? `−${Math.abs(d)}` : '0'}</span>
               </button>
             );
           })}

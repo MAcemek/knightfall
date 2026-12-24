@@ -2,7 +2,7 @@ import { VARIANTS } from '../rules/index.ts';
 import type { VariantKey } from '../rules/index.ts';
 import { Choice } from './Choice.tsx';
 
-/** The nine variants as a grid, with the picked variant's rule under it. A disabled variant shows its reason when picked is impossible. */
+/** The ten variants as a grid, with the picked variant's rule under it. A disabled variant shows its reason when picked is impossible. */
 export function VariantPicker({ value, onChange, disabled }: {
   value: VariantKey;
   onChange: (v: VariantKey) => void;

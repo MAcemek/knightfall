@@ -9,7 +9,7 @@ export interface KV {
   value: unknown;
 }
 
-export type AttemptMode = 'rated' | 'daily' | 'rush' | 'battle' | 'custom' | 'theme' | 'review' | 'woodpecker';
+export type AttemptMode = 'rated' | 'daily' | 'rush' | 'battle' | 'custom' | 'theme' | 'review' | 'woodpecker' | 'casual';
 
 export interface Attempt {
   id?: number;
@@ -329,6 +329,12 @@ export const KEYS = {
   playerName: 'playerName', // string
   /** Rated puzzle currently on screen and not yet finished: { puzzleId, puzzleRating, at, touched } | null. Shown again if left untouched, a miss if left after a move or a hint. */
   ratedPending: 'ratedPending',
+  /** Whether the Puzzles page is rated (boolean, absent = true). */
+  puzzleRated: 'puzzleRated',
+  /** Puzzle difficulty on the Puzzles page (features/puzzles/logic.ts). */
+  puzzleDifficulty: 'puzzleDifficulty',
+  /** Themes whose guide has been read (features/train): theme keys. */
+  themeGuidesRead: 'themeGuidesRead',
   /** Settings object (shared/settingsLogic.ts). */
   settings: 'settings',
   /** Highest attempts.id already scanned for the review queue (number). */
@@ -342,6 +348,8 @@ export const KEYS = {
   battleToken: 'battleToken',
   /** Friends played in friend battles (features/battle/recentOpponents.ts), newest first. */
   recentOpponents: 'recentOpponents',
+  /** Opening lessons (features/openings): { voice, done: lesson id to finished stages }. */
+  openingLessons: 'openingLessons',
   /** Solved endgame drills (features/endgames): id to { solved, best }. */
   endgameProgress: 'endgameProgress',
   /** Board vision drills (features/vision): best score per drill and side, keyed "find-w" and so on. */
@@ -374,6 +382,8 @@ export const KEYS = {
   assignMemberId: 'assignMemberId',
   /** Whether the first-visit tour was finished or skipped (features/tour): { status, at }. Not a device key. */
   tourState: 'tourState',
+  /** Today's workout on the Train hub (features/train): { date, steps }. Read with readWorkout. */
+  workout: 'workout',
 } as const;
 
 export interface StreakState {

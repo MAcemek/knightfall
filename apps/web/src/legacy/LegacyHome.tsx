@@ -45,8 +45,8 @@ export function LegacyHome() {
         }
       />
       <div className="grid gap-3">
-        <ModeCard to="/legacy/computer" title="Computer" text="Stockfish, levels 1 to 8, in eight variants" icon={Icons.pawn('h-6 w-6')} inProgress={ai} />
-        <ModeCard to="/legacy/otb" title="Over the board" text="Two players on one phone or tablet, nine variants, seven kinds of clock" icon={Icons.users('h-6 w-6')} inProgress={otb} />
+        <ModeCard to="/legacy/computer" title="Computer" text="Levels 1 to 8, in nine variants" icon={Icons.pawn('h-6 w-6')} inProgress={ai} />
+        <ModeCard to="/legacy/otb" title="Over the board" text="Two players on one phone or tablet, ten variants, seven kinds of clock" icon={Icons.users('h-6 w-6')} inProgress={otb} />
       </div>
     </div>
   );

@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'dutch-defense',
+  goodFor: 'you want an active, uncommon answer to 1.d4.',
+  white: ['Put the bishop on g2.', 'Use the space on the queen side and aim at e4.'],
+  black: ['Control e4 with the f-pawn.', 'Attack on the king side with the queen.'],
+  intro: 'The Dutch starts with ...f5. It grabs space and hints at a king side attack, but your king needs care.',
+  main: [
+    ['d4', 'White takes the centre with the queen pawn.'],
+    ['f5', 'The Dutch. You control e4.', 'f5e4'],
+    ['g3', 'White plans a bishop on g2.'],
+    ['Nf6', 'Your knight comes out and controls e4.', 'f6e4'],
+    ['Bg2', 'White puts the bishop on the long diagonal.'],
+    ['e6', 'Make room for your bishop.'],
+    ['Nf3', 'White develops a knight and supports the centre.'],
+    ['Be7', 'Develop and prepare to castle.'],
+    ['O-O', 'White castles to get the king safe.'],
+    ['O-O', 'You castle too, so your king is safe.'],
+    ['c4', 'White takes more space on the queenside.'],
+    ['d6', 'You support a future push to ...e5.', 'd6e5'],
+    ['Nc3', 'White brings out another knight toward e4.'],
+    ['Qe8', 'The queen steps toward the king side.', 'e8h5'],
+    ['b3', 'White prepares the other bishop.'],
+    ['a5', 'Gain some space on the queen side.'],
+    ['Bb2', 'White puts the bishop on a second long diagonal.'],
+    ['Na6', 'Bring out the last piece.'],
+  ],
+  sides: [
+    {
+      title: 'What if they play 2.Bg5?',
+      after: 2,
+      moves: [
+        ['Bg5', 'White develops with tricks in mind.'],
+        ['h6', 'Your pawn asks the bishop to move.'],
+        ['Bh4', 'White keeps the bishop on the same line.'],
+        ['g5', 'Your pawn chases the bishop again.'],
+        ['Bg3', 'White retreats the bishop to safety.'],
+        ['Nf6', 'Develop. Your king is a little open, so bring out pieces.'],
+      ],
+    },
+    {
+      title: 'What if they play 2.e4?',
+      after: 2,
+      moves: [
+        ['e4', 'The Staunton Gambit: White offers a pawn.'],
+        ['fxe4', 'You take the pawn that White offered.'],
+        ['Nc3', 'White brings out a knight to attack your e4 pawn.'],
+        ['Nf6', 'Your knight protects the extra pawn.'],
+        ['Bg5', 'White pins your knight, the defender of e4.'],
+        ['c6', 'Calm play keeps your extra pawn.'],
+      ],
+    },
+    {
+      title: 'Watch out: the weak diagonal',
+      after: 2,
+      moves: [
+        ['g3', 'White plans to put a bishop on g2.'],
+        ['g5?', 'This opens your king too early.'],
+        ['Bxg5', 'White simply takes the pawn.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'd4 f5 Bg5 h6 Bh4 g5 e4',
+      q: 'White offers the bishop on h4. Be careful. What is safe?',
+      ok: 'Bg7',
+      hint: 'If you take it, look at the h5 square.',
+      yes: 'Yes. Develop and keep your king covered.',
+      no: { gxh4: 'Qh5 would be checkmate.', fxe4: 'Qh5 is check and very dangerous.' },
+    },
+    {
+      pos: 'd4 f5 e4 fxe4 Nc3 Nf6 f3',
+      q: 'White offers a second pawn. What is the calm, strong move?',
+      ok: 'd5',
+      hint: 'Give the pawn back to take the centre.',
+      yes: 'Good. You support e4 and open your bishop.',
+      no: { exf3: 'That helps White develop.' },
+    },
+    {
+      pos: 'd4 f5 Nc3 d5 Bg5 Nf6 Bxf6',
+      q: 'White traded on f6. How do you take back?',
+      ok: 'exf6',
+      hint: 'Open a path for your bishop.',
+      yes: 'Good. Your pieces get room.',
+      no: { gxf6: 'That loosens your king.' },
+    },
+    {
+      pos: 'd4 f5 g4',
+      q: 'White offers the g-pawn. How do you answer?',
+      ok: 'fxg4 d5',
+      hint: 'Take it, or build your own centre.',
+      yes: 'Good. Both keep you in a fine position.',
+      no: { Nf6: 'Sensible, but the pawn can simply be taken.' },
+    },
+    {
+      pos: 'd4 f5 Bf4 Nf6 Bxc7',
+      q: 'White took on c7 with the bishop. What do you do?',
+      ok: 'Qxc7',
+      hint: 'Is that bishop protected?',
+      yes: 'Yes. The bishop was not protected at all.',
+      no: { e6: 'Your queen can simply capture.' },
+    },
+  ],
+};
+
+export default lesson;

@@ -61,17 +61,17 @@ describe('pickDefence', () => {
 describe('judgeUserMove', () => {
   it('a win must stay a win', () => {
     expect(judgeUserMove('win', 'win')).toEqual({ ok: true });
-    expect(judgeUserMove('win', 'draw')).toEqual({ ok: false, message: "That lets it slip: it's now a draw" });
+    expect(judgeUserMove('win', 'draw')).toEqual({ ok: false, message: 'That move turned your win into a draw.' });
     expect(judgeUserMove('win', 'cursed-win')).toMatchObject({ ok: false });
     expect(judgeUserMove('win', 'maybe-win')).toMatchObject({ ok: false });
-    expect(judgeUserMove('win', 'loss')).toEqual({ ok: false, message: "That lets it slip: it's now lost" });
+    expect(judgeUserMove('win', 'loss')).toEqual({ ok: false, message: 'That move turned your win into a loss.' });
     expect(judgeUserMove('win', 'unknown')).toMatchObject({ ok: false });
   });
 
   it('a draw must not become a loss', () => {
     expect(judgeUserMove('draw', 'draw')).toEqual({ ok: true });
     expect(judgeUserMove('draw', 'blessed-loss')).toEqual({ ok: true });
-    expect(judgeUserMove('draw', 'loss')).toEqual({ ok: false, message: "That lets it slip: it's now lost" });
+    expect(judgeUserMove('draw', 'loss')).toEqual({ ok: false, message: 'That move turned your draw into a loss.' });
     expect(judgeUserMove('draw', 'maybe-loss')).toMatchObject({ ok: false });
   });
 });

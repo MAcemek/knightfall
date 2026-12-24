@@ -6,7 +6,7 @@ import { isDrill, parseColor } from './visionLogic.ts';
 /**
  * Board vision drills (unrated), mounted at /train/vision/*.
  *   /train/vision          pick a drill and a side
- *   /train/vision/:drill   one timed run (find | name | knight), ?c=w|b for the side the board is seen from
+ *   /train/vision/:drill   one timed run (find | name | knight | shade | attackers | blindfold), ?c=w|b for the side the board is seen from
  */
 export default function VisionPage() {
   return (

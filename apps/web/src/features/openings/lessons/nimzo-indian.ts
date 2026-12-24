@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'nimzo-indian',
+  goodFor: 'you like to control squares with pieces, not only pawns.',
+  white: ['Keep the two bishops.', 'Push e4 when you can.'],
+  black: ['Pin the c3 knight to stop e4.', 'Trade on c3 to damage the white pawns.'],
+  intro: 'The Nimzo-Indian pins a knight early and keeps White from building a free centre.',
+  main: [
+    ['d4', 'White takes the centre with the queen pawn.'],
+    ['Nf6', 'Your knight stops White from playing e4 freely.', 'f6e4'],
+    ['c4', 'White takes more space on the queenside.'],
+    ['e6', 'You open a path for your dark bishop.'],
+    ['Nc3', 'White brings out a knight and plans e4.', 'c3e4'],
+    ['Bb4', 'Pin the knight so e4 cannot happen easily.', 'b4e1'],
+    ['e3', 'White supports d4 and opens a path for the bishop.'],
+    ['O-O', 'You castle to get your king safe.'],
+    ['Bd3', 'White aims the bishop at your h7 pawn.'],
+    ['d5', 'Take your share of the centre.'],
+    ['Nf3', 'White brings out a knight and protects d4.'],
+    ['c5', 'You strike at the d4 pawn.', 'c5d4'],
+    ['O-O', 'White castles to get the king safe.'],
+    ['Nc6', 'Your knight adds pressure on d4.'],
+    ['a3', 'White asks your bishop to trade or retreat.'],
+    ['Bxc3', 'Trade and damage the pawns.'],
+    ['bxc3', 'White takes back and has doubled pawns, two on one file.'],
+    ['dxc4', 'Now take c4 while the pawns are weak.'],
+  ],
+  sides: [
+    {
+      title: 'What if they play 4.Qc2?',
+      after: 6,
+      moves: [
+        ['Qc2', 'White wants to take back with the queen.'],
+        ['O-O', 'You castle first before the fight starts.'],
+        ['a3', 'White forces your bishop to make a choice.'],
+        ['Bxc3+', 'You trade with check so White cannot take with tempo.'],
+        ['Qxc3', 'White takes back with the queen.'],
+        ['b6', 'Prepare a fianchetto, putting the bishop on b7.', 'c8b7'],
+      ],
+    },
+    {
+      title: 'What if they play 4.a3 at once?',
+      after: 6,
+      moves: [
+        ['a3', 'White asks your bishop the question right away.'],
+        ['Bxc3+', 'You take the knight and give White doubled pawns.'],
+        ['bxc3', 'White gets two pawns on the same file.'],
+        ['c5', 'Fix the weak c4 pawn.'],
+        ['f3', 'White plans to support a push to e4.'],
+        ['d5', 'Fight back in the centre.'],
+      ],
+    },
+    {
+      title: 'A mistake to avoid: an early ...Ne4',
+      after: 6,
+      moves: [
+        ['Bg5', 'White pins your knight in turn.'],
+        ['Ne4?', 'This leaves your queen undefended, so White simply takes it.'],
+        ['Bxd8', 'White takes your queen because it was left unprotected.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'd4 Nf6 c4 e6 Nc3 Bb4 a3',
+      q: 'White asks the bishop. What do you do?',
+      ok: 'Bxc3+',
+      hint: 'Trade and damage the pawns.',
+      yes: 'Good. White gets doubled c-pawns.',
+      no: { Ba5: 'b4 wins the bishop.', Be7: 'That lets White have a free centre.' },
+    },
+    {
+      pos: 'd4 Nf6 c4 e6 Nc3 Bb4 e4',
+      q: 'White pushed e4 while the knight is pinned. What can you take?',
+      ok: 'Nxe4',
+      hint: 'A pinned knight cannot defend.',
+      yes: 'Yes. The c3 knight cannot take back, so you win a pawn.',
+      no: { d5: 'A good break, but a pawn is free.' },
+    },
+    {
+      pos: 'd4 Nf6 c4 e6 Nc3 Bb4 Qc2 d5 cxd5 exd5 Bg5 h6 Bxf6',
+      q: 'White traded on f6. What recaptures correctly?',
+      ok: 'Qxf6',
+      hint: 'Keep your pawns healthy.',
+      yes: 'Right. The queen is active and your pawns stay intact.',
+      no: { gxf6: 'That weakens your king.' },
+    },
+    {
+      pos: 'd4 Nf6 c4 e6 Nc3 Bb4 e3 d5 cxd5',
+      q: 'White traded on d5. How do you recapture?',
+      ok: 'exd5',
+      hint: 'Open a path for your light bishop.',
+      yes: 'Good. Your bishop can now come out.',
+      no: { Qxd5: 'Possible, but taking with the pawn is simpler.' },
+    },
+    {
+      pos: 'd4 Nf6 c4 e6 Nc3 Bb4 Bh6',
+      q: 'White put the bishop on h6. What do you do?',
+      ok: 'gxh6',
+      hint: 'Which pawn can capture?',
+      yes: 'Right. The bishop was free.',
+      no: { 'Bxc3+': 'Take the free bishop first.', g6: 'You can capture it instead.' },
+    },
+  ],
+};
+
+export default lesson;

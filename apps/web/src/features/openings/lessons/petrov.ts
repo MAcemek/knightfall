@@ -1,0 +1,95 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'petrov',
+  goodFor: 'you want a balanced, reliable game against 1.e4.',
+  white: ['Use the open e-file to bother the black knight.', 'Develop quickly and push c4.'],
+  black: ['Chase the knight first, then win the pawn back.', 'Keep a strong knight in the centre.'],
+  intro: 'In Petrov\'s Defense you answer an attack on e5 with an attack on e4.',
+  main: [
+    ['e4', 'White takes the centre with the king pawn.'],
+    ['e5', 'You claim an equal share of the centre.'],
+    ['Nf3', 'White brings out a knight and attacks your e5 pawn.'],
+    ['Nf6', 'Instead of defending, attack e4.', 'f6e4'],
+    ['Nxe5', 'White takes your pawn, but you can win one back.'],
+    ['d6', 'Chase the knight first. Do not copy yet.', 'd6e5'],
+    ['Nf3', 'The knight goes home after you attacked it.'],
+    ['Nxe4', 'Now take the pawn back.'],
+    ['d4', 'White takes space and opens the other bishop.'],
+    ['d5', 'You support your e4 knight with a pawn.', 'd5e4'],
+    ['Bd3', 'White develops and challenges your knight.', 'd3e4'],
+    ['Nc6', 'Your knight comes out and attacks the d4 pawn.', 'c6d4'],
+    ['O-O', 'White castles to get the king safe.'],
+    ['Be7', 'Your bishop comes out so you can castle next.'],
+    ['c4', 'White attacks your d5 pawn.', 'c4d5'],
+    ['Nb4', 'Go after the d3 bishop, the piece that bothers your knight.', 'b4d3'],
+  ],
+  sides: [
+    {
+      title: 'Watch out: do not copy with 3...Nxe4',
+      after: 5,
+      moves: [
+        ['Nxe4', 'You copy White and take e4, which needs care.'],
+        ['Qe2', 'White puts the queen in front of your king.', 'e2e4'],
+        ['Nf6?', 'Moving the knight is far worse.'],
+        ['Nc6+', 'The knight moves away and uncovers check. Your queen is lost.', 'e2e8 c6d8'],
+      ],
+    },
+    {
+      title: 'What if they play 3.d4?',
+      after: 4,
+      moves: [
+        ['d4', 'White opens the centre instead of taking.'],
+        ['Nxe4', 'You take the pawn because it is not defended.'],
+        ['Bd3', 'White develops and attacks your knight.'],
+        ['d5', 'You hold the knight in place with a pawn.'],
+        ['Nxe5', 'White regains the pawn that was lost.'],
+        ['Nd7', 'Offer to trade off that knight.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 e5 Nf3 Nf6 Bc4 Nxe4 Bxf7+',
+      q: 'White gives up a bishop with check. Do you take it?',
+      ok: 'Kxf7',
+      hint: 'What does White get back?',
+      yes: 'Yes. White does not have enough for the bishop.',
+      no: { Ke7: 'Do not run. Capture the bishop.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3',
+      q: 'The knight left. What now?',
+      ok: 'Nxe4',
+      hint: 'Take back the pawn.',
+      yes: 'Yes. Material is level.',
+      no: { Be7: 'Take the pawn while you can.', d5: 'First win the pawn back.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nf6 Nxe5 Nxe4 Qe2',
+      q: 'You copied and the white queen came out. How do you stay safe?',
+      ok: 'Qe7',
+      hint: 'Put your own queen in front of the king.',
+      yes: 'Good. You will lose a little, but not the queen.',
+      no: { Nf6: 'Nc6+ would win your queen.', d5: 'd3 then wins the knight.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nf6 Nc3 Nc6 Nxe5',
+      q: 'White took a pawn with the f3 knight. What do you do?',
+      ok: 'Nxe5',
+      hint: 'Count: is that knight protected?',
+      yes: 'Right. You win a knight for a pawn.',
+      no: { Nxe4: 'A knight is free on e5.', d6: 'Just capture.' },
+    },
+    {
+      pos: 'e4 e5 Nf3 Nf6 Nxe5 d6 Nxf7',
+      q: 'White gave up a knight on f7. Is it safe to take?',
+      ok: 'Kxf7',
+      hint: 'Count what White gets for the knight.',
+      yes: 'Yes. White has only two pawns for a whole knight.',
+      no: { Qe7: 'Then White takes your rook. Take the knight.' },
+    },
+  ],
+};
+
+export default lesson;

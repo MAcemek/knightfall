@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useNextPicks } from '../../shared/woodNext.ts';
-import { Button, EmptyState, Icons, PageHeader, Panel, Pill, Segmented } from '../../shared/ui.tsx';
+import { Button, Icons, PageHeader, Panel, Pill, Segmented } from '../../shared/ui.tsx';
 import { ProgressBar, inputClass } from './parts.tsx';
 import {
   clampFirstDays, currentCycle, cycleProgress, DEFAULT_FIRST_DAYS, DEFAULT_SIZE, MAX_FIRST_DAYS, MAX_NAME, MIN_FIRST_DAYS, ownCounts, pace, paceLine, SET_SIZES,
 } from './woodLogic.ts';
 import { createSet, useAllWoodAttempts, useOwnPuzzles, useWoodSets } from './woodStore.ts';
 
-const SIZE_OPTIONS = SET_SIZES.map((n) => ({ id: String(n), label: String(n) }));
+const SIZE_OPTIONS = SET_SIZES.map((n) => ({ id: String(n), label: n === 50 ? 'Starter 50' : String(n) }));
 
 /** /train/woodpecker: your sets and a form for a new one. */
 export function WoodIndex() {
@@ -67,11 +67,14 @@ export function WoodIndex() {
             </ul>
           )}
 
-          {sets.length === 0 && (
-            <EmptyState icon={Icons.retry('h-6 w-6')} title="No sets yet">
-              A set is a fixed list of puzzles. You solve all of them, then all of them again in fewer days, until the patterns are automatic.
-            </EmptyState>
-          )}
+          <Panel className="animate-rise">
+            <h2 className="mb-2 text-lg font-extrabold">How it works</h2>
+            <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-300">
+              <li>Make a set: a fixed list of puzzles.</li>
+              <li>Solve them all. Do a few each day until the list is done.</li>
+              <li>Start again with the same puzzles in half the days. You will spot the patterns faster each round.</li>
+            </ol>
+          </Panel>
 
           {showForm ? (
             <NewSetForm onCancel={sets.length > 0 ? () => setCreating(false) : undefined} />
@@ -129,7 +132,10 @@ function NewSetForm({ onCancel }: { onCancel?: () => void }) {
         </div>
         <div>
           <div className="mb-1 text-sm font-semibold text-ink-300">Number of puzzles</div>
-          <Segmented label="Number of puzzles" options={SIZE_OPTIONS} value={size} onChange={setSize} />
+          <div className="max-w-full overflow-x-auto">
+            <Segmented label="Number of puzzles" options={SIZE_OPTIONS} value={size} onChange={setSize} />
+          </div>
+          <p className="mt-1 text-xs text-ink-400">New to this? Start with 50.</p>
         </div>
         <div>
           <label htmlFor="wood-days" className="mb-1 block text-sm font-semibold text-ink-300">

@@ -10,9 +10,10 @@ import { gameFromPgn } from '../../shared/importers/index.ts';
 import { getPlayerName } from '../../shared/profile.ts';
 import { engineSetup, engineStart, levelSettings } from '../game/gameLogic.ts';
 import {
-  aiPgn, applyAiMove, DEFAULT_AI_PREFS, isEngineTurn, moveSoundKind, resignAi, sanitizeAiGame, sanitizeAiPrefs, startAi, takeBackAi,
+  aiPgn, applyAiMove, DEFAULT_AI_PREFS, isEngineTurn, moveSoundKind, ownEngineTurn, resignAi, sanitizeAiGame, sanitizeAiPrefs, startAi, takeBackAi,
   type AiGame, type AiPrefs,
 } from './aiLogic.ts';
+import { TrapEngine } from './trapEngine.ts';
 
 /** The engine waits this long before it moves, so a reply never lands the instant a move is made. */
 export const ENGINE_DELAY_MS = 500;
@@ -36,6 +37,8 @@ export function useAiGame() {
 
   const gameRef = useRef<AiGame | null>(null);
   const engineRef = useRef<BotEngine | null>(null);
+  /** Knightfall's own engine (Trap Door). It starts its worker only when first asked for a move. */
+  const trapRef = useRef<TrapEngine | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   /** Run a storage task after every earlier one, so a late save can never undo a later clear. */
@@ -99,9 +102,13 @@ export function useAiGame() {
     engine.ready().catch(() => {
       if (engineRef.current === engine) setEngineFailed(true);
     });
+    const trap = variant === 'trapDoor' ? new TrapEngine() : null;
+    trapRef.current = trap;
     return () => {
       if (engineRef.current === engine) engineRef.current = null;
       engine.terminate();
+      trap?.terminate();
+      if (trapRef.current === trap) trapRef.current = null;
     };
   }, [gameId, variant, level, playing, attempt]);
 
@@ -117,8 +124,14 @@ export function useAiGame() {
       const engine = engineRef.current;
       if (cancelled || !g || !engine || !isEngineTurn(g)) return;
       const { moveTimeMs, depth } = levelSettings(g.level);
-      engine
-        .bestMove(engineStart(g.variant, g.startFen), g.moves.map((m) => m.uci), { moveTimeMs, depth })
+      const start = engineStart(g.variant, g.startFen);
+      const ucis = g.moves.map((m) => m.uci);
+      const trap = trapRef.current;
+      const search =
+        trap && ownEngineTurn(g)
+          ? trap.bestMove({ startFen: start, ucis, level: g.level, moveTimeMs })
+          : engine.bestMove(start, ucis, { moveTimeMs, depth });
+      search
         .then((uci) => {
           if (cancelled) return;
           const cur = gameRef.current;
@@ -140,6 +153,7 @@ export function useAiGame() {
       cancelled = true;
       clearTimeout(timer);
       engineRef.current?.stop();
+      trapRef.current?.stop();
     };
   }, [gameId, movesLength, engineTurn, engineFailed, attempt, commit]);
 

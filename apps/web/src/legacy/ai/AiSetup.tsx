@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Icons, PageHeader, Panel } from '../../shared/ui.tsx';
 import { Choice } from '../ui/Choice.tsx';
 import { VariantPicker } from '../ui/VariantPicker.tsx';
+import { variantParam } from '../game/trapDoorLogic.ts';
 import { VARIANTS } from '../rules/index.ts';
 import type { VariantKey } from '../rules/index.ts';
-import { AI_LEVELS_LIST, ANTICHESS_NOTE, engineName, isAiVariant, levelHint, type AiColorChoice } from './aiLogic.ts';
+import { AI_LEVELS_LIST, ANTICHESS_NOTE, TRAP_DOOR_ENGINE_NOTE, engineName, isAiVariant, levelHint, type AiColorChoice } from './aiLogic.ts';
 import type { AiGameApi } from './useAiGame.ts';
 
 const LEVEL_CHOICES = AI_LEVELS_LIST.map((n) => ({ id: String(n), label: `Level ${n}` }));
@@ -23,7 +24,9 @@ export function AiSetup({ api }: { api: AiGameApi }) {
   const saved = api.saved;
   const [level, setLevel] = useState(api.prefs.level);
   const [color, setColor] = useState<AiColorChoice>(api.prefs.color);
-  const [variant, setVariant] = useState<VariantKey>(api.prefs.variant);
+  const [params] = useSearchParams();
+  const asked = variantParam(params.get('variant'));
+  const [variant, setVariant] = useState<VariantKey>(isAiVariant(asked) ? asked : api.prefs.variant);
 
   const start = () => {
     if (saved && !window.confirm('Starting a new game replaces the game you have saved. Start anyway?')) return;
@@ -49,7 +52,7 @@ export function AiSetup({ api }: { api: AiGameApi }) {
         <Panel className="mb-4 animate-rise">
           <h2 className="text-lg font-extrabold">Continue your game</h2>
           <p className="mt-0.5 text-sm text-ink-400">
-            {savedVariant}, {engineName(saved.level)}, you play {saved.you === 'w' ? 'White' : 'Black'}. {saved.moves.length}{' '}
+            {savedVariant}, {engineName(saved.level, saved.variant)}, you play {saved.you === 'w' ? 'White' : 'Black'}. {saved.moves.length}{' '}
             {saved.moves.length === 1 ? 'move' : 'moves'} played.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -75,7 +78,7 @@ export function AiSetup({ api }: { api: AiGameApi }) {
             <Choice label="Opponent" cols="grid-cols-4" options={LEVEL_CHOICES} value={String(level)} onChange={(v) => setLevel(Number(v))} />
           </div>
           <p className="mt-1 text-xs text-ink-400">
-            {engineName(level)}: {levelHint(level).toLowerCase()} strength.
+            {engineName(level, variant)}: {levelHint(level).toLowerCase()} strength.
           </p>
         </div>
 
@@ -97,6 +100,7 @@ export function AiSetup({ api }: { api: AiGameApi }) {
               disabled={{ antichess: ANTICHESS_NOTE }}
             />
           </div>
+          {variant === 'trapDoor' && <p className="mt-2 text-xs font-semibold text-ink-300">{TRAP_DOOR_ENGINE_NOTE}</p>}
         </div>
 
         <Button variant="primary" size="lg" className="w-full" onClick={start}>

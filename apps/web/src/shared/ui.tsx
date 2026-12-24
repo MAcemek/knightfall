@@ -180,7 +180,7 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-xl bg-ink-900 p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex max-w-full flex-wrap rounded-xl bg-ink-900 p-1">
       {options.map((o) => (
         <button
           key={o.id}

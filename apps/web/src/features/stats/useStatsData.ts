@@ -30,7 +30,7 @@ export function useStatsData(): StatsData | undefined {
   }, []);
 }
 
-const THEME_MODES: ReadonlySet<string> = new Set(['rated', 'rush', 'theme', 'review']);
+const THEME_MODES: ReadonlySet<string> = new Set(['rated', 'casual', 'rush', 'theme', 'review']);
 
 /** Theme rows for accuracy-by-theme. Undefined while old attempts are being resolved. */
 export function useThemeRows(attempts: Attempt[] | undefined): { themes: string[]; solved: boolean }[] | undefined {

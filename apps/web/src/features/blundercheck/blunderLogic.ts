@@ -441,6 +441,44 @@ export function tallyPercent(t: Tally): number | null {
   return t.played ? Math.round((t.correct / t.played) * 100) : null;
 }
 
+/* ---------------------------------- what was missed ---------------------------------- */
+
+export type Danger = 'check' | 'capture' | 'threat';
+
+/** The kind of danger in a blunder's refutation. A mate counts as a threat, as does a quiet move such as a fork setup. */
+export function dangerOf(item: CheckItem): Danger | null {
+  if (!item.blunder || !item.reply) return null;
+  const played = playUci(item.fenAfter, item.reply);
+  if (!played) return null;
+  if (played.move.san.includes('#') || mateAgainstMover(item.evalAfter, item.mover) !== null) return 'threat';
+  if (played.move.san.includes('+')) return 'check';
+  return played.move.captured ? 'capture' : 'threat';
+}
+
+export const DANGERS: Record<Danger, { one: string; many: string; tip: string; theme: string }> = {
+  check: { one: 'check', many: 'checks', tip: 'Before you move, find every check the other side can give next.', theme: 'discoveredCheck' },
+  capture: { one: 'capture', many: 'captures', tip: 'Count who attacks and who defends every piece you leave behind.', theme: 'hangingPiece' },
+  threat: { one: 'threat', many: 'threats', tip: 'Ask what they want next: a fork, a mate or a trapped piece.', theme: 'fork' },
+};
+
+export type DangerCounts = Record<Danger, number>;
+
+export const NO_DANGERS: DangerCounts = { check: 0, capture: 0, threat: 0 };
+
+/** The dangers with one more miss, when this outcome was a danger the player did not see. */
+export function addDanger(counts: DangerCounts, outcome: Outcome, item: CheckItem): DangerCounts {
+  if (outcome !== 'missed' && outcome !== 'wrong-reason') return counts;
+  const d = dangerOf(item);
+  return d ? { ...counts, [d]: counts[d] + 1 } : counts;
+}
+
+/** The kind missed most often, or null when nothing was missed. */
+export function topDanger(counts: DangerCounts): Danger | null {
+  const order: Danger[] = ['check', 'capture', 'threat'];
+  const best = order.reduce((a, b) => (counts[b] > counts[a] ? b : a));
+  return counts[best] > 0 ? best : null;
+}
+
 /* ---------------------------------- full check ---------------------------------- */
 
 export type EnteredResult = 'added' | 'repeat' | 'quiet' | 'illegal';

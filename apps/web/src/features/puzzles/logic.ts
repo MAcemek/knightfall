@@ -1,4 +1,4 @@
-import { puzzleRatingChange, type Glicko } from '@knightfall/core';
+import { MAX_BUCKET, MIN_BUCKET, puzzleRatingChange, type Glicko } from '@knightfall/core';
 import type { StreakState } from '../../shared/db.ts';
 
 /** Pure rules for rated puzzles (no React, no IndexedDB) so they are easy to unit-test. */
@@ -32,7 +32,9 @@ export interface PendingRated {
   puzzleRating: number;
   themes?: string[];
   at: number;
-  /** A move was found or a hint was taken. Absent on an untouched puzzle (and on markers from older versions). */
+  /** The difficulty it was picked at. Absent means Normal. */
+  difficulty?: Difficulty;
+  /** A move was found, a wrong one tried or a hint taken. Absent on an untouched puzzle (and on markers from older versions). */
   touched?: boolean;
 }
 
@@ -79,3 +81,37 @@ export { sortThemes, themeLabel } from '../../shared/themes.ts';
 
 /** Glicko RD above this reads as "provisional". */
 export const PROVISIONAL_RD = 110;
+
+/** Puzzle difficulty relative to the player's puzzle rating. Shared by the Puzzles page and theme training. */
+export type Difficulty = 'easiest' | 'easier' | 'normal' | 'harder' | 'hardest';
+
+export const DIFFICULTIES: readonly { id: Difficulty; label: string; offset: number }[] = [
+  { id: 'easiest', label: 'Easiest', offset: -600 },
+  { id: 'easier', label: 'Easier', offset: -300 },
+  { id: 'normal', label: 'Normal', offset: 0 },
+  { id: 'harder', label: 'Harder', offset: 300 },
+  { id: 'hardest', label: 'Hardest', offset: 600 },
+];
+
+export function parseDifficulty(raw: unknown): Difficulty {
+  return DIFFICULTIES.find((d) => d.id === raw)?.id ?? 'normal';
+}
+
+export function difficultyOffset(d: Difficulty): number {
+  return DIFFICULTIES.find((x) => x.id === d)?.offset ?? 0;
+}
+
+/** The rating to pick puzzles at: the player's rating shifted by the difficulty, kept inside the puzzle set. */
+export function targetRating(playerRating: number, d: Difficulty): number {
+  return Math.max(MIN_BUCKET, Math.min(MAX_BUCKET, Math.round(playerRating + difficultyOffset(d))));
+}
+
+/** Whether a puzzle picked (waiting or prefetched) at `picked` still suits `now`. No tag means Normal. */
+export function stillFits(picked: Difficulty | undefined, now: Difficulty): boolean {
+  return (picked ?? 'normal') === now;
+}
+
+/** A started rated puzzle without a result: it cannot be turned into an unrated one. */
+export function ratedSwitchLocked(mode: 'rated' | 'casual' | 'replay', touched: boolean, hasResult: boolean): boolean {
+  return mode === 'rated' && touched && !hasResult;
+}

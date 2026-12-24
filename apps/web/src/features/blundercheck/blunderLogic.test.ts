@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { AnalysedMove, EvalScore, GameReport, MoveClass, PositionEval, Puzzle } from '@knightfall/core';
 import type { StoredGame } from '../../shared/db.ts';
 import {
+  addDanger, dangerOf, NO_DANGERS, topDanger,
+
   addOutcome, addToTally, decide, dayCount, EMPTY_TALLY, EMPTY_TOTALS, enemyForcing, enterMove, fromGames, fromPuzzle, gamesUsable,
   isForcingMove, judgeRefutation, lastDays, makeAlternator, makeDeck, missedForcing, parseChoice, sanitizeTotals, listedSummary, tallyPercent, verdictText,
   type CheckItem, type Rng,
@@ -439,5 +441,28 @@ describe('session tally and stored choice', () => {
     expect(parseChoice(null)).toEqual({ source: 'puzzles', mode: 'quick' });
     expect(parseChoice('{bad')).toEqual({ source: 'puzzles', mode: 'quick' });
     expect(parseChoice(JSON.stringify({ source: 3, mode: [] }))).toEqual({ source: 'puzzles', mode: 'quick' });
+  });
+});
+
+describe('what was missed', () => {
+  const item = (fenAfter: string, reply: string, extra: Partial<CheckItem> = {}): CheckItem => ({
+    id: 'x', source: 'puzzles', fen: fenAfter, fenAfter, planned: 'a2a3', plannedSan: 'a3', mover: 'w', blunder: true, reply, note: '', ...extra,
+  });
+  it('tells a check, a capture and a quiet threat apart', () => {
+    expect(dangerOf(item('4k3/8/8/8/8/8/r7/4K3 b - - 0 1', 'a2a1'))).toBe('check');
+    expect(dangerOf(item('4k3/8/8/8/8/8/r6N/6K1 b - - 0 1', 'a2h2'))).toBe('capture');
+    expect(dangerOf(item('4k3/8/8/8/8/8/r7/6K1 b - - 0 1', 'a2b2'))).toBe('threat');
+  });
+  it('counts a mate as a threat and ignores safe moves', () => {
+    expect(dangerOf(item('6k1/8/8/8/8/8/r4PPP/6K1 b - - 0 1', 'a2a1'))).toBe('threat');
+    expect(dangerOf(item('4k3/8/8/8/8/8/r7/6K1 b - - 0 1', 'a2b2', { blunder: false, reply: null }))).toBeNull();
+  });
+  it('counts only misses and picks the most common', () => {
+    const check = item('4k3/8/8/8/8/8/r7/4K3 b - - 0 1', 'a2a1');
+    expect(addDanger(NO_DANGERS, 'correct', check)).toEqual(NO_DANGERS);
+    const once = addDanger(NO_DANGERS, 'missed', check);
+    expect(once.check).toBe(1);
+    expect(topDanger(once)).toBe('check');
+    expect(topDanger(NO_DANGERS)).toBeNull();
   });
 });

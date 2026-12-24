@@ -2,10 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { sfx } from '../../shared/fx/index.ts';
 import { Button, Icons, PageHeader, Panel, Pill } from '../../shared/ui.tsx';
+import { markVisionDone } from '../train/workoutStore.ts';
 import { saveRun } from './bestStore.ts';
 import { VisionBoard, type SquareMark } from './VisionBoard.tsx';
 import {
   accuracyPercent,
+  attackPuzzle,
+  blindfoldLength,
+  blindfoldPuzzle,
+  isLightSquare,
+  PIECE_NAMES,
   clockText,
   DRILLS,
   isKnightMove,
@@ -14,6 +20,8 @@ import {
   randomSquare,
   remainingMs,
   squareName,
+  type AttackPuzzle,
+  type BlindfoldPuzzle,
   type KnightRoute,
   type VisionColor,
   type VisionDrill,
@@ -41,6 +49,14 @@ interface Run {
   picked: { sq: number; ok: boolean } | null;
   /** Input paused while feedback for a wrong answer shows. */
   locked: boolean;
+  /** attackers: the pieces on the board and the ones found so far. */
+  attack: AttackPuzzle | null;
+  found: number[];
+  /** blindfold: the position and moves, and whether the pieces are still shown. */
+  blind: BlindfoldPuzzle | null;
+  looking: boolean;
+  /** What went wrong, for the review at the end. */
+  missed: string[];
 }
 
 const rng = Math.random;
@@ -68,6 +84,11 @@ function freshRun(drill: VisionDrill): Run {
     marks: {},
     picked: null,
     locked: false,
+    attack: drill === 'attackers' ? attackPuzzle(rng) : null,
+    found: [],
+    blind: drill === 'blindfold' ? blindfoldPuzzle(rng, blindfoldLength(0)) : null,
+    looking: true,
+    missed: [],
   };
 }
 
@@ -105,6 +126,7 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
     setRun((r) => ({ ...r, marks: {}, picked: null, locked: false }));
     sfx.solved();
     void saveRun(drill, color, run.correct).then(setResult);
+    void markVisionDone();
   }, [playing, left, drill, color, run.correct]);
 
   const start = () => {
@@ -127,7 +149,7 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
       later(RIGHT_FLASH_MS, () => setRun((r) => ({ ...r, marks: {} })));
     } else {
       sfx.wrong();
-      setRun((r) => ({ ...r, misses: r.misses + 1, locked: true, marks: { [sq]: 'bad', [r.target]: 'reveal' } }));
+      setRun((r) => ({ ...r, misses: r.misses + 1, locked: true, marks: { [sq]: 'bad', [r.target]: 'reveal' }, missed: [...r.missed, `${squareName(r.target)}: you tapped ${squareName(sq)}`] }));
       later(WRONG_PAUSE_MS, () => setRun((r) => ({ ...r, ...nextTarget(drill, r.target), marks: {}, locked: false })));
     }
   };
@@ -138,7 +160,14 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
     const ok = sq === run.target;
     if (ok) sfx.correct();
     else sfx.wrong();
-    setRun((r) => ({ ...r, correct: r.correct + (ok ? 1 : 0), misses: r.misses + (ok ? 0 : 1), picked: { sq, ok }, locked: true }));
+    setRun((r) => ({
+      ...r,
+      correct: r.correct + (ok ? 1 : 0),
+      misses: r.misses + (ok ? 0 : 1),
+      picked: { sq, ok },
+      locked: true,
+      missed: ok ? r.missed : [...r.missed, `${squareName(r.target)}: you picked ${squareName(sq)}`],
+    }));
     later(ok ? RIGHT_FLASH_MS : WRONG_PAUSE_MS, () => setRun((r) => ({ ...r, ...nextTarget(drill, r.target), picked: null, locked: false })));
   };
 
@@ -173,6 +202,67 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
     later(350, () => setRun((r) => ({ ...r, ...nextRoute(route.from), marks: {}, locked: false })));
   };
 
+  /* Light or dark: say the colour of the named square. */
+  const sayShade = (light: boolean) => {
+    if (!playing || run.locked) return;
+    const truth = isLightSquare(run.target);
+    if (light === truth) {
+      sfx.correct();
+      setRun((r) => ({ ...r, correct: r.correct + 1, note: '', ...nextTarget(drill, r.target) }));
+      return;
+    }
+    sfx.wrong();
+    const note = `${squareName(run.target)} is ${truth ? 'light' : 'dark'}`;
+    setRun((r) => ({ ...r, misses: r.misses + 1, locked: true, note, missed: [...r.missed, note] }));
+    later(WRONG_PAUSE_MS, () => setRun((r) => ({ ...r, ...nextTarget(drill, r.target), note: '', locked: false })));
+  };
+
+  /* Attackers: tap every piece that attacks the lit square. */
+  const tapAttackers = (sq: number) => {
+    const attack = run.attack;
+    if (run.locked || !attack || run.found.includes(sq) || !attack.pieces.some((p) => p.sq === sq)) return;
+    const nextPuzzle = () => setRun((r) => ({ ...r, attack: attackPuzzle(rng, r.attack?.target), found: [], marks: {}, locked: false }));
+    if (!attack.answers.includes(sq)) {
+      sfx.wrong();
+      const names = attack.pieces.filter((p) => attack.answers.includes(p.sq)).map((p) => `${PIECE_NAMES[p.kind]} on ${squareName(p.sq)}`);
+      setRun((r) => ({
+        ...r,
+        misses: r.misses + 1,
+        locked: true,
+        marks: { ...Object.fromEntries(attack.answers.map((a) => [a, 'reveal' as const])), [sq]: 'bad' },
+        missed: [...r.missed, `${squareName(attack.target)} is attacked by: ${names.join(', ')}`],
+      }));
+      later(1200, nextPuzzle);
+      return;
+    }
+    sfx.correct();
+    const found = [...run.found, sq];
+    const done = found.length === attack.answers.length;
+    setRun((r) => ({ ...r, found, correct: r.correct + (done ? 1 : 0), locked: done, marks: { ...r.marks, [sq]: 'good' } }));
+    if (done) later(400, nextPuzzle);
+  };
+
+  /* Blindfold: tap where the asked piece stands after the moves. */
+  const tapBlindfold = (sq: number) => {
+    const blind = run.blind;
+    if (run.locked || !blind || run.looking) return;
+    const ok = sq === blind.answer;
+    if (ok) sfx.correct();
+    else sfx.wrong();
+    const correct = run.correct + (ok ? 1 : 0);
+    setRun((r) => ({
+      ...r,
+      correct,
+      misses: r.misses + (ok ? 0 : 1),
+      locked: true,
+      marks: ok ? { [sq]: 'good' } : { [sq]: 'bad', [blind.answer]: 'reveal' },
+      missed: ok
+        ? r.missed
+        : [...r.missed, `${blind.pieces.map((p) => `${p.kind}${squareName(p.sq)}`).join(' ')}, then ${blind.moves.join(' ')}: the ${PIECE_NAMES[blind.asked]} ended on ${squareName(blind.answer)}`],
+    }));
+    later(ok ? 400 : 1500, () => setRun((r) => ({ ...r, blind: blindfoldPuzzle(rng, blindfoldLength(r.correct)), looking: true, marks: {}, locked: false })));
+  };
+
   // Keys 1 to 4 pick an answer in Name the square.
   useEffect(() => {
     if (drill !== 'name' || !playing) return;
@@ -184,8 +274,20 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const onTap = drill === 'find' ? tapFind : drill === 'knight' ? tapKnight : () => undefined;
-  const marks: Partial<Record<number, SquareMark>> = drill === 'name' && playing ? { ...run.marks, [run.target]: 'lit' } : run.marks;
+  const onTap =
+    drill === 'find' ? tapFind : drill === 'knight' ? tapKnight : drill === 'attackers' ? tapAttackers : drill === 'blindfold' ? tapBlindfold : () => undefined;
+  const pieces: Partial<Record<number, string>> | undefined = !playing
+    ? undefined
+    : drill === 'attackers' && run.attack
+      ? Object.fromEntries(run.attack.pieces.map((p) => [p.sq, `b${p.kind}`]))
+      : drill === 'blindfold' && run.blind && run.looking
+        ? Object.fromEntries(run.blind.pieces.map((p) => [p.sq, `w${p.kind}`]))
+        : undefined;
+  const marks: Partial<Record<number, SquareMark>> = drill === 'name' && playing
+      ? { ...run.marks, [run.target]: 'lit' }
+      : drill === 'attackers' && playing && run.attack
+        ? { [run.attack.target]: 'lit', ...run.marks }
+        : run.marks;
   const accuracy = accuracyPercent(run.correct, run.misses);
 
   return (
@@ -237,6 +339,16 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
               </Pill>
             )}
           </div>
+          {run.missed.length > 0 && (
+            <div className="mt-4 text-left">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-400">Worth another look</h2>
+              <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto text-sm text-ink-300" aria-label="What you missed">
+                {run.missed.map((m, i) => (
+                  <li key={i}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <div className="mt-5 grid grid-cols-2 gap-2">
             <Button variant="primary" className="h-12" onClick={start}>
               {Icons.retry('h-5 w-5')} Play again
@@ -256,6 +368,22 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
               <div className="font-mono text-5xl font-black leading-none text-ember-400">{squareName(run.target)}</div>
             ) : drill === 'name' ? (
               <div className="text-lg font-bold text-ink-100">Which square is lit?</div>
+            ) : drill === 'shade' ? (
+              <>
+                <div className="font-mono text-5xl font-black leading-none text-ember-400">{squareName(run.target)}</div>
+                <div className="min-h-5 text-sm font-semibold text-bad-400">{run.note}</div>
+              </>
+            ) : drill === 'attackers' ? (
+              <div className="text-lg font-bold text-ink-100">Tap every piece that attacks the lit square</div>
+            ) : drill === 'blindfold' && run.blind ? (
+              run.looking ? (
+                <div className="text-lg font-bold text-ink-100">Remember these pieces</div>
+              ) : (
+                <>
+                  <div className="font-mono text-2xl font-black text-ember-400">{run.blind.moves.join('  ')}</div>
+                  <div className="text-sm font-semibold text-ink-100">Where is the {PIECE_NAMES[run.blind.asked]} now?</div>
+                </>
+              )
             ) : (
               <>
                 <div className="text-lg font-bold text-ink-100">
@@ -269,6 +397,24 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
             )}
           </div>
 
+          {drill === 'shade' ? (
+            phase === 'ready' ? (
+              <div className="flex justify-center py-6">
+                <Button variant="primary" size="lg" className="text-xl" onClick={start}>
+                  {Icons.bolt('h-6 w-6')} Start
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 py-4" role="group" aria-label="Answers">
+                <Button variant="secondary" className="h-20 text-2xl" onClick={() => sayShade(true)}>
+                  Light
+                </Button>
+                <Button variant="secondary" className="h-20 text-2xl" onClick={() => sayShade(false)}>
+                  Dark
+                </Button>
+              </div>
+            )
+          ) : (
           <div className="relative max-lg:-mx-4">
             <VisionBoard
               orientation={color}
@@ -276,7 +422,8 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
               knight={drill === 'knight' && playing ? run.knight : undefined}
               flag={drill === 'knight' && playing ? run.route?.to : undefined}
               disabled={!playing || drill === 'name'}
-              withAnswers={drill === 'name'}
+              withAnswers={drill === 'name' || drill === 'blindfold'}
+              pieces={pieces}
               onTap={onTap}
             />
             {phase === 'ready' && (
@@ -287,6 +434,17 @@ export function VisionPlay({ drill, color }: { drill: VisionDrill; color: Vision
               </div>
             )}
           </div>
+          )}
+
+          {drill === 'blindfold' && playing && (
+            <div className="mt-3 flex min-h-12 justify-center">
+              {run.looking && (
+                <Button variant="secondary" className="h-12" onClick={() => setRun((r) => ({ ...r, looking: false }))}>
+                  Hide pieces and show the moves
+                </Button>
+              )}
+            </div>
+          )}
 
           {drill === 'name' && (
             <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Answers">

@@ -231,3 +231,24 @@ test('Play offline: Stockfish plays a variant at level 1', async ({ page }) => {
   await tapMove(page, 'a7a6');
   await expect(moveRows(page)).toHaveCount(2, { timeout: 20_000 });
 });
+
+test("Over the board: the trap doors open after Black's 12th move", async ({ page }) => {
+  await returningPlayer(page);
+  // A saved game one move short of the drop, White's king is already inside, Black's is not yet.
+  const ucis = 'a2a3 a7a6 b2b3 b7b6 c2c3 c7c6 d2d3 d7d6 e2e3 e7e6 f2f3 f7f6 g2g3 g7g6 h2h3 h7h6 b1d2 b8d7 c1b2 c8b7 d1c2 d8c7 e1f2';
+  await seed(page, {
+    kv: [{ key: 'otbGame', value: { id: 'trap', startedAt: Date.now(), variant: 'trapDoor', clock: null, flip: false, names: {}, moves: ucis.split(' ').map((uci) => ({ uci })), status: 'playing', result: null } }],
+  });
+  await page.goto('/legacy/otb?variant=trapDoor');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('status', { name: 'Trap doors' })).toHaveText('Trap doors open in 1 move');
+  await expect(page.locator('[data-gone]')).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await tapMove(page, 'e8f7');
+  await expect(page.getByRole('status', { name: 'Trap doors' })).toHaveText('Trap doors are open');
+  await expect(page.locator('[data-gone]')).toHaveCount(28);
+  await expect(page.locator('[data-square="a1"]')).toHaveAttribute('data-gone', 'true');
+  // Taking the move back closes the doors again.
+  await page.getByRole('button', { name: 'Take back' }).click();
+  await expect(page.locator('[data-gone]')).toHaveCount(0);
+});

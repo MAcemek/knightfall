@@ -7,10 +7,12 @@ import { formatClock, LOW_CLOCK_MS } from '../../features/play/playLogic.ts';
 import { describeClock } from '../clocks/clockLogic.ts';
 import type { ClockSpec } from '../clocks/clockLogic.ts';
 import { resultText, reviewable } from '../game/gameLogic.ts';
+import { fallenPieces, trapDoorState, voidSquares, warnTints } from '../game/trapDoorLogic.ts';
 import { checkSquare, displayFen, dropDests, promotionRoles, squareName, uiDests, VARIANTS } from '../rules/index.ts';
 import type { PocketRole } from '../rules/index.ts';
 import { Pocket, dropTints } from '../ui/Pocket.tsx';
-import { dropUci, orientationFor, otbLive, otbPosition, sideName, turnOf, upsideDownFor, type OtbGame, type Side } from './otbLogic.ts';
+import { TRAP_PROMOTION_RANKS, TrapCountdown, TrapFall } from '../ui/TrapDoor.tsx';
+import { dropUci, orientationFor, otbLive, otbPositions, sideName, turnOf, upsideDownFor, type OtbGame, type Side } from './otbLogic.ts';
 import type { OtbGameApi } from './useOtbGame.ts';
 
 type PromoPiece = 'q' | 'r' | 'b' | 'n' | 'k';
@@ -116,7 +118,13 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
   const bottom: Side = orientation === 'white' ? 'w' : 'b';
   const top: Side = bottom === 'w' ? 'b' : 'w';
   const noMoves = game.moves.length === 0;
-  const pos = otbPosition(game);
+  const positions = otbPositions(game);
+  const pos = positions[positions.length - 1];
+  const trap = trapDoorState(pos);
+  const fallen = useMemo(() => {
+    const last = game.moves[game.moves.length - 1];
+    return last ? fallenPieces(positions[positions.length - 2], last.uci) : null;
+  }, [game.moves, positions]);
   const live = otbLive(game, api.now);
   const check = checkSquare(pos);
   const legalDests = useMemo(() => (playing ? uiDests(pos) : NO_DESTS), [playing, pos]);
@@ -125,7 +133,7 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
   const tints = useMemo(() => dropTints(targets), [targets]);
   const turnedTop = !game.flip;
   const hasNote = spec?.kind === 'delay' || spec?.kind === 'bronstein' || spec?.kind === 'stage';
-  const cap = 19 + (hasNote ? 2.5 : 0) + (pos.pockets ? 6.5 : 0);
+  const cap = 19 + (hasNote ? 2.5 : 0) + (pos.pockets ? 6.5 : 0) + (trap ? 2.5 : 0);
 
   const noteFor = (s: Side): string | null => {
     if (!spec) return null;
@@ -287,7 +295,12 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
     <div className="mx-auto max-w-6xl">
       <GameLayout
         boardCap={`max(16rem,calc(100dvh - ${cap}rem))`}
-        top={<div className="mb-1.5">{barFor(top, turnedTop, turnedTop)}</div>}
+        top={
+          <div className="mb-1.5">
+            {trap && <TrapCountdown state={trap} className="mb-1.5 lg:hidden" />}
+            {barFor(top, turnedTop, turnedTop)}
+          </div>
+        }
         board={
           <Board
             fen={displayFen(pos)}
@@ -298,12 +311,16 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
             legalDests={legalDests}
             checkSquare={check === null ? null : squareName(check)}
             promotionPieces={promotionRoles(game.variant) as PromoPiece[]}
-            tints={role ? tints : undefined}
+            tints={role ? tints : warnTints(trap)}
+            voidSquares={voidSquares(trap)}
+            promotionRanks={trap?.dropped ? TRAP_PROMOTION_RANKS : undefined}
             onSquareClick={onSquareClick}
             onMove={api.boardMove}
             annotationKey={game.id}
             positionKey={game.id}
-          />
+          >
+            {trap && <TrapFall key={game.moves.length} pieces={trap.dropped ? fallen : null} orientation={orientation} upsideDown={upsideDownFor(game, bottom)} />}
+          </Board>
         }
         dock={
           <div className="mt-1.5 space-y-1.5">
@@ -313,6 +330,7 @@ export function OtbScreen({ api }: { api: OtbGameApi }) {
         }
         side={
           <Panel className="space-y-3">
+            {trap && <TrapCountdown state={trap} className="hidden lg:block" />}
             <div>
               <h1 className="text-lg font-extrabold leading-tight">Over the board</h1>
               <p className="text-sm text-ink-400">

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GLICKO } from '@knightfall/core';
-import { nextStreak, pendingAction, ratedOutcome, sortThemes, themeLabel } from './logic.ts';
+import { nextStreak, parseDifficulty, pendingAction, ratedOutcome, ratedSwitchLocked, sortThemes, stillFits, targetRating, themeLabel } from './logic.ts';
 
 describe('pendingAction', () => {
   const left = { puzzleId: 'a', puzzleRating: 1200, at: 1 };
@@ -74,5 +74,37 @@ describe('themes', () => {
   });
   it('puts motifs before length tags', () => {
     expect(sortThemes(['short', 'fork', 'middlegame', 'pin'])).toEqual(['fork', 'pin', 'short', 'middlegame']);
+  });
+});
+
+describe('difficulty', () => {
+  it('parses five levels with a normal fallback', () => {
+    expect(parseDifficulty('hardest')).toBe('hardest');
+    expect(parseDifficulty(undefined)).toBe('normal');
+    expect(parseDifficulty(3)).toBe('normal');
+  });
+  it('shifts the target and keeps it inside the puzzle set', () => {
+    expect(targetRating(1500, 'easiest')).toBe(900);
+    expect(targetRating(1500, 'easier')).toBe(1200);
+    expect(targetRating(1500.4, 'normal')).toBe(1500);
+    expect(targetRating(1500, 'harder')).toBe(1800);
+    expect(targetRating(1500, 'hardest')).toBe(2100);
+    expect(targetRating(700, 'easiest')).toBe(400);
+    expect(targetRating(2800, 'hardest')).toBe(2900);
+  });
+  it('drops a puzzle picked at another difficulty', () => {
+    expect(stillFits(undefined, 'normal')).toBe(true);
+    expect(stillFits(undefined, 'harder')).toBe(false);
+    expect(stillFits('harder', 'harder')).toBe(true);
+  });
+});
+
+describe('ratedSwitchLocked', () => {
+  it('locks only a started rated puzzle without a result', () => {
+    expect(ratedSwitchLocked('rated', true, false)).toBe(true);
+    expect(ratedSwitchLocked('rated', false, false)).toBe(false);
+    expect(ratedSwitchLocked('rated', true, true)).toBe(false);
+    expect(ratedSwitchLocked('casual', true, false)).toBe(false);
+    expect(ratedSwitchLocked('replay', true, false)).toBe(false);
   });
 });

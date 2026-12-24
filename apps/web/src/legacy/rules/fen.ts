@@ -1,6 +1,6 @@
 import { findKing } from './board.ts'
 import type { Color, PocketRole, Piece, Pocket, Position, Role, VariantKey } from './types.ts'
-import { parseSquare, squareName } from './types.ts'
+import { TRAP_DOOR_MOVE, isRing, parseSquare, squareName } from './types.ts'
 
 const ROLE_CHARS = 'pnbrqk'
 const POCKET_ORDER: PocketRole[] = ['q', 'r', 'b', 'n', 'p']
@@ -16,6 +16,7 @@ const START_FENS: Record<Exclude<VariantKey, 'chess960'>, string> = {
   atomic: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
   horde: 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1',
   racingKings: '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1',
+  trapDoor: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
 }
 
 const KNIGHT_TABLE = ['NNRKR', 'NRNKR', 'NRKNR', 'NRKRN', 'RNNKR', 'RNKNR', 'RNKRN', 'RKNNR', 'RKNRN', 'RKRNN']
@@ -155,6 +156,10 @@ function parseFenUnsafe(variant: VariantKey, fen: string): Position | null {
     case 'atomic':
       if (wKings > 1 || bKings > 1 || wKings + bKings === 0) return null
       break
+    case 'trapDoor':
+      // A king may be missing only once it has fallen, which is checked when the move number is known.
+      if (wKings > 1 || bKings > 1) return null
+      break
     default:
       if (wKings !== 1 || bKings !== 1) return null
   }
@@ -241,6 +246,9 @@ function parseFenUnsafe(variant: VariantKey, fen: string): Position | null {
   }
   if (rest.length > 0) return null
   if (sawChecks && variant !== 'threeCheck') return null
+  if (variant === 'trapDoor' && (wKings === 0 || bKings === 0)) {
+    if (fullmoves <= TRAP_DOOR_MOVE || board.some((p, sq) => p && isRing(sq))) return null
+  }
 
   return { variant, board, turn, castling, epSquare, halfmoves, fullmoves, pockets, checksLeft }
 }

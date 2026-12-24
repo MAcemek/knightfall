@@ -23,8 +23,11 @@ const KnightIcon = (c = 'h-6 w-6') => <img src="/pieces/wN.svg" alt="" className
 
 const DRILL_ICON: Record<VisionDrill, (c?: string) => ReactNode> = {
   find: Icons.target,
-  name: Icons.eye,
+  name: Icons.pencil,
   knight: KnightIcon,
+  shade: Icons.layers,
+  attackers: Icons.lock,
+  blindfold: Icons.eye,
 };
 
 /** /train/vision: pick a drill and the side the board is seen from. */

@@ -6,14 +6,16 @@ import { burstAt, confetti, PALETTES, sfx } from '../../shared/fx/index.ts';
 import { useProfile } from '../../shared/profile.ts';
 import { setSetting, useSettings } from '../../shared/settings.ts';
 import { BOARD_SHORTCUTS, ShortcutHelp, type ShortcutGroup } from '../../shared/ShortcutHelp.tsx';
-import { Button, GameLayout, Icons, PageHeader, Panel } from '../../shared/ui.tsx';
+import { Button, GameLayout, Icons, Modal, PageHeader, Panel } from '../../shared/ui.tsx';
 import { ControlDock, Controls, Toggle } from './components/Controls.tsx';
 import { HistoryStrip } from './components/HistoryStrip.tsx';
 import { isFinished, PuzzleCard } from './components/PuzzleCard.tsx';
+import { PuzzleSettings } from './components/PuzzleSettings.tsx';
 import { RatingCard } from './components/RatingCard.tsx';
 import { SolutionStepper } from './components/SolutionStepper.tsx';
 import { TipCard } from './components/TipCard.tsx';
 import { burstFromSquare, TrainerBoard, type BoardGlow } from './components/TrainerBoard.tsx';
+import { DIFFICULTIES } from './logic.ts';
 import { useHotkeysWithHelp } from './useHotkeys.ts';
 import { useRatedSession } from './useRatedSession.ts';
 
@@ -47,6 +49,7 @@ export function RatedTrainer() {
   const ratedCount = useLiveQuery(() => db.attempts.where('mode').equals('rated').count(), []);
   const boardWrap = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
+  const [sheet, setSheet] = useState(false);
 
   const { status, retrying } = runner;
   const finished = isFinished(status);
@@ -68,7 +71,7 @@ export function RatedTrainer() {
     const prev = prevStatus.current;
     prevStatus.current = status;
     if (status === 'solved' && prev !== 'solved') {
-      const big = !retrying && session.mode === 'rated' && runner.hintsUsed === 0;
+      const big = !retrying && session.mode !== 'replay' && runner.hintsUsed === 0;
       burstFromSquare(boardWrap.current, runner.lastMove?.[1], 'good', big);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +96,7 @@ export function RatedTrainer() {
 
   // Auto-next after a solve.
   useEffect(() => {
-    if (!autoNext || status !== 'solved' || session.mode !== 'rated' || retrying || runner.review !== null) return;
+    if (!autoNext || status !== 'solved' || session.mode === 'replay' || retrying || runner.review !== null) return;
     const t = setTimeout(() => void session.next(), 1300);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +106,9 @@ export function RatedTrainer() {
   const canRetry = status === 'failed';
   const canSolution = status === 'player' || status === 'opponent' || status === 'failed';
   // After a miss the solver keeps trying (unrated), but can move on at any time.
-  const canNext = finished || retrying || session.mode === 'replay' || session.error !== null;
+  // An unrated puzzle can be skipped: leaving it costs nothing.
+  const canNext = finished || retrying || session.mode !== 'rated' || session.error !== null;
+  const nextLabel = session.mode === 'replay' ? (session.rated ? 'Back to rated' : 'Back to puzzles') : session.mode === 'casual' && !finished && !retrying ? 'Skip puzzle' : 'Next puzzle';
   const goNext = () => void session.next();
   const flip = () => setFlipped((f) => !f);
 
@@ -127,15 +132,30 @@ export function RatedTrainer() {
     deltaTrigger: session.streakEvent?.key,
     streakEvent: session.streakEvent,
   };
+  const settingsProps = {
+    rated: session.rated,
+    locked: session.locked,
+    difficulty: session.difficulty,
+    onRated: session.setRated,
+    onDifficulty: session.setDifficulty,
+  };
 
   return (
     <>
-      <PageHeader title="Puzzles" subtitle="Rated tactics matched to your level" icon={Icons.puzzle('h-6 w-6')} className="max-lg:hidden" />
+      <PageHeader title="Puzzles" subtitle={session.rated ? 'Rated tactics matched to your level' : 'Unrated tactics matched to your level'} icon={Icons.puzzle('h-6 w-6')} className="max-lg:hidden" />
       <GameLayout
         boardCap="max(16rem,calc(100dvh - 19.25rem))"
         top={
           <div className="mb-3 lg:hidden">
-            <RatingCard {...ratingProps} compact />
+            <RatingCard
+              {...ratingProps}
+              compact
+              extra={
+                <Button size="sm" className="-my-1.5 px-2.5! text-xs!" onClick={() => setSheet(true)} aria-haspopup="dialog">
+                  {session.rated ? 'Rated' : 'Unrated'} · {DIFFICULTIES.find((d) => d.id === session.difficulty)?.label}
+                </Button>
+              }
+            />
           </div>
         }
         board={
@@ -164,7 +184,7 @@ export function RatedTrainer() {
             onRetry={runner.retry}
             onSolution={runner.showSolution}
             onNext={goNext}
-            nextLabel={session.mode === 'replay' ? 'Back to rated' : 'Next puzzle'}
+            nextLabel={nextLabel}
           />
           <div className="lg:hidden"><WhyWrong runner={runner} /></div>
           </>
@@ -174,7 +194,10 @@ export function RatedTrainer() {
             <div className="hidden lg:block">
               <RatingCard {...ratingProps} />
             </div>
-            {ratedCount === 0 && (
+            <Panel className="max-lg:hidden">
+              <PuzzleSettings {...settingsProps} />
+            </Panel>
+            {ratedCount === 0 && session.rated && (
               <TipCard id="rated-intro" title="How rated puzzles work">
                 Find the best move for the side shown above the board. A clean solve raises your rating, a miss lowers it, and a hint means no gain. <span className="hidden fine:inline">Press <b>?</b> for shortcuts.</span>
               </TipCard>
@@ -210,7 +233,7 @@ export function RatedTrainer() {
                   onFlip={flip}
                   stepper={<SolutionStepper runner={runner} />}
                   onHelp={help.openHelp}
-                  nextLabel={session.mode === 'replay' ? 'Back to rated' : 'Next puzzle'}
+                  nextLabel={nextLabel}
                   extra={<Toggle checked={autoNext} onChange={(v) => setSetting('autoAdvance', v)} label="Auto-next" />}
                 />
                 <div className="max-lg:hidden"><WhyWrong runner={runner} /></div>
@@ -226,6 +249,12 @@ export function RatedTrainer() {
           </div>
         }
       />
+      <Modal open={sheet} onClose={() => setSheet(false)} label="Puzzle settings">
+        <PuzzleSettings {...settingsProps} />
+        <Button variant="primary" className="mt-4 w-full" onClick={() => setSheet(false)}>
+          Done
+        </Button>
+      </Modal>
       <ShortcutHelp open={help.helpOpen} onClose={help.closeHelp} groups={RATED_SHORTCUTS} />
     </>
   );

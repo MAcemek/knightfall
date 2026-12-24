@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Board, type BoardArrow, type BoardMark } from '../../shared/Board/index.ts';
 import { sfx } from '../../shared/fx/index.ts';
+import { themeLabel } from '../../shared/themes.ts';
 import { BOARD_SHORTCUTS, ShortcutHelp, type ShortcutGroup } from '../../shared/ShortcutHelp.tsx';
 import { Button, GameLayout, Icons, PageHeader, Panel, Pill, Stat } from '../../shared/ui.tsx';
 import { reviewHref } from '../analysis/insights/insightsLogic.ts';
 import { useHotkeysWithHelp } from '../puzzles/useHotkeys.ts';
 import {
-  addToTally, decide, EMPTY_TALLY, enemyForcing, enterMove, fenAfterMove, judgeRefutation, listedSummary, sanOf, tallyPercent, verdictText,
-  type CheckItem, type CheckMode, type CheckSource, type Outcome, type Said, type Tally,
+  addDanger, addToTally, DANGERS, decide, EMPTY_TALLY, NO_DANGERS, topDanger, enemyForcing, enterMove, fenAfterMove, judgeRefutation, listedSummary, sanOf, tallyPercent, verdictText,
+  type CheckItem, type CheckMode, type CheckSource, type DangerCounts, type Outcome, type Said, type Tally,
 } from './blunderLogic.ts';
 import { createFeed, isAbortError, type Feed } from './blunderSource.ts';
 import { recordOutcome } from './blunderStore.ts';
@@ -60,6 +61,8 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
   const [shakeKey, setShakeKey] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [tally, setTally] = useState<Tally>(EMPTY_TALLY);
+  const [dangers, setDangers] = useState<DangerCounts>(NO_DANGERS);
+  const [summary, setSummary] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
 
   const control = useRef<{ feed: Feed; signal: AbortSignal } | null>(null);
@@ -117,6 +120,7 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
     setOutcome(result);
     setPhase('done');
     setTally((t) => addToTally(t, result));
+    setDangers((d) => addDanger(d, result, item));
     if (result === 'correct') sfx.correct();
     else sfx.wrong();
     recordOutcome(result).catch(() => setSaveFailed(true));
@@ -179,7 +183,7 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
       ' ': () => (phase === 'done' && !loading ? next() : false),
       f: () => setFlipped((v) => !v),
     },
-    !error,
+    !error && !summary,
   );
 
   /* ---------------------------------- what the board shows ---------------------------------- */
@@ -274,12 +278,65 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
       subtitle={mode === 'full' ? 'Full check' : 'Quick'}
       icon={Icons.lock('h-6 w-6')}
       right={
-        <Link to="/train/blunder-check" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100">
-          End session
-        </Link>
+        tally.played > 0 && !summary ? (
+          <button type="button" onClick={() => setSummary(true)} className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400">
+            End session
+          </button>
+        ) : (
+          !summary && (
+            <Link to="/train/blunder-check" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100">
+              End session
+            </Link>
+          )
+        )
       }
     />
   );
+
+  if (summary) {
+    const top = topDanger(dangers);
+    return (
+      <div className="mx-auto max-w-2xl">
+        {header}
+        <Panel className="animate-rise space-y-4">
+          <h2 className="text-lg font-extrabold">
+            {tally.correct} of {tally.played} right
+          </h2>
+          {top ? (
+            <>
+              <ul className="flex flex-wrap gap-1.5" aria-label="Dangers you missed">
+                {(['check', 'capture', 'threat'] as const)
+                  .filter((d) => dangers[d] > 0)
+                  .map((d) => (
+                    <li key={d}>
+                      <Pill>
+                        Missed {dangers[d]} {dangers[d] === 1 ? DANGERS[d].one : DANGERS[d].many}
+                      </Pill>
+                    </li>
+                  ))}
+              </ul>
+              <p className="text-sm text-ink-200">{DANGERS[top].tip}</p>
+              <Link to={`/train/themes/guide/${DANGERS[top].theme}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-ember-400 hover:text-ember-300">
+                Read the guide: {themeLabel(DANGERS[top].theme)}
+              </Link>
+            </>
+          ) : (
+            <p className="text-sm text-ink-300">
+              {tally.falseAlarms > 0 ? 'No danger slipped past you. Some safe moves looked scary: check that the threat really works.' : 'No danger slipped past you. Nice work.'}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => setSummary(false)}>
+              Keep going
+            </Button>
+            <Link to="/train/blunder-check" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-ink-400 hover:text-ink-100">
+              Done
+            </Link>
+          </div>
+        </Panel>
+      </div>
+    );
+  }
 
   if (error) {
     return (

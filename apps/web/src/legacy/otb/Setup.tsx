@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Icons, PageHeader, Panel } from '../../shared/ui.tsx';
 import { formatClock } from '../../features/play/playLogic.ts';
 import { CLOCK_KINDS, clockSpeedName, describeClock } from '../clocks/clockLogic.ts';
+import { variantParam } from '../game/trapDoorLogic.ts';
 import { VARIANTS } from '../rules/index.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { VariantPicker } from '../ui/VariantPicker.tsx';
@@ -72,7 +73,11 @@ function NumberField({ label, value, onChange, max, min = 0, bad, describedBy }:
 
 /** Pick a variant, a clock, how the board behaves and the names, or continue the saved game. */
 export function Setup({ api }: { api: OtbGameApi }) {
-  const [prefs, setPrefs] = useState<OtbPrefs>(api.prefs);
+  const [params] = useSearchParams();
+  const [prefs, setPrefs] = useState<OtbPrefs>(() => {
+    const asked = variantParam(params.get('variant'));
+    return asked ? { ...api.prefs, variant: asked } : api.prefs;
+  });
   const saved = api.saved;
   const hintId = useId();
   const { variant, kind, form, board, names } = prefs;

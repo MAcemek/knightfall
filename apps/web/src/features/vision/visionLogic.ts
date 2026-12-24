@@ -4,7 +4,7 @@
  * Squares are numbers 0..63 with a1 = 0, b1 = 1, ... h1 = 7, a2 = 8, ... h8 = 63.
  */
 
-export type VisionDrill = 'find' | 'name' | 'knight';
+export type VisionDrill = 'find' | 'name' | 'knight' | 'shade' | 'attackers' | 'blindfold';
 export type VisionColor = 'w' | 'b';
 /** Random source in [0, 1). Math.random in the app, a seeded one in tests. */
 export type Rng = () => number;
@@ -30,12 +30,30 @@ export const DRILLS: Record<VisionDrill, { title: string; blurb: string; how: st
     how: 'Tap squares to move the knight one jump at a time until it reaches the flag. Reaching it in the fewest possible moves counts as perfect.',
     durationMs: 60_000,
   },
+  shade: {
+    title: 'Light or dark',
+    blurb: 'A square is named. Say its colour.',
+    how: 'You get a square name and no board. Say whether that square is light or dark. Tip: a1 is dark.',
+    durationMs: 30_000,
+  },
+  attackers: {
+    title: 'Attackers',
+    blurb: 'Find every piece that attacks the marked square.',
+    how: 'One square is lit. Tap every black piece that attacks it. Pieces cannot jump over each other, except knights. Pawns attack diagonally, down the board from Black.',
+    durationMs: 60_000,
+  },
+  blindfold: {
+    title: 'Blindfold',
+    blurb: 'Remember the pieces, follow the moves in your head.',
+    how: 'Look at the pieces, then hide them. Read the moves and tap where the asked piece stands now. The list gets longer as you get them right.',
+    durationMs: 90_000,
+  },
 };
 
-export const DRILL_ORDER: readonly VisionDrill[] = ['find', 'name', 'knight'];
+export const DRILL_ORDER: readonly VisionDrill[] = ['find', 'name', 'knight', 'shade', 'attackers', 'blindfold'];
 
 export function isDrill(v: string | undefined): v is VisionDrill {
-  return v === 'find' || v === 'name' || v === 'knight';
+  return DRILL_ORDER.some((d) => d === v);
 }
 
 export function parseColor(v: string | null | undefined): VisionColor {
@@ -220,4 +238,109 @@ export function recordBest(bests: VisionBests, drill: VisionDrill, color: Vision
   const previous = bests[key] ?? null;
   if (score <= 0 || (previous !== null && score <= previous)) return { bests, isNew: false, previous };
   return { bests: { ...bests, [key]: score }, isNew: true, previous };
+}
+
+/* ---------- pieces (Attackers and Blindfold) ---------- */
+
+export type PieceKind = 'P' | 'N' | 'B' | 'R' | 'Q';
+export interface Piece {
+  kind: PieceKind;
+  sq: number;
+}
+
+export const PIECE_NAMES: Record<PieceKind, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen' };
+
+
+/** True when the squares strictly between two squares on one line are empty. */
+function lineClear(from: number, to: number, occupied: ReadonlySet<number>): boolean {
+  const df = Math.sign(fileOf(to) - fileOf(from));
+  const dr = Math.sign(rankOf(to) - rankOf(from));
+  for (let s = from + dr * 8 + df; s !== to; s += dr * 8 + df) if (occupied.has(s)) return false;
+  return true;
+}
+
+/** Whether the piece attacks `target`. `pawnDir` is +1 for pawns moving up the board, -1 for down. */
+export function attacks(piece: Piece, target: number, occupied: ReadonlySet<number>, pawnDir: 1 | -1 = -1): boolean {
+  const df = fileOf(target) - fileOf(piece.sq);
+  const dr = rankOf(target) - rankOf(piece.sq);
+  if (df === 0 && dr === 0) return false;
+  if (piece.kind === 'N') return isKnightMove(piece.sq, target);
+  if (piece.kind === 'P') return Math.abs(df) === 1 && dr === pawnDir;
+  const straight = df === 0 || dr === 0;
+  const diagonal = Math.abs(df) === Math.abs(dr);
+  const reaches = piece.kind === 'R' ? straight : piece.kind === 'B' ? diagonal : straight || diagonal;
+  return reaches && lineClear(piece.sq, target, occupied);
+}
+
+export interface AttackPuzzle {
+  target: number;
+  pieces: Piece[];
+  /** Squares of the pieces that attack the target (at least one). */
+  answers: number[];
+}
+
+/** A marked square and a few pieces, at least one of which attacks it and at least one of which does not. */
+export function attackPuzzle(rng: Rng, avoid?: number): AttackPuzzle {
+  const kinds: PieceKind[] = ['P', 'N', 'B', 'R', 'Q'];
+  for (;;) {
+    const target = randomSquare(rng, avoid);
+    const count = 3 + Math.min(2, Math.floor(rng() * 3));
+    const occupied = new Set<number>();
+    const pieces: Piece[] = [];
+    while (pieces.length < count) {
+      const sq = randomSquare(rng);
+      if (sq === target || occupied.has(sq)) continue;
+      const kind = pick(rng, kinds);
+      if (kind === 'P' && (rankOf(sq) === 0 || rankOf(sq) === 7)) continue;
+      occupied.add(sq);
+      pieces.push({ kind, sq });
+    }
+    const answers = pieces.filter((p) => attacks(p, target, occupied)).map((p) => p.sq);
+    if (answers.length && answers.length < pieces.length) return { target, pieces, answers };
+  }
+}
+
+export interface BlindfoldPuzzle {
+  /** White pieces, all of different kinds, as first shown. */
+  pieces: Piece[];
+  /** Notation, in order, for example "Nf3". */
+  moves: string[];
+  asked: PieceKind;
+  answer: number;
+}
+
+export const MAX_BLINDFOLD_MOVES = 4;
+
+/** One move at the start, one more after every two right answers, up to four. */
+export const blindfoldLength = (correct: number) => Math.min(MAX_BLINDFOLD_MOVES, 1 + Math.floor(correct / 2));
+
+export function blindfoldPuzzle(rng: Rng, length: number): BlindfoldPuzzle {
+  const kinds = shuffle<PieceKind>(rng, ['N', 'B', 'R', 'Q']).slice(0, length > 2 ? 3 : 2);
+  const start: Piece[] = [];
+  const occupied = new Set<number>();
+  for (const kind of kinds) {
+    let sq = randomSquare(rng);
+    while (occupied.has(sq)) sq = randomSquare(rng);
+    occupied.add(sq);
+    start.push({ kind, sq });
+  }
+  const now = start.map((p) => ({ ...p }));
+  const moves: string[] = [];
+  const moved: number[] = [];
+  while (moves.length < length) {
+    const i = Math.min(now.length - 1, Math.floor(rng() * now.length));
+    const piece = now[i];
+    const to: number[] = [];
+    for (let s = 0; s < 64; s++) if (!occupied.has(s) && attacks(piece, s, occupied)) to.push(s);
+    if (!to.length) continue;
+    const dest = pick(rng, to);
+    occupied.delete(piece.sq);
+    occupied.add(dest);
+    piece.sq = dest;
+    moves.push(`${piece.kind}${squareName(dest)}`);
+    moved.push(i);
+  }
+  // Ask about a piece that moved, so the answer needs the moves.
+  const asked = now[pick(rng, moved)];
+  return { pieces: start, moves, asked: asked.kind, answer: asked.sq };
 }

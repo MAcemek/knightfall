@@ -1,0 +1,95 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'london-system',
+  goodFor: 'you want the same comfortable setup in most games.',
+  white: ['Build a triangle of pawns on c3, d4 and e3.', 'Keep the f4 bishop alive and aim pieces at the black king.'],
+  black: ['Hit back at d4 with ...c5.', 'Offer to trade the f4 bishop with ...Bd6.'],
+  intro: 'The London System is a setup more than a memory test. Learn where your pieces belong.',
+  main: [
+    ['d4', 'Takes the centre. The queen already protects this pawn.', 'd1d4'],
+    ['d5', 'Black takes an equal share.'],
+    ['Bf4', 'The London bishop comes out before the pawn on e3 can shut it in.', 'f4c7'],
+    ['Nf6', 'Black develops a knight and watches e4.'],
+    ['e3', 'Holds d4 and opens a path for the other bishop.'],
+    ['c5', 'Black attacks your centre from the side.', 'c5d4'],
+    ['c3', 'Backs up d4, so a trade keeps a pawn in the middle.', 'c3d4'],
+    ['Nc6', 'The knight comes out and adds more pressure on d4.', 'c6d4'],
+    ['Nd2', 'This knight goes to d2 so the c-pawn is not blocked.'],
+    ['e6', 'Black supports d5 and frees a bishop.'],
+    ['Ngf3', 'The other knight develops and helps d4 and e5.'],
+    ['Bd6', 'Black offers to swap off your good bishop.', 'd6f4'],
+    ['Bg3', 'Step back. If Black takes, your h-pawn takes and the rook gets an open line.'],
+    ['O-O', 'Black castles, moving the king to safety.'],
+    ['Bd3', 'Aims at h7, next to the black king.', 'd3h7 h7'],
+    ['b6', 'Black plans a fianchetto, which means putting a bishop on the long diagonal from b7.', 'c8b7'],
+  ],
+  sides: [
+    {
+      title: 'What if they play an early ...Qb6?',
+      after: 3,
+      moves: [
+        ['c5', 'Black hits your centre at once.'],
+        ['e3', 'Stay calm and support d4.'],
+        ['Qb6', 'The queen attacks your b2 pawn.', 'b6b2'],
+        ['Nc3', 'Let them have it. Developing is stronger than guarding.'],
+        ['Qxb2?', 'Greedy. The queen is now far from home.'],
+        ['Nxd5', 'Strike! The knight threatens c7, where it would fork king and rook. A fork is one piece attacking two at once.', 'd5c7'],
+      ],
+    },
+    {
+      title: 'What if they bring the bishop to f5?',
+      after: 5,
+      moves: [
+        ['Bf5', 'Black copies your idea and develops the bishop outside the pawns.'],
+        ['c4', 'Now is a good moment to hit d5.', 'c4d5'],
+        ['e6', 'Black protects the d5 pawn with another pawn.'],
+        ['Qb3', 'The b7 pawn lost its guard when the bishop left, so attack it.', 'b3b7'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'd4 d5 Bf4 c5 e3 Qb6 Nc3 Qxb2',
+      q: 'The black queen took on b2. Which knight move punishes it?',
+      ok: 'Nxd5',
+      hint: 'Look for a knight move that wins a pawn and threatens c7.',
+      yes: 'Yes. You win a pawn and threaten a fork on c7.',
+      no: { Nb5: 'A real threat, but there is a way to win a pawn as well.', Rb1: 'Black can simply take your knight on c3 with the queen.' },
+    },
+    {
+      pos: 'd4 d5 Bf4 g5',
+      q: 'Black pushed the g-pawn to chase your bishop. What now?',
+      ok: 'Bxg5',
+      hint: 'Is that pawn protected?',
+      yes: 'Right. The pawn was free.',
+      no: { Be5: 'No need to run. The pawn can be taken.', Bg3: 'You can do better than retreating.' },
+    },
+    {
+      pos: 'd4 d5 Bf4 Nf6 e3 e6 Nd2 Bd6 Bg3 Bxg3',
+      q: 'Black traded on g3. Which pawn takes back?',
+      ok: 'hxg3',
+      hint: 'Which capture moves a pawn toward the centre and opens a file for a rook?',
+      yes: 'Correct. Your rook now has the h-file and your pawns stay healthy.',
+      no: { fxg3: 'That weakens your king and leaves e3 loose.' },
+    },
+    {
+      pos: 'd4 d5 Bf4 Nf6 e3 c5 c3 cxd4',
+      q: 'Black traded on d4. How do you keep a pawn in the centre?',
+      ok: 'exd4 cxd4',
+      hint: 'Recapture with a pawn.',
+      yes: 'Good. Your pawn on d4 keeps control of e5.',
+      no: { Qxd4: 'The queen would be chased by ...Nc6.', Nf3: 'Take back first, before developing.' },
+    },
+    {
+      pos: 'd4 d5 Bf4 Nf6 e3 e5',
+      q: 'Black offers the e-pawn for nothing. How do you take it?',
+      ok: 'dxe5 Bxe5',
+      hint: 'Two of your pieces can capture on e5.',
+      yes: 'Yes. You win a pawn for nothing.',
+      no: { Bg3: 'The pawn is free. Take it.', Bg5: 'That ignores the free pawn on e5.' },
+    },
+  ],
+};
+
+export default lesson;

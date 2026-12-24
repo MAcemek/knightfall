@@ -60,8 +60,22 @@ function validLevel(l: unknown): l is number {
   return typeof l === 'number' && Number.isInteger(l) && l >= AI_MIN_LEVEL && l <= AI_MAX_LEVEL;
 }
 
-export function engineName(level: number): string {
-  return `Stockfish level ${level}`;
+/** Stockfish only plays the opening of Trap Door, so the opponent there is not named after it. */
+export function engineName(level: number, variant?: VariantKey): string {
+  return variant === 'trapDoor' ? `Computer level ${level}` : `Stockfish level ${level}`;
+}
+
+export const TRAP_DOOR_ENGINE_NOTE =
+  "Stockfish plays the opening. Knightfall's own engine takes over before the trap doors open, because Stockfish does not know this rule.";
+
+/** The last full move Stockfish plays in a Trap Door game. */
+export const STOCKFISH_TRAP_MOVES = 6;
+
+/** True when the move now due is for Knightfall's own engine and not Stockfish. */
+export function ownEngineTurn(g: AiGame): boolean {
+  if (g.variant !== 'trapDoor' || !isEngineTurn(g)) return false;
+  const pos = aiPosition(g);
+  return !!pos && pos.fullmoves > STOCKFISH_TRAP_MOVES;
 }
 
 /** What each level feels like, in one line. */
@@ -161,7 +175,7 @@ export function resignAi(g: AiGame): AiGame {
 
 export function aiPgn(g: AiGame, playerName: string): string {
   const you = playerName.trim() || 'You';
-  const engine = engineName(g.level);
+  const engine = engineName(g.level, g.variant);
   return legacyPgn({
     variant: g.variant,
     startFen: g.startFen,

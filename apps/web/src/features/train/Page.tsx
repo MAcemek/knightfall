@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useParams, useSearchParams } from 'react-route
 import { GamesTrainer } from './GamesTrainer.tsx';
 import { MistakesPage } from './MistakesPage.tsx';
 import { ReviewTrainer } from './ReviewTrainer.tsx';
+import { ThemeGuidePage } from './ThemeGuidePage.tsx';
 import { ThemeTrainer } from './ThemeTrainer.tsx';
 import { TrainHub } from './TrainHub.tsx';
 import { WeakTrainer } from './WeakTrainer.tsx';
@@ -20,7 +21,8 @@ const AssignmentsPage = lazy(() => import('../assignments/Page.tsx'));
  * Train (all unrated).
  *   /train                 hub: My mistakes panel, modes, theme picker
  *   /train/mistakes        My mistakes: tabs Due, From my games, Weak themes (?tab=due|games|weak)
- *   /train/theme/:keys     theme session ("fork+pin", ?d=easier|normal|harder)
+ *   /train/theme/:keys     theme session ("fork+pin", ?d=easiest|easier|normal|harder|hardest)
+ *   /train/themes/guide/:theme  what a theme is, with an example
  *   /train/weak            session on your weakest themes (started from My mistakes)
  *   /train/review          session: spaced-repetition review of missed puzzles
  *   /train/games           redirects to /train/mistakes?tab=games
@@ -37,6 +39,7 @@ export default function TrainPage() {
     <Routes>
       <Route index element={<TrainHub />} />
       <Route path="theme/:keys" element={<ThemeTrainerRoute />} />
+      <Route path="themes/guide/:theme" element={<ThemeGuidePage />} />
       <Route path="weak" element={<WeakTrainer />} />
       <Route path="review" element={<ReviewTrainer />} />
       <Route path="mistakes" element={<MistakesPage />} />

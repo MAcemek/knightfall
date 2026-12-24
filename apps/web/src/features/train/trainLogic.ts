@@ -7,21 +7,8 @@ import { isTrainableTheme } from '../../shared/themes.ts';
 /** At most this many themes can be combined in one session. */
 export const MAX_THEMES = 3;
 
-export type Difficulty = 'easier' | 'normal' | 'harder';
-
-export const DIFFICULTIES: readonly { id: Difficulty; label: string; offset: number }[] = [
-  { id: 'easier', label: 'Easier', offset: -200 },
-  { id: 'normal', label: 'My level', offset: 0 },
-  { id: 'harder', label: 'Harder', offset: 200 },
-];
-
-export function parseDifficulty(raw: string | null | undefined): Difficulty {
-  return raw === 'easier' || raw === 'harder' ? raw : 'normal';
-}
-
-export function difficultyOffset(d: Difficulty): number {
-  return DIFFICULTIES.find((x) => x.id === d)?.offset ?? 0;
-}
+// One definition for the Puzzles page and theme training.
+export { DIFFICULTIES, difficultyOffset, parseDifficulty, targetRating as trainTargetRating, type Difficulty } from '../puzzles/logic.ts';
 
 /** "fork+pin" (route param) → valid, de-duplicated theme keys, at most MAX_THEMES. */
 export function parseThemeParam(raw: string | null | undefined): string[] {
@@ -42,11 +29,6 @@ export function themeParam(themes: readonly string[]): string {
 export function toggleTheme(selected: readonly string[], theme: string): string[] {
   if (selected.includes(theme)) return selected.filter((t) => t !== theme);
   return [...selected, theme].slice(-MAX_THEMES);
-}
-
-/** Target rating for a theme session: the player's rating shifted by the difficulty, kept inside the puzzle set. */
-export function trainTargetRating(playerRating: number, d: Difficulty): number {
-  return Math.max(400, Math.min(2900, Math.round(playerRating + difficultyOffset(d))));
 }
 
 export interface SessionTally {

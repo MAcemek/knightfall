@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultMistakesTab, parseMistakesTab, pickMistakesTab, reviewLine } from './mistakesLogic.ts';
+import { defaultMistakesTab, missedByTheme, parseMistakesTab, pickMistakesTab, reviewLine } from './mistakesLogic.ts';
 
 describe('parseMistakesTab', () => {
   it('accepts only the three tabs', () => {
@@ -38,4 +38,19 @@ describe('reviewLine', () => {
   it('explains an empty queue', () => expect(reviewLine({ due: 0, total: 0 }, '1h')).toContain('land here automatically'));
   it('reports caught up with the wait', () => expect(reviewLine({ due: 0, total: 5 }, '3h')).toBe('All caught up · 5 in rotation · next in 3h'));
   it('reports what is due', () => expect(reviewLine({ due: 2, total: 5 }, '3h')).toBe('2 ready now · 5 in rotation'));
+});
+
+describe('missedByTheme', () => {
+  const row = (theme: string, solved: boolean) => ({ themes: [theme, 'short'], solved });
+  it('lists only trainable themes with misses, most missed first', () => {
+    const out = missedByTheme([row('pin', false), row('fork', false), row('fork', false), row('fork', true), row('skewer', true)]);
+    expect(out).toEqual([
+      { theme: 'fork', missed: 2, attempts: 3 },
+      { theme: 'pin', missed: 1, attempts: 1 },
+    ]);
+  });
+  it('is empty with nothing missed and respects the limit', () => {
+    expect(missedByTheme([])).toEqual([]);
+    expect(missedByTheme([row('pin', false), row('fork', false)], 1)).toHaveLength(1);
+  });
 });

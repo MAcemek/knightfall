@@ -26,6 +26,9 @@ const CALM_EXACT = new Set([
   '/coach',
 ]);
 
+/** Pages below these only list or explain things. The drills beside them (/train/endgames/:id) stay busy. */
+const CALM_BELOW = ['/train/endgames/s/', '/train/endgames/t/', '/train/themes/guide/'];
+
 /** Lower-case path without query, hash or trailing slashes ('/' stays '/'). */
 function normalizePath(pathname: string): string {
   const bare = (pathname.split(/[?#]/, 1)[0] ?? '').toLowerCase();
@@ -36,7 +39,7 @@ function normalizePath(pathname: string): string {
 /** True only on pages where nothing is in progress, so a reload costs the user nothing. */
 export function canReloadNow(pathname: string): boolean {
   const p = normalizePath(pathname);
-  if (CALM_EXACT.has(p)) return true;
+  if (CALM_EXACT.has(p) || CALM_BELOW.some((prefix) => p.startsWith(prefix))) return true;
   if (p.startsWith('/coach/')) return p !== '/coach/daily' && !p.startsWith('/coach/daily/');
   return false;
 }

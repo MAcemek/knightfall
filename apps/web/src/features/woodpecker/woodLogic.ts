@@ -4,7 +4,8 @@ import { daysBetween, dayKeyOf } from '../../shared/localDate.ts';
 
 /** Rules of Woodpecker sets: one fixed list of puzzles solved completely, then again in shorter cycles. */
 
-export const SET_SIZES = [100, 200, 400, 1000] as const;
+/** 50 is the Starter size. */
+export const SET_SIZES = [50, 100, 200, 400, 1000] as const;
 export const DEFAULT_SIZE = 200;
 export const DEFAULT_FIRST_DAYS = 28;
 export const MIN_FIRST_DAYS = 1;
@@ -403,6 +404,6 @@ export function paceLine(p: Pace): string {
     case 'ahead':
       return 'Ahead of pace.';
     default:
-      return p.todayQuota > 0 ? `${plural(p.todayQuota, 'puzzle', 'puzzles')} still to do today.` : 'On pace. Today is done.';
+      return p.todayQuota > 0 ? `Do ${p.todayQuota} today to stay on pace.` : 'On pace. Today is done.';
   }
 }

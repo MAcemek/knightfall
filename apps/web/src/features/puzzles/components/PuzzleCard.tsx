@@ -19,7 +19,7 @@ export function PuzzleCard({ runner, mode, result, children, dock = false }: { r
     <div className="rounded-2xl border border-ink-700/60 bg-ink-850 p-4 shadow-xl shadow-black/20">
       <div className="flex items-start justify-between gap-3">
         <PuzzlePrompt runner={runner} className={dock ? 'max-lg:hidden' : ''} />
-        {mode === 'replay' && <Pill className="shrink-0 bg-sky-400/15 text-sky-400">Replay · unrated</Pill>}
+        {mode !== 'rated' && <Pill className="shrink-0 bg-sky-400/15 text-sky-400">{mode === 'replay' ? 'Replay · unrated' : 'Unrated'}</Pill>}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
         <ProgressDots runner={runner} />
@@ -89,6 +89,9 @@ function OutcomeLine({ runner, mode, result }: { runner: PuzzleRunner; mode: Ses
       text = 'Hint used · no change';
       tone = 'text-sky-400';
     }
+  } else if (mode === 'casual' && result) {
+    text = result.solved ? 'Solved · unrated' : 'Missed · unrated';
+    tone = result.solved ? 'text-good-400' : 'text-bad-400';
   } else if (runner.hintsUsed > 0 && mode === 'rated' && !isFinished(runner.status)) {
     text = 'Hint used · no gain';
     tone = 'text-sky-400';

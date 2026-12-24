@@ -1,0 +1,108 @@
+import type { Lesson } from './types.ts';
+
+const lesson: Lesson = {
+  id: 'pirc-defense',
+  goodFor: 'you like to counterattack from behind a flexible setup.',
+  white: ['Use the space to build pressure.', 'Castle and push in the centre or kingside.'],
+  black: ['Fianchetto the king bishop, which means placing it on g7.', 'Strike with ...e5 or ...c5.'],
+  intro: 'In the Pirc you let White take the centre, then attack it with pieces and pawns.',
+  main: [
+    ['e4', 'White takes the centre with the king pawn.'],
+    ['d6', 'A modest move that keeps options open.'],
+    ['d4', 'White builds a second pawn in the centre.'],
+    ['Nf6', 'Your knight attacks the e4 pawn.', 'f6e4'],
+    ['Nc3', 'White brings out a knight to defend e4.'],
+    ['g6', 'Prepare the fianchetto, putting the bishop on the long diagonal.', 'f8g7'],
+    ['Nf3', 'White develops a knight and supports d4.'],
+    ['Bg7', 'Your bishop looks at the centre.', 'g7d4'],
+    ['Be2', 'White develops quietly so the king can castle.'],
+    ['O-O', 'You castle first and start the fight afterwards.'],
+    ['O-O', 'White castles to get the king safe.'],
+    ['c6', 'Give your queen and knights room and stop d5 ideas.'],
+    ['a4', 'White stops your plan of pushing ...b5.'],
+    ['Nbd7', 'Your knight supports the push ...e5.', 'd7e5'],
+    ['Be3', 'White adds a defender to d4.'],
+    ['e5', 'The strike. You challenge the centre.', 'e5d4'],
+  ],
+  sides: [
+    {
+      title: 'What if they rush with 4.f4?',
+      after: 6,
+      moves: [
+        ['f4', 'The Austrian Attack. White grabs more space.'],
+        ['Bg7', 'You stick to your plan and fianchetto the bishop.'],
+        ['Nf3', 'White brings out a knight to support the centre.'],
+        ['c5', 'You strike at d4 at once while White is slow.', 'c5d4'],
+        ['Bb5+', 'White gives a check to develop with tempo.'],
+        ['Bd7', 'You block the check and bring out your bishop.'],
+      ],
+    },
+    {
+      title: 'What if they play 4.Be3 and Qd2?',
+      after: 6,
+      moves: [
+        ['Be3', 'White plans to trade your g7 bishop.'],
+        ['c6', 'You get ready to push ...b5 on the queenside.'],
+        ['Qd2', 'White lines up on h6.', 'd2h6'],
+        ['b5', 'Start on the other wing.'],
+        ['Bd3', 'White develops the bishop and protects e4.'],
+        ['Nbd7', 'Your knight is ready to support ...e5.'],
+      ],
+    },
+    {
+      title: 'Watch out: the early e-pawn push',
+      after: 4,
+      moves: [
+        ['Nc3', 'White brings out a knight to defend e4.'],
+        ['e5', 'Also playable, but take care with the queens.'],
+        ['dxe5', 'White takes your pawn and opens the centre.'],
+        ['Nxe4?', 'Black grabs a pawn without checking who guards it.'],
+        ['Nxe4', 'White simply takes the knight. It was never protected.'],
+      ],
+    },
+  ],
+  challenges: [
+    {
+      pos: 'e4 d6 d4 Nf6 Bc4',
+      q: 'White developed the bishop and forgot something. What can you take?',
+      ok: 'Nxe4',
+      hint: 'Who defends e4?',
+      yes: 'Yes. Nothing protected that pawn.',
+      no: { g6: 'A good setup move, but a pawn is free.', e6: 'Look at e4 first.' },
+    },
+    {
+      pos: 'e4 d6 d4 Nf6 Nc3 g6 e5',
+      q: 'White pushes e5 early. What do you do?',
+      ok: 'dxe5',
+      hint: 'Take before moving the knight.',
+      yes: 'Yes. Capturing first is best.',
+      no: { Ng8: 'No need to retreat.', Nd5: 'Capture on e5 first.' },
+    },
+    {
+      pos: 'e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Bc4 Nxe4',
+      q: 'Play as White: Black took e4. What is the strongest reply?',
+      ok: 'Bxf7+',
+      hint: 'Check the king before taking back.',
+      yes: 'Right. After the king moves you regain material with a better position.',
+      no: { Nxe4: 'Playable, but then ...d5 forks your bishop and knight.' },
+    },
+    {
+      pos: 'e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O e5',
+      q: 'The white pawn attacks your knight. What do you do first?',
+      ok: 'dxe5',
+      hint: 'Capture before you move the knight.',
+      yes: 'Good. Your g7 bishop will enjoy the open lines.',
+      no: { Nh5: 'The knight gets stuck on the edge.', Ne8: 'Too passive. Capture first.' },
+    },
+    {
+      pos: 'e4 d6 d4 Nf6 Nc3 g6 f4 Bg7 e5 dxe5 dxe5',
+      q: 'White chased your knight with pawns. What is the best way out?',
+      ok: 'Qxd1+',
+      hint: 'Trade the queens with check.',
+      yes: 'Yes. White must take back and your knight gets a moment to move.',
+      no: { Ng4: 'There is a stronger move with check.', Nd5: 'Trade queens first.' },
+    },
+  ],
+};
+
+export default lesson;

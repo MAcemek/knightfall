@@ -12,12 +12,14 @@ export type {
   Role,
   VariantKey,
 } from './types.ts'
-export { VARIANTS, isDrop, opposite, parseSquare, squareName } from './types.ts'
+export { TRAP_DOOR_MOVE, VARIANTS, isDrop, isRing, opposite, parseSquare, squareName } from './types.ts'
 export { chess960BackRank, displayFen, parseFen, startPosition, toFen } from './fen.ts'
 export {
   castleSquares,
   checkSquare,
   insufficientMaterial,
+  isDropped,
+  playOnBoard,
   isCapture,
   isCastling,
   isCheck,

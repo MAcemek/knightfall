@@ -15,13 +15,15 @@ const MARK_CLASS: Record<SquareMark, string> = {
  * square a tap target. Uses the player's board colours. Sized so board, prompt and answers fit one phone
  * screen.
  */
-export const VisionBoard = memo(function VisionBoard({ orientation, marks, knight, flag, disabled, withAnswers = false, onTap }: {
+export const VisionBoard = memo(function VisionBoard({ orientation, marks, knight, flag, disabled, withAnswers = false, pieces, onTap }: {
   orientation: VisionColor;
   /** Leave room for the two rows of answer buttons under the board (Name the square). */
   withAnswers?: boolean;
   marks?: Partial<Record<number, SquareMark>>;
   knight?: number;
   flag?: number;
+  /** Piece images by square, for example { 12: 'bN' }. */
+  pieces?: Partial<Record<number, string>>;
   disabled?: boolean;
   onTap: (sq: number) => void;
 }) {
@@ -32,11 +34,12 @@ export const VisionBoard = memo(function VisionBoard({ orientation, marks, knigh
       <div className="grid aspect-square grid-cols-8 overflow-hidden rounded-md shadow-[0_18px_50px_-12px_rgb(0_0_0/0.65)]" role="grid" aria-label="Board">
         {screenSquares(orientation).map((sq) => {
           const mark = marks?.[sq];
+          const piece = pieces?.[sq];
           return (
             <button
               key={sq}
               type="button"
-              aria-label={squareName(sq)}
+              aria-label={piece ? `${squareName(sq)} ${piece}` : squareName(sq)}
               disabled={disabled}
               onPointerDown={(e) => {
                 // Pointer down, not click: a tap registers at once, which matters against the clock.
@@ -61,6 +64,7 @@ export const VisionBoard = memo(function VisionBoard({ orientation, marks, knigh
                   </svg>
                 </span>
               )}
+              {piece && <img src={`/pieces/${piece}.svg`} alt="" draggable={false} className="pointer-events-none absolute inset-[6%] z-[2] h-[88%] w-[88%]" />}
               {knight === sq && <img src="/pieces/wN.svg" alt="" draggable={false} className="pointer-events-none absolute inset-[6%] z-[2] h-[88%] w-[88%]" />}
             </button>
           );

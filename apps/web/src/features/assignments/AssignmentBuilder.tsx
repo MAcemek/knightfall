@@ -7,7 +7,7 @@ import { db } from '../../shared/db.ts';
 import { themedPuzzleNear } from '../../shared/puzzleSource.ts';
 import { sortThemes, THEME_GROUPS, themeLabel } from '../../shared/themes.ts';
 import { Button, Icons, PageHeader, Panel, Segmented } from '../../shared/ui.tsx';
-import { MAX_LINK_CHARS, MAX_PUZZLES, NAME_MAX, TITLE_MAX, decodeAssignment, encodeAssignment, newAssignmentId } from './assignLogic.ts';
+import { MAX_LINK_CHARS, MAX_PUZZLES, NAME_MAX, TEMPLATES, TITLE_MAX, decodeAssignment, encodeAssignment, newAssignmentId } from './assignLogic.ts';
 import { getPlayerName, saveAssignment, setPlayerName } from './store.ts';
 
 type Tab = 'theme' | 'games' | 'mine';
@@ -157,6 +157,31 @@ export function AssignmentBuilder() {
           <span className="mb-1 block text-sm font-semibold text-ink-300">Your name</span>
           <input value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value)} className={field} />
         </label>
+      </Panel>
+
+      <Panel className="space-y-2">
+        <h2 className="text-sm font-semibold text-ink-300">Start from a template</h2>
+        <div className="flex flex-wrap gap-2">
+          {TEMPLATES.map((t) => (
+            <Button
+              key={t.title}
+              variant="secondary"
+              size="sm"
+              className="min-h-11"
+              onClick={() => {
+                setTitle(t.title);
+                setTab('theme');
+                setThemes([...t.themes]);
+                setLevel(t.level);
+                setCount(t.count);
+                setNote(null);
+              }}
+            >
+              {t.title}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-ink-400">A template fills in the form. Then press Add puzzles.</p>
       </Panel>
 
       <Panel className="space-y-4">

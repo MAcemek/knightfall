@@ -11,6 +11,12 @@ import {
   gradeLine, isUserPly, judgeBookMove, pickNextLine, progressId, progressMap,
   type NextLine, type OpeningFamily, type OpeningLine, type Side,
 } from './openingLogic.ts';
+import { CoachBubble } from './CoachBubble.tsx';
+import { coachReason } from './lessonLogic.ts';
+import { LESSON_INDEX } from './lessons/lessonIndex.ts';
+import type { Lesson } from './lessons/types.ts';
+import { saveStage } from './lessonStore.ts';
+import { useLessons } from './useLesson.ts';
 import { useOpeningData } from './useOpeningData.ts';
 
 /** Pause before the opponent's book reply, so the move is easy to follow. */
@@ -38,6 +44,10 @@ interface Session {
 
 function DrillSession({ family, color }: { family: OpeningFamily; color: Side }) {
   const [session, setSession] = useState<Session | null>(null);
+  const [params] = useSearchParams();
+  const fromLesson = params.get('lesson');
+  // The lessons that teach this family for this side supply the coach's reasons.
+  const { lessons } = useLessons(LESSON_INDEX.filter((l) => l.family === family.name && l.side === color).map((l) => l.id));
 
   useEffect(() => {
     let live = true;
@@ -91,7 +101,9 @@ function DrillSession({ family, color }: { family: OpeningFamily; color: Side })
         next={current}
         family={family.name}
         color={color}
+        lessons={lessons ?? NO_LESSONS}
         onSaved={(row) => {
+          if (LESSON_INDEX.some((l) => l.id === fromLesson && l.family === family.name && l.side === color)) void saveStage(fromLesson as string, 'practise');
           setSession((s) => (s ? { ...s, progress: new Map(s.progress).set(row.id, row) } : s));
         }}
         onNext={() => {
@@ -105,6 +117,8 @@ function DrillSession({ family, color }: { family: OpeningFamily; color: Side })
     </div>
   );
 }
+
+const NO_LESSONS: readonly Lesson[] = [];
 
 /** Position after the first `ply` moves of the line. */
 function replay(line: OpeningLine, ply: number): { fen: string; lastMove: [string, string] | null } {
@@ -121,10 +135,11 @@ interface Wrong {
   n: number;
 }
 
-function LineDrill({ next, family, color, onSaved, onNext }: {
+function LineDrill({ next, family, color, lessons, onSaved, onNext }: {
   next: NextLine;
   family: string;
   color: Side;
+  lessons: readonly Lesson[];
   onSaved: (row: OpeningLineProgress) => void;
   onNext: () => void;
 }) {
@@ -190,6 +205,9 @@ function LineDrill({ next, family, color, onSaved, onNext }: {
   else if (userTurn && learn) status = 'New line. Play the move shown by the arrow.';
   else if (userTurn) status = 'Your move. Play the book move.';
 
+  const slipReason = wrong && !finished ? coachReason(lessons, line.uci, ply) : null;
+  const lastReason = !slipReason && ply > 0 ? coachReason(lessons, line.uci, ply - 1) : null;
+
   return (
     <GameLayout
       boardCap="max(16rem,calc(100dvh - 20.5rem))"
@@ -211,7 +229,6 @@ function LineDrill({ next, family, color, onSaved, onNext }: {
         <Panel className="animate-rise">
           <div className="mb-3 flex flex-wrap gap-1.5">
             <Pill className={learn ? 'bg-ember-500/15 text-ember-400' : ''}>{learn ? 'Learn' : next.kind === 'due' ? 'Review' : 'Test'}</Pill>
-            <Pill>{line.eco}</Pill>
             <Pill>
               Move {Math.min(Math.floor(ply / 2) + 1, Math.ceil(line.uci.length / 2))} of {Math.ceil(line.uci.length / 2)}
             </Pill>
@@ -220,11 +237,19 @@ function LineDrill({ next, family, color, onSaved, onNext }: {
             {status}
           </p>
           {wrong && !finished && <p className="mt-1 text-sm text-bad-400">That is a miss. The line comes back sooner.</p>}
+          {(slipReason || lastReason) && (
+            <div className="mt-3">
+              <CoachBubble>
+                {slipReason ? `The book move is ${slipReason.san}. ${slipReason.text}` : `${lastReason?.san}: ${lastReason?.text}`}
+              </CoachBubble>
+            </div>
+          )}
 
           {finished && (
             <div className="mt-3 animate-rise">
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">{line.eco}</div>
-              <div className="text-lg font-extrabold">{line.name}</div>
+              <div className="text-lg font-extrabold" title={`ECO code ${line.eco}`}>
+                {line.name}
+              </div>
               <p className="mt-2 text-sm text-ink-300">
                 {slips === 0 && (learn || !hinted) ? 'Clean run.' : slips ? `${slips} slip${slips === 1 ? '' : 's'}.` : 'You used a hint.'}
                 {saved ? ` Next review in ${formatInterval(Math.max(60_000, saved.due - Date.now()))}.` : ''}

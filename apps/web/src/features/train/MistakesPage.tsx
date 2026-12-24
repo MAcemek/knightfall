@@ -1,12 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { GAME_PUZZLE_PREFIX } from '@knightfall/core';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '../../shared/db.ts';
 import { formatInterval, useReviewSummary } from '../../shared/progress/index.ts';
+import { themeLabel } from '../../shared/themes.ts';
 import { Button, Icons, PageHeader, Panel, Segmented } from '../../shared/ui.tsx';
+import { useThemeRows } from '../stats/useStatsData.ts';
 import { GamesTab } from './GamesTab.tsx';
 import { HowItFills } from './HowItFills.tsx';
-import { MISTAKES_TABS, parseMistakesTab, pickMistakesTab, reviewLine, type MistakesTab } from './mistakesLogic.ts';
+import { MISTAKES_TABS, missedByTheme, parseMistakesTab, pickMistakesTab, reviewLine, type MistakesTab } from './mistakesLogic.ts';
 import { WeakTab } from './WeakTab.tsx';
 
 const TAB_KEY = 'kf:train:mistakes-tab';
@@ -38,6 +40,43 @@ function DueTab() {
       <Button variant={due ? 'primary' : 'secondary'} disabled={!due} onClick={() => navigate('/train/review')}>
         {Icons.layers('h-4 w-4')} {due ? `Review ${due}` : 'Nothing due'}
       </Button>
+      {!due && (
+        <p className="text-sm text-ink-400">
+          Want to keep going?{' '}
+          <Link to="/puzzles" className="inline-flex min-h-11 items-center font-semibold text-ember-400">
+            Solve some puzzles
+          </Link>
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+/** Misses by theme, each with a way to practise it. Hidden until something was missed. */
+function MissedMost() {
+  const navigate = useNavigate();
+  const attempts = useLiveQuery(() => db.attempts.toArray(), []);
+  const rows = useThemeRows(attempts);
+  const top = rows ? missedByTheme(rows) : [];
+  if (!top.length) return null;
+  return (
+    <Panel className="mt-4 animate-rise">
+      <h2 className="mb-2 text-lg font-extrabold">What you miss most</h2>
+      <ul className="divide-y divide-ink-700/60">
+        {top.map((t) => (
+          <li key={t.theme} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <div className="font-bold">{themeLabel(t.theme)}</div>
+              <div className="text-sm text-ink-400">
+                Missed {t.missed} of {t.attempts}
+              </div>
+            </div>
+            <Button variant="secondary" className="min-h-11 shrink-0" aria-label={`Practise ${themeLabel(t.theme)}`} onClick={() => navigate(`/train/theme/${t.theme}`)}>
+              Practise
+            </Button>
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }
@@ -72,6 +111,7 @@ export function MistakesPage() {
       {tab === 'due' && <DueTab />}
       {tab === 'games' && <GamesTab />}
       {tab === 'weak' && <WeakTab />}
+      <MissedMost />
     </div>
   );
 }

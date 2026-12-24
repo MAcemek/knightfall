@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { Chess, type Square } from 'chess.js';
 import { validateLine } from '../validate.ts';
 import { extractClocks, parseClock, parsePgnGame, parsePgnGames, pgnDateToMs, splitPgn } from './pgn.ts';
-import { buildReport, epdOf, mistakePuzzles, reportAccuracy, sideToMove, terminalEval } from './report.ts';
+import { analyseMove, buildReport, epdOf, isBookPosition, mistakePuzzles, reportAccuracy, sideToMove, terminalEval } from './report.ts';
 import type { EngineLine, EvalScore, OpeningTable, PositionEval } from './types.ts';
 
 const SCHOLAR = `[Event "Casual game"]
@@ -248,5 +249,49 @@ describe('mistakePuzzles', () => {
   });
   it('only uses the requested side and skips inaccuracies', () => {
     expect(mistakePuzzles(report, { gameKey: 'k', side: 'w', rating: 1500, label: 'vs Bob' })).toEqual([]);
+  });
+});
+
+describe('analyseMove', () => {
+  const parsed = parsePgnGame('1. e4 d5 2. exd5 Qxd5 3. Nc3 Qa5 4. Nf3 *');
+  if (!parsed.ok) throw new Error(parsed.error);
+  const g = parsed.game;
+  const scores = [30, 30, 80, 60, 70, 60, 400, -20];
+  const evals: PositionEval[] = g.fens.map((fen, i) => ({
+    fen,
+    depth: 16,
+    source: 'engine',
+    score: { cp: scores[i] },
+    // The engine prefers another move than the one played, so the loss bands, "miss" and the best move are exercised.
+    lines: i < g.ucis.length ? [{ score: { cp: scores[i] }, pv: [new Chess(fen).moves({ verbose: true }).map((m) => m.lan).find((u) => u !== g.ucis[i])!] }] : [],
+  }));
+  const openings: OpeningTable = { [epdOf(g.fens[1])]: ['B00', "King's Pawn"], [epdOf(g.fens[2])]: ['B01', 'Scandinavian Defense'] };
+
+  it('gives the same move as buildReport, capture and book moves included', () => {
+    const report = buildReport({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals, openings });
+    expect(isBookPosition(openings, g.fens[2])).toBe(true);
+    expect(isBookPosition(openings, g.fens[4])).toBe(false);
+    expect(isBookPosition(null, g.fens[2])).toBe(false);
+    expect(report.moves.map((m) => m.class)).toEqual(expect.arrayContaining(['book', 'blunder', 'miss']));
+    report.moves.forEach((m, i) => {
+      const lastCapture = i > 0 && g.sans[i - 1].includes('x') ? (g.ucis[i - 1].slice(2, 4) as Square) : undefined;
+      expect(
+        analyseMove({
+          ply: i,
+          moveNumber: Math.floor(i / 2) + 1,
+          san: g.sans[i],
+          uci: g.ucis[i],
+          fenBefore: g.fens[i],
+          fenAfter: g.fens[i + 1],
+          before: evals[i],
+          after: evals[i + 1],
+          isBook: isBookPosition(openings, g.fens[i + 1]),
+          phase: m.phase,
+          previous: report.moves[i - 1]?.class,
+          lastCapture,
+          opening: report.opening?.name ?? null,
+        }),
+      ).toEqual(m);
+    });
   });
 });

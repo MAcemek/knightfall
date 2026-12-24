@@ -23,6 +23,8 @@ import { LineStrip } from './LineStrip.tsx';
 import { EvalBar, EvalGraph, ExplorePanel, GRAPH_H, GRAPH_W, MoveBadge, ProgressBar, ReviewHeader, type GraphDot } from './parts.tsx';
 import { PhoneCoach, PhoneDock, ReviewView, type ClassFilterView, type LineView, type ReviewActions, type TipMode } from './ReviewView.tsx';
 import { SummaryView } from './SummaryView.tsx';
+import { useVariation } from './useVariation.ts';
+import { variationCoach } from './variationLogic.ts';
 import { WoodSlot } from './WoodSlot.tsx';
 import { woodSlotState } from './woodSlotLogic.ts';
 import { exploreWithLine, keyMomentIndex, keyMomentStep, keyMoments, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseKeyMomentsParam, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
@@ -138,6 +140,7 @@ function ReviewSession({ gameKey }: { gameKey: string }) {
 interface Step {
   fen: string;
   san: string;
+  uci: string;
   from: string;
   to: string;
 }
@@ -308,6 +311,9 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     else goTo(ply + d);
   };
 
+  /* Moves tried while exploring are checked and labelled like game moves */
+  const variation = useVariation({ exploration: report ? explore : null, evals, engine, gameMoves: moves });
+
   /* What the board shows */
   const retryMove = retry ? moves[retry.ply] : null;
   const view = useMemo(() => {
@@ -328,7 +334,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     return { fen: p.fens[ply], last: m ? ([m.uci.slice(0, 2), m.uci.slice(2, 4)] as [string, string]) : null };
   }, [retry, retryMove, preview, explore, ply, moves, p]);
 
-  const move = !exploring && !preview && !retry && ply > 0 ? moves[ply - 1] : null;
+  /** The move the board marks: the game's, or the variation's while exploring. */
+  const move = preview || retry ? null : explore ? (variation.labels[explore.cursor - 1] ?? null) : ply > 0 ? moves[ply - 1] : null;
   const shownMove = ply > 0 ? moves[ply - 1] : null;
 
   const arrows = useMemo<BoardArrow[] | undefined>(() => {
@@ -383,7 +390,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         if (verdict === 'best') sfx.correct();
         else if (verdict === 'wrong') sfx.wrong();
         else play(soundKind(r.san));
-        setRetry({ ply: rt.ply, state: retryJudge(rt.state, verdict), tried: { fen: r.fen, san: r.san, from: r.from, to: r.to } });
+        setRetry({ ply: rt.ply, state: retryJudge(rt.state, verdict), tried: { fen: r.fen, san: r.san, uci, from: r.from, to: r.to } });
         return;
       }
       if (!ex && cur < n && ms[cur].uci === uci) {
@@ -393,7 +400,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
       const r = playUci(v.fen, uci);
       if (!r) return;
       play(soundKind(r.san));
-      const st: Step = { fen: r.fen, san: r.san, from: r.from, to: r.to };
+      const st: Step = { fen: r.fen, san: r.san, uci, from: r.from, to: r.to };
       setPreview(null);
       setTipMode('move');
       setExplore(ex ? { ...ex, moves: [...ex.moves.slice(0, ex.cursor), st], cursor: ex.cursor + 1 } : { startFen: v.fen, basePly: cur, moves: [st], cursor: 1 });
@@ -410,8 +417,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     setExplore(exploreWithLine(ex, { fen: v.fen, ply: cur }, steps, index));
   }, []);
 
-  /* Live engine lines while exploring */
-  const exploreFen = explore ? view.fen : null;
+  /* Live engine lines while exploring. They never end by themselves, so they wait until the move has been checked. */
+  const exploreFen = explore && variation.ready ? view.fen : null;
   useEffect(() => {
     if (!exploreFen) {
       setLive(null);
@@ -478,6 +485,15 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     const t = setTimeout(() => setRetry((r) => (r ? { ...r, state: retryResume(r.state), tried: null } : r)), 900 * motionScale());
     return () => clearTimeout(t);
   }, [retryWrong]);
+
+  /* "Best was X" on a variation move: play that move instead */
+  const showVariationBest = () => {
+    if (!explore || !move?.best) return;
+    const r = playUci(move.fenBefore, move.best.uci);
+    if (!r) return;
+    play(soundKind(r.san));
+    setExplore(exploreWithLine({ ...explore, cursor: explore.cursor - 1 }, { fen: explore.startFen, ply: explore.basePly }, [{ ...r, uci: move.best.uci }], 0));
+  };
 
   const bestPv = shownMove && report ? report.evals[shownMove.ply]?.lines[0]?.pv : undefined;
   const bestLine = useMemo(() => (shownMove && bestPv ? lineToSan(shownMove.fenBefore, bestPv, 8) : []), [shownMove, bestPv]);
@@ -699,7 +715,10 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   });
 
   /* Eval shown in the bar */
-  const shownEval: PositionEval | undefined = exploring ? (live && live.fen === view.fen ? live.e : undefined) : evals[retry || preview?.kind === 'best' ? Math.max(0, ply - 1) : ply];
+  // The live search starts again from depth 1: the finished evaluation stays until the search is at least as deep.
+  const checkedEval = exploring ? variation.evalAt(view.fen) : undefined;
+  const exploreEval = live && live.fen === view.fen && live.e.depth >= (checkedEval?.depth ?? 0) ? live.e : checkedEval;
+  const shownEval: PositionEval | undefined = exploring ? exploreEval : evals[retry || preview?.kind === 'best' ? Math.max(0, ply - 1) : ply];
   const fraction = barFraction(shownEval);
 
   /* Graph */
@@ -789,7 +808,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const stripOn = phoneCoach && linesOn;
   // The lines strip (two 28px rows + 2px gap + 4px above it) takes 3.875rem of the height, which the board gives up.
   const boardCap = stripOn ? 'max-lg:max-w-[max(13.5rem,calc(100dvh-22.875rem))]' : 'max-lg:max-w-[max(16rem,calc(100dvh-19rem))]';
-  const lines = linesView({ retry: !!retry, line: preview !== null || lineView !== null, exploring, stored: evals[ply], live: live && live.fen === view.fen ? live.e : null });
+  const lines = linesView({ retry: !!retry, line: preview !== null || lineView !== null, exploring, stored: evals[ply], live: exploreEval ?? null });
+  const exploreCoach = explore ? variationCoach({ moves: explore.moves, cursor: explore.cursor, labels: variation.labels, failed: variation.failed, perspective: mySide, evalAt: variation.evalAt }) : null;
   const board = (
     <div className={phoneCoach ? 'max-lg:-mx-4 max-lg:mt-2' : undefined}>
       <div className={`flex items-stretch ${phoneCoach ? `max-lg:mx-auto ${boardCap} lg:gap-2` : 'gap-2'}`}>
@@ -962,8 +982,11 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         previewing={preview !== null}
         linesPanel={<EngineLines fen={view.fen} view={lines} rows={3} reserve onPlay={playEngineLine} />}
         explorePanel={
-          explore ? (
+          explore && exploreCoach ? (
             <ExplorePanel
+              coach={exploreCoach}
+              labels={variation.labels}
+              onShowBest={showVariationBest}
               fen={view.fen}
               view={lines}
               depth={lines.kind === 'rows' ? lines.e.depth : null}
@@ -1030,7 +1053,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
           phoneCoach ? (
             <div className="lg:hidden">
               <PhoneCoach
-                variation={explore ? { startFen: explore.startFen, sans: explore.moves.map((m) => m.san), cursor: explore.cursor, onCursor: setCursor, onBack: () => setExplore(null) } : null}
+                variation={explore && exploreCoach ? { startFen: explore.startFen, sans: explore.moves.map((m) => m.san), cursor: explore.cursor, onCursor: setCursor, onBack: () => setExplore(null), coach: exploreCoach, labels: variation.labels, onShowBest: showVariationBest } : null}
                 move={shownMove}
                 evalAfter={evals[ply]}
                 bestLine={bestLine}

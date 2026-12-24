@@ -68,6 +68,7 @@ export function soundKind(san: string): SoundKind {
 }
 
 export interface LineStep {
+  uci: string;
   fen: string;
   from: string;
   to: string;
@@ -81,7 +82,7 @@ export function lineSteps(fen: string, pv: readonly string[], max = 8): LineStep
   for (const uci of pv.slice(0, max)) {
     const m = playUci(cur, uci);
     if (!m) break;
-    out.push({ fen: m.fen, from: m.from, to: m.to, san: m.san });
+    out.push({ uci, fen: m.fen, from: m.from, to: m.to, san: m.san });
     cur = m.fen;
   }
   return out;

@@ -3,12 +3,13 @@ import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBest
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { CoachBubble } from './CoachBubble.tsx';
-import { EvalGraph, MoveList, type GraphDot } from './parts.tsx';
+import { EvalGraph, MoveList, TokenGlyph, type GraphDot } from './parts.tsx';
 import { capitalise, figurineSan, formatScore, LINE_SPEED_LABEL, LINE_START_TEXT, keyMomentLabel, lineClamps, lineStepText, variationTokens, type LineRow, type LineSpeed, type LineToken } from './reviewExtras.ts';
 import { HIDE_SCROLLBAR, useRowScroll } from './rowScroll.ts';
 import { phaseMarks, type GraphGeometry } from './reviewLogic.ts';
 import type { RetryTone } from './retryLogic.ts';
 import { formatSpent } from './timeLogic.ts';
+import type { VariationCoach } from './variationLogic.ts';
 
 export function NavButton({ label, onClick, disabled, active, children }: { label: string; onClick: () => void; disabled?: boolean; active?: boolean; children: ReactNode }) {
   return (
@@ -231,20 +232,27 @@ export function PhoneDock({ a, backDisabled, onBack, onExplain, onBest, onRetry,
   );
 }
 
-/** Phones: the variation as a row of tappable moves (the current one lit) with Back to game inside the bubble. */
+/**
+ * Phones: the coach on the variation move, the variation as a row of tappable moves (the current one lit) and Back to
+ * game, all inside the bubble's fixed height.
+ */
 function VariationBody({ v }: { v: NonNullable<Parameters<typeof PhoneCoach>[0]['variation']> }) {
   const tokens = variationTokens(v.startFen, v.sans);
   const row = useRef<HTMLDivElement>(null);
   useRowScroll(row, '[aria-current="true"]', [v.cursor, v.sans.length]);
+  const { move, headline, tip, best } = v.coach;
   return (
     <div>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[14px] font-extrabold leading-6 text-ink-900">Variation</span>
-        <button type="button" onClick={v.onBack} className="shrink-0 rounded-md bg-ember-500 px-2.5 py-1 text-xs font-extrabold text-ink-950 hover:bg-ember-400">
-          Back to game
+        <div className="flex min-w-0 items-center gap-1.5 text-[14px] font-extrabold leading-6 text-ink-900">
+          {move && <MoveGlyph cls={move.class} size={18} title={MOVE_CLASS_META[move.class].label} />}
+          <span className="truncate" aria-live="polite">{headline ?? 'Variation'}</span>
+        </div>
+        <button type="button" onClick={v.onBack} aria-label="Back to game" className="shrink-0 rounded-md bg-ember-500 px-2.5 py-1 text-xs font-extrabold text-ink-950 hover:bg-ember-400">
+          Back<span className="max-[359px]:hidden"> to game</span>
         </button>
       </div>
-      <div ref={row} className={`mt-1 flex flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain font-mono text-[13px] ${HIDE_SCROLLBAR}`} role="group" aria-label="Variation moves">
+      <div ref={row} className={`mt-0.5 flex flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-contain font-mono text-[13px] ${HIDE_SCROLLBAR}`} role="group" aria-label="Variation moves">
         {tokens.map((t, i) => (
           <button
             key={i}
@@ -254,10 +262,24 @@ function VariationBody({ v }: { v: NonNullable<Parameters<typeof PhoneCoach>[0][
             className={`h-7 shrink-0 rounded px-1.5 font-bold ${v.cursor === i + 1 ? 'bg-violet-400/30 text-ink-900' : 'text-ink-800 hover:bg-ink-100'}`}
           >
             {t.prefix && <span className="mr-0.5 font-medium text-ink-400">{t.prefix}</span>}
+            <TokenGlyph move={v.labels[i]} />
             {t.san}
           </button>
         ))}
       </div>
+      {move && best ? (
+        <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium leading-4 text-ink-700">
+          <span className="min-w-0 truncate">
+            Best was <span className="font-bold text-ink-900">{figurineSan(best, move.color)}</span>
+          </span>
+          <span aria-hidden>{'·'}</span>
+          <button type="button" onClick={v.onShowBest} className="shrink-0 rounded-md bg-good-500 px-2 text-xs font-extrabold leading-4 text-ink-950 hover:bg-good-400">
+            Show
+          </button>
+        </div>
+      ) : (
+        tip && <p className="line-clamp-1 text-[13px] font-medium leading-4 text-ink-700" title={tip}>{tip}</p>
+      )}
     </div>
   );
 }
@@ -275,7 +297,16 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
   previewing: boolean;
   exploring: boolean;
   /** The variation being explored: its moves are tappable in the bubble. */
-  variation: { startFen: string; sans: string[]; cursor: number; onCursor: (c: number) => void; onBack: () => void } | null;
+  variation: {
+    startFen: string;
+    sans: string[];
+    cursor: number;
+    onCursor: (c: number) => void;
+    onBack: () => void;
+    coach: VariationCoach;
+    labels: readonly (AnalysedMove | null)[];
+    onShowBest: () => void;
+  } | null;
   perspective: Side | null;
   tipMode: TipMode;
   /** The Explain or Best line: the bubble shows the note of the current step. */

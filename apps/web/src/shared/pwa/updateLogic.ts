@@ -23,6 +23,7 @@ const CALM_EXACT = new Set([
   '/custom',
   '/analysis',
   '/analysis/insights',
+  '/analysis/openings',
   '/coach',
 ]);
 

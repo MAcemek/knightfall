@@ -90,7 +90,12 @@ export default function InsightsPage() {
       </Panel>
 
       <Panel>
-        <h2 className="mb-3 text-lg font-extrabold">Openings you play</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3">
+          <h2 className="text-lg font-extrabold">Openings you play</h2>
+          <Link to="/analysis/openings" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-bold text-ember-400 hover:underline">
+            {Icons.book('h-4 w-4')} Opening report
+          </Link>
+        </div>
         {data.openings.length === 0 ? <p className="text-sm text-ink-400">Openings you have played at least twice show up here.</p> : <OpeningList rows={data.openings} />}
       </Panel>
 

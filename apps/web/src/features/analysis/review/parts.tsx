@@ -5,8 +5,10 @@ import type { StoredGame } from '../../../shared/db.ts';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { motionOff, motionScale, useSettings } from '../../../shared/settings.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
+import { CoachBubble } from './CoachBubble.tsx';
 import { EngineLines } from './EngineLines.tsx';
 import { barLabel, figurineSan, formatScore, keyMomentLabel, graphTip, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
+import type { VariationCoach } from './variationLogic.ts';
 import { moveRows, nearestPoint, resultLabel, sliderStep, type GraphGeometry, type MoveRow, type PhaseMark } from './reviewLogic.ts';
 import { formatSpent } from './timeLogic.ts';
 
@@ -311,7 +313,49 @@ export const MoveList = memo(function MoveList({ moves, times = [], classified, 
 
 /* ------------------------------- exploration ------------------------------- */
 
-export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBack, onPlayLine, depth }: {
+/** The mark before a variation move, for the same classes as in the move list. */
+export function TokenGlyph({ move }: { move: AnalysedMove | null | undefined }) {
+  if (!move || !moveHasIcon(move.class)) return null;
+  return <MoveGlyph cls={move.class} size={14} title={MOVE_CLASS_META[move.class].label} className="mr-1 inline-block align-[-2px]" />;
+}
+
+/** The coach on a variation move, the same size and shape as on a game move. */
+function VariationBubble({ coach, onShowBest }: { coach: VariationCoach; onShowBest: () => void }) {
+  const { move, headline, tip, best, evalAfter } = coach;
+  const score = formatScore(evalAfter?.score, evalAfter?.terminal);
+  const chip = move ? (
+    <span className="rounded-md bg-ink-900 px-2 py-0.5 font-mono text-xs font-bold text-ink-100" aria-label={`Evaluation ${score}`}>
+      {score}
+    </span>
+  ) : undefined;
+  return (
+    <CoachBubble right={chip} className="[&>div:last-child]:h-[9.25rem]">
+      <div className="h-[7.75rem] space-y-1.5 overflow-hidden">
+        <div className="flex items-center gap-2">
+          {move && <MoveGlyph cls={move.class} size={22} title={MOVE_CLASS_META[move.class].label} />}
+          <span aria-live="polite">{headline ?? 'Play a move to see how it compares.'}</span>
+        </div>
+        {tip && <p className="line-clamp-2 text-sm font-medium text-ink-700" title={tip}>{tip}</p>}
+        {move && best && (
+          <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-ink-700">
+            <span>
+              Best was <span className="font-bold text-ink-900">{figurineSan(best, move.color)}</span>
+            </span>
+            <button type="button" onClick={onShowBest} className="rounded-md bg-good-500 px-2 py-0.5 text-xs font-extrabold text-ink-950 hover:bg-good-400">
+              Show
+            </button>
+          </div>
+        )}
+      </div>
+    </CoachBubble>
+  );
+}
+
+export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBack, onPlayLine, depth, coach, labels, onShowBest }: {
+  coach: VariationCoach;
+  /** Labels of the variation moves; null while unchecked. */
+  labels: readonly (AnalysedMove | null)[];
+  onShowBest: () => void;
   fen: string;
   view: LinesView;
   sans: string[];
@@ -326,6 +370,7 @@ export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBa
   const tokens = variationTokens(startFen, sans);
   return (
     <div className="space-y-3">
+      <VariationBubble coach={coach} onShowBest={onShowBest} />
       <div className="flex items-center justify-between gap-2">
         <span className="rounded-full bg-violet-400/15 px-2.5 py-1 text-xs font-extrabold text-violet-400">Variation</span>
         <Button size="sm" variant="primary" onClick={onBack}>Back to game</Button>
@@ -334,6 +379,7 @@ export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBa
         {tokens.map((t, i) => (
           <button key={i} type="button" onClick={() => onCursor(i + 1)} className={`rounded px-1.5 py-0.5 ${cursor === i + 1 ? 'bg-violet-400/20 text-violet-400' : 'text-ink-200 hover:bg-ink-800'}`}>
             {t.prefix && <span className="mr-1 text-ink-400">{t.prefix}</span>}
+            <TokenGlyph move={labels[i]} />
             {t.san}
           </button>
         ))}

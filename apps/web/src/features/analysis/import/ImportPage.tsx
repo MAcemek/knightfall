@@ -220,9 +220,14 @@ export function ImportPage() {
         subtitle="Analyse any game with Stockfish"
         icon={Icons.search('h-6 w-6')}
         right={
-          <Link to="/analysis/insights" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-bold text-ember-400 hover:underline">
-            {Icons.chart('h-4 w-4')} Insights across games
-          </Link>
+          <div className="flex flex-wrap gap-x-3">
+            <Link to="/analysis/insights" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-bold text-ember-400 hover:underline">
+              {Icons.chart('h-4 w-4')} Insights across games
+            </Link>
+            <Link to="/analysis/openings" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 font-bold text-ember-400 hover:underline">
+              {Icons.book('h-4 w-4')} Opening report
+            </Link>
+          </div>
         }
       />
 

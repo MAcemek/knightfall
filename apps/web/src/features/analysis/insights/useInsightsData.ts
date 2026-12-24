@@ -4,7 +4,7 @@ import { REPORT_VERSION } from '@knightfall/core';
 import { db, type StoredAnalysis, type StoredGame } from '../../../shared/db.ts';
 import { useAnalysisPrefs } from '../../../shared/analysis/index.ts';
 import { rebuildAnalysis } from '../../../shared/analysis/refresh.ts';
-import { buildInsights, staleKeys, type InsightsData } from './insightsLogic.ts';
+import { buildInsights, staleKeys, type InsightInput, type InsightsData, type KnownUsers } from './insightsLogic.ts';
 
 interface Row {
   game: StoredGame;
@@ -20,11 +20,20 @@ export interface InsightsState {
   updating: { done: number; total: number } | null;
 }
 
+export interface ReviewedGames {
+  /** Undefined while loading. */
+  inputs: InsightInput[] | undefined;
+  /** Remembered usernames; undefined while loading. */
+  users: KnownUsers | undefined;
+  reviews: number;
+  updating: InsightsState['updating'];
+}
+
 /**
  * Every stored review joined with its game, plus the one-at-a-time rebuild of reports older than
  * REPORT_VERSION (they are rebuilt from their stored evaluations in the report worker and saved back).
  */
-export function useInsightsData(): InsightsState {
+export function useReviewedGames(): ReviewedGames {
   const prefs = useAnalysisPrefs();
   const rows = useLiveQuery<Row[]>(async () => {
     const analyses = await db.analyses.toArray();
@@ -65,18 +74,19 @@ export function useInsightsData(): InsightsState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [next, rows === undefined]);
 
-  const data = useMemo(() => {
-    if (!rows || !prefs) return undefined;
-    return buildInsights(
-      rows.map((r) => ({ game: r.game, report: r.analysis.report })),
-      { lichessUser: prefs.lichessUser, chesscomUser: prefs.chesscomUser },
-      REPORT_VERSION,
-    );
-  }, [rows, prefs]);
+  const inputs = useMemo(() => rows?.map((r) => ({ game: r.game, report: r.analysis.report })), [rows]);
+  const users = useMemo(() => (prefs ? { lichessUser: prefs.lichessUser, chesscomUser: prefs.chesscomUser } : undefined), [prefs]);
 
   return {
-    data,
+    inputs,
+    users,
     reviews: rows?.length ?? 0,
     updating: next ? { done: batch.current.done, total: Math.max(batch.current.total, batch.current.done + stale.length) } : null,
   };
+}
+
+export function useInsightsData(): InsightsState {
+  const { inputs, users, reviews, updating } = useReviewedGames();
+  const data = useMemo(() => (inputs && users ? buildInsights(inputs, users, REPORT_VERSION) : undefined), [inputs, users]);
+  return { data, reviews, updating };
 }

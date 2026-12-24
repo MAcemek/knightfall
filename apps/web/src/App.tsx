@@ -28,6 +28,7 @@ const Battle = lazy(() => import('./features/battle/Page.tsx'));
 const Custom = lazy(() => import('./features/custom/Page.tsx'));
 const Analysis = lazy(() => import('./features/analysis/Page.tsx'));
 const AnalysisInsights = lazy(() => import('./features/analysis/insights/Page.tsx'));
+const OpeningReport = lazy(() => import('./features/analysis/openings/Page.tsx'));
 const Play = lazy(() => import('./features/play/Page.tsx'));
 const Legacy = lazy(() => import('./legacy/Page.tsx'));
 const Coach = lazy(() => import('./features/coach/Page.tsx'));
@@ -222,6 +223,7 @@ export function App() {
               <Route path="/battle/*" element={<Battle />} />
               <Route path="/custom/*" element={<Custom />} />
               <Route path="/analysis/insights" element={<AnalysisInsights />} />
+              <Route path="/analysis/openings" element={<OpeningReport />} />
               <Route path="/analysis/*" element={<Analysis />} />
               <Route path="/play/*" element={<Play />} />
               <Route path="/legacy/*" element={<Legacy />} />

@@ -6,7 +6,7 @@
 /** Sections whose second path segment is a parameter (a date, a game), except for the listed literal pages. */
 const PARAM_SECOND: Record<string, readonly string[]> = {
   daily: [],
-  analysis: ['insights'],
+  analysis: ['insights', 'openings'],
 };
 
 /**

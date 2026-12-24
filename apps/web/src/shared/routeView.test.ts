@@ -15,6 +15,7 @@ describe('viewKey', () => {
     expect(viewKey('/train/woodpecker/abc/play')).not.toBe(viewKey('/train/woodpecker/abc'));
     expect(viewKey('/coach/week')).not.toBe(viewKey('/coach/progress'));
     expect(viewKey('/analysis/insights')).not.toBe(viewKey('/analysis'));
+    expect(viewKey('/analysis/openings')).not.toBe(viewKey('/analysis'));
   });
 
   it('stays the same when only a parameter changes', () => {
@@ -39,6 +40,7 @@ describe('navIndex', () => {
     expect(navIndex('/puzzles', items)).toBe(1);
     expect(navIndex('/train/woodpecker/abc', items)).toBe(2);
     expect(navIndex('/analysis/insights', items)).toBe(3);
+    expect(navIndex('/analysis/openings', items)).toBe(3);
   });
 
   it('does not match on a shared prefix or for pages outside the nav', () => {
@@ -54,6 +56,7 @@ describe('phoneTabIndex', () => {
     expect(phoneTabIndex('/puzzles')).toBe(1);
     expect(phoneTabIndex('/analysis')).toBe(2);
     expect(phoneTabIndex('/analysis/insights')).toBe(2);
+    expect(phoneTabIndex('/analysis/openings')).toBe(2);
     expect(phoneTabIndex('/analysis/abc')).toBe(2);
     expect(phoneTabIndex('/battle')).toBe(3);
   });

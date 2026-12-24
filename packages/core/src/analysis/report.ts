@@ -1,4 +1,4 @@
-import { Chess } from 'chess.js';
+import { Chess, type Square } from 'chess.js';
 import type { Puzzle } from '../types.ts';
 import { uciToMove, validateLine } from '../validate.ts';
 import { classifyMove } from './classify.ts';
@@ -78,6 +78,62 @@ function sanOf(fen: string, uci: string): string | null {
   }
 }
 
+/** A position is a book position when its piece placement is in the opening table. */
+export function isBookPosition(openings: OpeningTable | null, fen: string): boolean {
+  return !!openings && openingByPlacement(openings).has(placementOf(fen));
+}
+
+export interface AnalyseMoveInput {
+  ply: number;
+  moveNumber: number;
+  san: string;
+  uci: string;
+  fenBefore: string;
+  fenAfter: string;
+  /** Evaluations of the two positions, `score` White-POV. */
+  before: PositionEval;
+  after: PositionEval;
+  isBook: boolean;
+  phase: GamePhase;
+  /** Label of the move before this one. */
+  previous?: MoveClass;
+  /** Square the move before this one captured on. */
+  lastCapture?: Square;
+  /** Opening name for the coach's tip. */
+  opening: string | null;
+}
+
+/** One move labelled, scored and explained. Game moves and variation moves both go through here. */
+export function analyseMove(input: AnalyseMoveInput): AnalysedMove {
+  const { ply, moveNumber, san, uci, fenBefore, fenAfter, before, after, isBook, phase, previous, opening } = input;
+  const color = sideToMove(fenBefore);
+  const lastCapture = input.lastCapture ? { lastCapture: input.lastCapture } : {};
+  const cls = classifyMove({ ...lastCapture, fenBefore, fenAfter, uci, mover: color, before, after, isBook, previous });
+  const epLoss = expectedPointsLoss(before.score, after.score, color);
+  const bestUci = before.lines[0]?.pv[0];
+  const bestSan = bestUci ? sanOf(fenBefore, bestUci) : null;
+  const move: AnalysedMove = {
+    ply,
+    color,
+    moveNumber,
+    san,
+    uci,
+    fenBefore,
+    fenAfter,
+    class: cls,
+    phase,
+    winBefore: winPercentFor(before.score, color),
+    winAfter: winPercentFor(after.score, color),
+    epLoss,
+    accuracy: epMoveAccuracy(epLoss),
+    cpLoss: centipawnLoss(before.score, after.score, color),
+    ...(bestUci && bestSan ? { best: { uci: bestUci, san: bestSan } } : {}),
+  };
+  const insight = moveInsight({ ...lastCapture, fenBefore, fenAfter, uci, mover: color, class: cls, evalBefore: before, evalAfter: after, opening });
+  if (insight.motif !== 'none' || insight.best) move.insight = insight;
+  return move;
+}
+
 export interface ReportInput {
   startFen: string;
   sans: string[];
@@ -110,7 +166,7 @@ export function buildReport(input: ReportInput): GameReport {
   // Book: the position after the move (piece placement) is a known opening position, at any ply.
   // The opening name is the last hit of the unbroken run from the start.
   const byPlacement = openings ? openingByPlacement(openings) : null;
-  const isBook = fens.slice(1).map((f) => !!byPlacement?.has(placementOf(f)));
+  const isBook = fens.slice(1).map((f) => isBookPosition(openings, f));
   let bookPlies = 0;
   let opening: GameReport['opening'] = null;
   if (byPlacement) {
@@ -133,40 +189,26 @@ export function buildReport(input: ReportInput): GameReport {
   const firstMover = sideToMove(startFen);
   const startMoveNo = Number(startFen.split(' ')[5]) || 1;
   const moves: AnalysedMove[] = [];
-  let previous: MoveClass | undefined;
   for (let i = 0; i < n; i++) {
-    const color = sideToMove(fens[i]);
-    const before = evals[i];
-    const after = evals[i + 1];
     const prev = i > 0 ? new Chess(fens[i - 1]).move(uciToMove(ucis[i - 1])) : null;
-    const lastCapture = prev?.captured ? { lastCapture: prev.to } : {};
-    const cls = classifyMove({ ...lastCapture, fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, before, after, isBook: isBook[i], previous });
-    const epLoss = expectedPointsLoss(before.score, after.score, color);
-    previous = cls;
-    const winBefore = winPercentFor(before.score, color);
-    const winAfter = winPercentFor(after.score, color);
-    const bestUci = before.lines[0]?.pv[0];
-    const bestSan = bestUci ? sanOf(fens[i], bestUci) : null;
     const phase: GamePhase = i >= endgameStart ? 'endgame' : i < openingEnd ? 'opening' : 'middlegame';
-    moves.push({
-      ply: i,
-      color,
-      moveNumber: startMoveNo + Math.floor((i + (firstMover === 'b' ? 1 : 0)) / 2),
-      san: sans[i],
-      uci: ucis[i],
-      fenBefore: fens[i],
-      fenAfter: fens[i + 1],
-      class: cls,
-      phase,
-      winBefore,
-      winAfter,
-      epLoss,
-      accuracy: epMoveAccuracy(epLoss),
-      cpLoss: centipawnLoss(before.score, after.score, color),
-      ...(bestUci && bestSan ? { best: { uci: bestUci, san: bestSan } } : {}),
-    });
-    const insight = moveInsight({ ...lastCapture, fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, class: cls, evalBefore: before, evalAfter: after, opening: opening?.name ?? null });
-    if (insight.motif !== 'none' || insight.best) moves[moves.length - 1].insight = insight;
+    moves.push(
+      analyseMove({
+        ply: i,
+        moveNumber: startMoveNo + Math.floor((i + (firstMover === 'b' ? 1 : 0)) / 2),
+        san: sans[i],
+        uci: ucis[i],
+        fenBefore: fens[i],
+        fenAfter: fens[i + 1],
+        before: evals[i],
+        after: evals[i + 1],
+        isBook: isBook[i],
+        phase,
+        previous: moves[i - 1]?.class,
+        lastCapture: prev?.captured ? prev.to : undefined,
+        opening: opening?.name ?? null,
+      }),
+    );
   }
 
   const whiteWin = evals.map((e) => winPercent(e.score));

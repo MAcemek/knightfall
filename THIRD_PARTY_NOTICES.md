@@ -44,6 +44,8 @@ computer games in Crazyhouse, King of the Hill, Three-check, Atomic, Horde and R
 - The app icons in `apps/web/public/icons/` (home screen / install icons) are rendered from this set's
   white knight by `scripts/build-pwa-icons.mjs`, so they are derivative works under the same license
   (CC BY-SA 3.0, Colin M.L. Burnett).
+- The golden coach knight in Game Review (`apps/web/src/features/analysis/review/CoachBubble.tsx`) is this set's
+  knight, mirrored and recoloured, under the same license.
 
 ## Workbox — MIT
 

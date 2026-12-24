@@ -49,7 +49,7 @@ export function ShortcutHelp({ open, onClose, groups }: { open: boolean; onClose
           </section>
         ))}
       </div>
-      <p className="mt-5 text-xs text-ink-500">Press Esc to close.</p>
+      <p className="mt-5 text-xs text-ink-400">Press Esc to close.</p>
     </Modal>
   );
 }

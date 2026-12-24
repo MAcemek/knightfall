@@ -37,7 +37,7 @@ describe('todayTasks', () => {
     const t = todayTasks('2026-11-21');
     expect(t[3].optional).toBe(true);
     expect(t.slice(0, 3).every((x) => !x.optional)).toBe(true);
-    expect(t.find((x) => x.id === 'rapid')?.to).toBe('/play');
+    expect(t.find((x) => x.id === 'rapid')?.to).toBe('/play/bot');
     expect(t.find((x) => x.id === 'review')?.to).toBe('/analysis');
   });
   it('marks auto and manual tasks', () => {

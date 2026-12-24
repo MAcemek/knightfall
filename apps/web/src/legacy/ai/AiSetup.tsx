@@ -37,7 +37,7 @@ export function AiSetup({ api }: { api: AiGameApi }) {
       <PageHeader
         title="Computer"
         subtitle="Stockfish, levels 1 to 8"
-        icon={Icons.swords('h-6 w-6')}
+        icon={Icons.pawn('h-6 w-6')}
         right={
           <Link to="/legacy" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
             ← Play offline
@@ -74,7 +74,7 @@ export function AiSetup({ api }: { api: AiGameApi }) {
           <div className="mt-2">
             <Choice label="Opponent" cols="grid-cols-4" options={LEVEL_CHOICES} value={String(level)} onChange={(v) => setLevel(Number(v))} />
           </div>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-ink-400">
             {engineName(level)}: {levelHint(level).toLowerCase()} strength.
           </p>
         </div>

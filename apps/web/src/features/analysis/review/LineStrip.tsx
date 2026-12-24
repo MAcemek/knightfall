@@ -23,7 +23,7 @@ export const LineStrip = memo(function LineStrip({ line, onSelect }: { line: Lin
         <div ref={row} className={`flex min-w-0 flex-1 flex-nowrap items-center overflow-x-auto overscroll-contain ${HIDE_SCROLLBAR}`} role="group" aria-label="Line moves">
           {line.tokens.map((t, i) => (
             <span key={i} className="inline-flex shrink-0 items-center">
-              {t.prefix && <span className="ml-1 text-ink-500">{t.prefix}</span>}
+              {t.prefix && <span className="ml-1 text-ink-400">{t.prefix}</span>}
               <button
                 type="button"
                 onClick={() => onSelect(i)}
@@ -37,7 +37,7 @@ export const LineStrip = memo(function LineStrip({ line, onSelect }: { line: Lin
           ))}
         </div>
       </div>
-      <p className="mt-1 px-1 text-xs text-ink-500">Tap a move to jump to it.</p>
+      <p className="mt-1 px-1 text-xs text-ink-400">Tap a move to jump to it.</p>
     </div>
   );
 });

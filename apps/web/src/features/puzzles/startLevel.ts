@@ -14,9 +14,12 @@ export const START_LEVELS: StartLevel[] = [
   { id: 'strong', label: 'Strong', rating: 1600 },
 ];
 
-/** Only a player with no rated attempts and a still untouched default rating is asked. */
-export function shouldOfferStartLevel(ratedAttempts: number, rating: Glicko): boolean {
-  return ratedAttempts === 0 && rating.rating === DEFAULT_GLICKO.rating && rating.rd === DEFAULT_GLICKO.rd;
+/**
+ * Only a player with no rated attempts and no saved rating is asked. A saved one counts as chosen even when it equals
+ * the default, which is what picking Club player stores.
+ */
+export function shouldOfferStartLevel(ratedAttempts: number, saved: Glicko | null): boolean {
+  return ratedAttempts === 0 && saved === null;
 }
 
 /** The rating stored for a choice: that rating with the default RD and volatility. */

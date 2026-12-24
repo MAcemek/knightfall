@@ -15,13 +15,13 @@ export function VariantPicker({ value, onChange, disabled }: {
     <div>
       <Choice label="Variant" cols="grid-cols-3" options={options} value={value} onChange={onChange} />
       {reasons.length > 0 && (
-        <ul className="mt-2 space-y-0.5 text-xs text-ink-500">
+        <ul className="mt-2 space-y-0.5 text-xs text-ink-400">
           {reasons.map((r) => (
             <li key={r}>{r}</li>
           ))}
         </ul>
       )}
-      <p className="mt-2 text-xs text-ink-500">{rule}</p>
+      <p className="mt-2 text-xs text-ink-400">{rule}</p>
     </div>
   );
 }

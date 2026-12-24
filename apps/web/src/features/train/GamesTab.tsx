@@ -73,7 +73,7 @@ export function GamesTab() {
             </Button>
           </div>
           <div className="border-t border-ink-700/60 pt-4">{addButton}</div>
-          <p className="text-sm text-ink-500">Games where Knightfall cannot tell which side you played are skipped. Pick a side in Game Review to add them one by one.</p>
+          <p className="text-sm text-ink-400">Games where Knightfall cannot tell which side you played are skipped. Pick a side in Game Review to add them one by one.</p>
         </Panel>
       )}
     </>

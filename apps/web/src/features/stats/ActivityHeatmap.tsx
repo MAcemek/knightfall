@@ -24,7 +24,7 @@ export function ActivityHeatmap({ timestamps }: { timestamps: number[] }) {
           </div>
         ))}
       </div>
-      <div className="mt-2 flex items-center gap-1.5 text-xs text-ink-500">
+      <div className="mt-2 flex items-center gap-1.5 text-xs text-ink-400">
         <span>Less</span>
         {LEVEL.map((c) => <div key={c} className={`h-3 w-3 rounded-[3px] ${c}`} />)}
         <span>More</span>

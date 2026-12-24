@@ -35,7 +35,7 @@ export function AchievementGrid({ unlocked, snapshot }: { unlocked: AchievementR
                 <div className="font-extrabold">{a.title}</div>
                 <div className="text-xs text-ink-400">{a.desc}</div>
                 {when !== undefined ? (
-                  <div className="text-[11px] text-ink-500">Unlocked {new Date(when).toLocaleDateString()}</div>
+                  <div className="text-[11px] text-ink-400">Unlocked {new Date(when).toLocaleDateString()}</div>
                 ) : (
                   prog && (
                     <div className="mt-1 flex items-center gap-2">

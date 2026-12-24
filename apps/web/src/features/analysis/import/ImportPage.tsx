@@ -242,13 +242,13 @@ export function ImportPage() {
             setFailure(null);
           }}
           onKeyDown={onKeyDown}
-          className="w-full resize-y rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-mono text-sm text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+          className="w-full resize-y rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-mono text-sm text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
         />
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <p className={`min-w-0 text-sm ${kind === 'invalid' ? 'text-bad-400' : 'text-ink-400'}`}>
             {INPUT_HINT[kind]}
             {kind !== 'empty' && kind !== 'invalid' && (
-              <span className="ml-2 hidden text-ink-500 sm:inline">
+              <span className="ml-2 hidden text-ink-400 sm:inline">
                 <Kbd>{kind === 'pgn' ? 'Ctrl' : 'Enter'}</Kbd>
                 {kind === 'pgn' && (
                   <>
@@ -332,7 +332,7 @@ export function ImportPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              className="h-11 min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-900 px-3 text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+              className="h-11 min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-900 px-3 text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
             />
             {loading ? (
               <Button type="button" variant="ghost" onClick={() => abortRef.current?.abort()}>
@@ -438,9 +438,9 @@ export function ImportPage() {
               );
             })}
           </div>
-          {!deepOk && <span className="text-xs text-ink-500">Deep needs npm run engine:deep</span>}
+          {!deepOk && <span className="text-xs text-ink-400">Deep needs npm run engine:deep</span>}
         </div>}
-        <p className="text-xs text-ink-500">Games are fetched from Lichess / chess.com and stored only in your browser.</p>
+        <p className="text-xs text-ink-400">Games are fetched from Lichess / chess.com and stored only in your browser.</p>
       </div>
     </div>
   );

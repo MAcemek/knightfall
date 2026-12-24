@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewItem } from '../../shared/db.ts';
-import { difficultyOffset, EMPTY_TALLY, MAX_THEMES, parseDifficulty, parseThemeParam, reviewOutcomeLine, tally, tallyAccuracy, themeParam, toggleTheme, trainTargetRating } from './trainLogic.ts';
+import { difficultyOffset, EMPTY_TALLY, MAX_THEMES, parseDifficulty, parseThemeParam, reviewOutcomeLine, tally, tallyAccuracy, themeParam, toggleTheme, trainTargetRating, trainGroups } from './trainLogic.ts';
 
 describe('parseThemeParam / themeParam', () => {
   it('keeps valid themes, drops junk and duplicates', () => {
@@ -58,4 +58,9 @@ describe('reviewOutcomeLine', () => {
     expect(reviewOutcomeLine({ item, graduated: false }, true, 1_000_000)).toMatch(/^Next review in /);
     expect(reviewOutcomeLine({ item, graduated: false }, false, 1_000_000)).toMatch(/^Back in /);
   });
+});
+
+describe('trainGroups', () => {
+  it('keeps Club last when nothing is assigned', () => expect(trainGroups(0)).toEqual(['mistakes', 'learn', 'club']));
+  it('puts Club first when assignments are to do', () => expect(trainGroups(2)).toEqual(['club', 'mistakes', 'learn']));
 });

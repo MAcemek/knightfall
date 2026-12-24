@@ -1,4 +1,4 @@
-/** Rules of the first-visit tour: the steps for each layout, who is offered it, and where the card goes. No DOM. */
+/** Rules of the tour: the steps for each layout, who is offered it, and where the card goes. No DOM. */
 
 export type TourLayout = 'phone' | 'desktop';
 /** `target` is the data-tour value of the element to spotlight; null is a centred card with no spotlight. */
@@ -39,6 +39,7 @@ const ITEMS: Record<string, { title: string; body: string }> = {
     title: 'Train',
     body: 'Practise one idea at a time: tactics themes, My mistakes (puzzles you missed, from your games and your weak themes), openings, endgames and club assignments. Nothing here changes your rating.',
   },
+  play: { title: 'Play', body: 'Whole games: bot games, the computer in eight variants, or two players over the board on one device.' },
   battle: {
     title: 'Battle',
     body: "Race a friend or your whole club on the same puzzles. Share your code, or type a friend's code to challenge them.",
@@ -47,22 +48,27 @@ const ITEMS: Record<string, { title: string; body: string }> = {
   rush: { title: 'Rush', body: 'Solve as many puzzles as you can against the clock. Three mistakes and the run is over.' },
   analysis: { title: 'Review', body: 'Paste or import a game from Lichess or chess.com. The engine shows your best and worst moves, and Key moments jumps straight to the turning points.' },
   coach: { title: 'Coach', body: 'A 12-week plan with a short list of things to do each day.' },
-  more: { title: 'More', body: 'Train, Daily, Rush, Custom puzzles, Coach, Stats and Settings are in here.' },
+  more: { title: 'More', body: 'Play, Train, Daily, Rush, Custom puzzles, Coach, Stats and Settings are in here.' },
   settings: { title: 'Settings', body: 'Sound, board look, vibration, your daily goal and backups.' },
 };
 
 const ORDER: Record<TourLayout, string[]> = {
   phone: ['home', 'puzzles', 'analysis', 'battle', 'more'],
-  desktop: ['home', 'puzzles', 'train', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings'],
+  desktop: ['home', 'puzzles', 'train', 'play', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings'],
 };
 
 export function tourSteps(layout: TourLayout): TourStep[] {
   return [WELCOME, ...ORDER[layout].map((id) => ({ id, target: id, ...ITEMS[id] })), DONE];
 }
 
-/** Only a new player who has not seen the tour. */
-export function shouldOfferTour(s: { tourState: TourState | null; returning: boolean }): boolean {
-  return !s.tourState && !s.returning;
+const OFFER_UP_TO = 10;
+
+/**
+ * Offered after the first activity, to someone who has not finished or skipped it. `activity` counts attempts, battles
+ * and dailies; past a few, the player already knows the app.
+ */
+export function shouldOfferTour(s: { tourState: TourState | null; activity: number }): boolean {
+  return !s.tourState && s.activity > 0 && s.activity <= OFFER_UP_TO;
 }
 
 export function isTourState(x: unknown): x is TourState {

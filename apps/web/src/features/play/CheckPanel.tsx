@@ -61,7 +61,7 @@ export function CheckPanel({ san, ticks, onToggle, onPlay, onTakeBack, onTurnOff
       >
         Turn off the check and play {san}
       </button>
-      <p className="mt-1.5 hidden text-xs text-ink-500 lg:block">
+      <p className="mt-1.5 hidden text-xs text-ink-400 lg:block">
         {ready ? 'Press Enter to play or Escape to take it back.' : 'Tick all three to play. Press 1, 2 or 3.'}
       </p>
     </div>

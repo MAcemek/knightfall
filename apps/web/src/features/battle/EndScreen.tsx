@@ -127,7 +127,7 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
           {/* Scoreline */}
           <div className="mt-4 grid w-full grid-cols-[1fr_auto_1fr] sm:mt-6 items-center gap-3">
             <ScoreCol name={match.me.name} label="You" score={end.you.solved} strikes={end.you.strikes} tone="text-ember-400" winner={end.result === 'win'} />
-            <div className="text-2xl font-black text-ink-500">–</div>
+            <div className="text-2xl font-black text-ink-400">–</div>
             <ScoreCol name={match.opponent.name} label="Opponent" score={end.opponent.solved} strikes={end.opponent.strikes} tone="text-sky-400" winner={end.result === 'loss'} />
           </div>
 
@@ -180,7 +180,7 @@ export function EndScreen({ state, match, onRematch, onNewOpponent, onLobby }: {
                   Back to lobby
                 </Button>
               </div>
-              <div className="mt-3 hidden gap-3 text-xs text-ink-500 fine:flex">
+              <div className="mt-3 hidden gap-3 text-xs text-ink-400 fine:flex">
                 <span>
                   <Kbd>R</Kbd> rematch
                 </span>

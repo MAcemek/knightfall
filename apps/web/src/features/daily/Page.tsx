@@ -99,7 +99,7 @@ function StreakChip({ streak, best, loaded }: { streak: number; best: number; lo
         <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-400">Day streak</div>
         <div className={`font-mono text-sm font-bold ${lit ? 'text-ember-400' : 'text-ink-300'}`}>
           {loaded ? <TickerNumber value={streak} duration={0.8} /> : '—'}
-          <span className="ml-1.5 text-[11px] font-semibold text-ink-500">best {best}</span>
+          <span className="ml-1.5 text-[11px] font-semibold text-ink-400">best {best}</span>
         </div>
       </div>
     </div>

@@ -16,7 +16,7 @@ const Row = memo(function Row({ row, onPlay }: { row: EngineLineRow; onPlay: (st
       <span className="flex min-w-0 flex-nowrap items-center">
         {row.tokens.map((t, i) => (
           <span key={i} className="inline-flex shrink-0 items-center">
-            {t.prefix && <span className="ml-1 text-ink-500">{t.prefix}</span>}
+            {t.prefix && <span className="ml-1 text-ink-400">{t.prefix}</span>}
             <button
               type="button"
               onClick={() => onPlay(row.steps, i)}
@@ -51,7 +51,7 @@ export const EngineLines = memo(function EngineLines({ fen, view, rows, reserve 
   if (view.kind === 'hidden' || view.kind === 'empty' || (view.kind === 'rows' && list.length === 0)) {
     if (!reserve) return null;
     return (
-      <div style={{ height }} className="flex items-center px-1 text-xs text-ink-500" aria-live="off">
+      <div style={{ height }} className="flex items-center px-1 text-xs text-ink-400" aria-live="off">
         {view.kind === 'hidden' ? (view.reason === 'retry' ? 'Engine lines are hidden while you retry.' : 'Engine lines return when the line is closed.') : ''}
       </div>
     );

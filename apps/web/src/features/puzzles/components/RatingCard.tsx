@@ -37,7 +37,7 @@ export function RatingCard({ rating, rd, streak, delta, deltaTrigger, streakEven
             {rating === undefined ? '—' : <TickerNumber value={rating} className={`transition-colors duration-500 ${tinted ? ratingTone : 'text-ink-100'}`} />}
             <FloatingDelta delta={delta} trigger={deltaTrigger} className="text-base" />
           </span>
-          {provisional && <span className="text-xs text-ink-500">?</span>}
+          {provisional && <span className="text-xs text-ink-400">?</span>}
         </div>
         <StreakFlame streak={streak} event={streakEvent} size="sm" />
       </div>
@@ -54,7 +54,7 @@ export function RatingCard({ rating, rd, streak, delta, deltaTrigger, streakEven
             {rating === undefined ? '—' : <TickerNumber value={rating} duration={0.9} className={`transition-colors duration-500 ${tinted ? ratingTone : 'text-ink-100'}`} />}
             <FloatingDelta delta={delta} trigger={deltaTrigger} className="-top-5 text-2xl" />
           </div>
-          <div className="mt-2 text-xs text-ink-500">
+          <div className="mt-2 text-xs text-ink-400">
             {rating === undefined ? ' ' : provisional ? 'Provisional · settles after a few more puzzles' : `±${Math.round(rd ?? 0)} confidence`}
           </div>
         </div>
@@ -84,7 +84,7 @@ export function StreakFlame({ streak, event, size }: { streak: StreakState | und
         <span key={`f${event?.key ?? 0}`} className={`text-xl inline-block ${anim} ${lit ? '' : 'opacity-40 grayscale'}`}>
           🔥
         </span>
-        <span key={`n${event?.key ?? 0}`} className={`font-mono text-xl font-black inline-block ${anim} ${lit ? 'text-ember-400' : 'text-ink-500'}`}>
+        <span key={`n${event?.key ?? 0}`} className={`font-mono text-xl font-black inline-block ${anim} ${lit ? 'text-ember-400' : 'text-ink-400'}`}>
           {current}
         </span>
         {bestFlash > 0 && <span className="absolute -top-5 right-0 animate-float-up whitespace-nowrap text-xs font-black text-ember-300">New best!</span>}
@@ -101,11 +101,11 @@ export function StreakFlame({ streak, event, size }: { streak: StreakState | und
         >
           🔥
         </span>
-        <span key={`n${event?.key ?? 0}`} className={`font-mono text-3xl font-black inline-block ${anim} ${lit ? 'text-ember-400' : 'text-ink-500'}`}>
+        <span key={`n${event?.key ?? 0}`} className={`font-mono text-3xl font-black inline-block ${anim} ${lit ? 'text-ember-400' : 'text-ink-400'}`}>
           {current}
         </span>
       </div>
-      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-500">Streak · best {best}</div>
+      <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink-400">Streak · best {best}</div>
       {bestFlash > 0 && (
         <span key={bestFlash} className="absolute -top-3 left-1/2 -translate-x-1/2 animate-pop whitespace-nowrap rounded-full bg-ember-500 px-2 py-0.5 text-[11px] font-black text-ink-950 shadow-lg">
           New best!

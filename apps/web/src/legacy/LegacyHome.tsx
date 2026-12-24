@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { getKV, KEYS } from '../shared/db.ts';
 import { Icons, PageHeader } from '../shared/ui.tsx';
 
-function ModeCard({ to, title, text, icon, inProgress }: { to: string; title: string; text: string; icon: ReactNode; inProgress: boolean }) {
+export function ModeCard({ to, title, text, icon, inProgress }: { to: string; title: string; text: string; icon: ReactNode; inProgress: boolean }) {
   return (
     <Link
       to={to}
@@ -37,16 +37,16 @@ export function LegacyHome() {
       <PageHeader
         title="Play offline"
         subtitle="No connection needed"
-        icon={Icons.swords('h-6 w-6')}
+        icon={Icons.pawn('h-6 w-6')}
         right={
-          <Link to="/train" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
-            ← Train
+          <Link to="/play" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
+            ← Play
           </Link>
         }
       />
       <div className="grid gap-3">
-        <ModeCard to="/legacy/computer" title="Computer" text="Stockfish, levels 1 to 8, in eight variants" icon={Icons.clock('h-6 w-6')} inProgress={ai} />
-        <ModeCard to="/legacy/otb" title="Over the board" text="Two players on one phone or tablet, nine variants, seven kinds of clock" icon={Icons.swords('h-6 w-6')} inProgress={otb} />
+        <ModeCard to="/legacy/computer" title="Computer" text="Stockfish, levels 1 to 8, in eight variants" icon={Icons.pawn('h-6 w-6')} inProgress={ai} />
+        <ModeCard to="/legacy/otb" title="Over the board" text="Two players on one phone or tablet, nine variants, seven kinds of clock" icon={Icons.users('h-6 w-6')} inProgress={otb} />
       </div>
     </div>
   );

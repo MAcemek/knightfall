@@ -59,7 +59,7 @@ function Avatar({ name, side, mine }: { name: string; side: Side; mine: boolean 
 function CountCell({ side, cls, n, onOpen }: { side: Side; cls: MoveClass; n: number; onOpen: (side: Side, cls: MoveClass) => void }) {
   const m = MOVE_CLASS_META[cls];
   const align = side === 'w' ? 'text-right' : 'text-left';
-  if (n === 0) return <span className={`${align} font-mono font-bold text-ink-500`}>0</span>;
+  if (n === 0) return <span className={`${align} font-mono font-bold text-ink-400`}>0</span>;
   return (
     <button
       type="button"
@@ -75,7 +75,7 @@ function CountCell({ side, cls, n, onOpen }: { side: Side; cls: MoveClass; n: nu
 
 function GradeIcon({ value }: { value: number | null }) {
   const cls = accuracyGrade(value);
-  if (!cls) return <span className="text-center text-ink-500" aria-label="Not available">{'—'}</span>;
+  if (!cls) return <span className="text-center text-ink-400" aria-label="Not available">{'—'}</span>;
   return <MoveGlyph cls={cls} size={24} className="mx-auto" title={`${MOVE_CLASS_META[cls].label} (${value === null ? '' : Math.round(value)})`} />;
 }
 

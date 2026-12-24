@@ -78,7 +78,7 @@ export function VisionHome() {
               <div className="min-w-0 flex-1">
                 <h2 className="text-lg font-extrabold leading-tight">{DRILLS[d].title}</h2>
                 <p className="text-sm text-ink-400">{DRILLS[d].blurb}</p>
-                <p className="mt-0.5 text-xs text-ink-500">{DRILLS[d].durationMs / 1000} seconds</p>
+                <p className="mt-0.5 text-xs text-ink-400">{DRILLS[d].durationMs / 1000} seconds</p>
               </div>
               <div className="shrink-0 text-right">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-ink-400">Best</div>
@@ -89,7 +89,7 @@ export function VisionHome() {
         })}
       </div>
 
-      <p className="mt-4 text-sm text-ink-500">
+      <p className="mt-4 text-sm text-ink-400">
         Practise from both sides: Black's view flips every square, and it is the one most players never train. Nothing here changes
         your rating.
       </p>

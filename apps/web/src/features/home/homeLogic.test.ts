@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalProgress, isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
+import { goalProgress, isReturning, nextStep, solvedToday, startOfLocalDay } from './homeLogic.ts';
 
 const NOW = new Date(2026, 10, 27, 15, 30).getTime();
 const START = startOfLocalDay(NOW);
@@ -77,5 +77,33 @@ describe('goalProgress', () => {
     expect(goalProgress(4, 10)).toBe(0.4);
     expect(goalProgress(25, 10)).toBe(1);
     expect(goalProgress(-3, 10)).toBe(0);
+  });
+});
+
+describe('nextStep', () => {
+  const none = { saved: [], reviewsDue: 0, coach: null, dailyAttempted: true };
+  const coach = { title: 'Rush', sub: '1 of 3 done today', to: '/rush' };
+  const all = { saved: [], reviewsDue: 2, coach, dailyAttempted: false };
+  it('resumes a saved game first', () => {
+    for (const [kind, to] of [['bot', '/play/bot'], ['computer', '/legacy/computer'], ['otb', '/legacy/otb']] as const) {
+      expect(nextStep({ ...all, saved: [{ kind, startedAt: 1 }] })).toMatchObject({ kind, to });
+    }
+  });
+  it('takes the newest of several, else bot, computer, over the board', () => {
+    const saved = [{ kind: 'bot', startedAt: 1 }, { kind: 'otb', startedAt: 5 }] as const;
+    expect(nextStep({ ...none, saved })?.kind).toBe('otb');
+    expect(nextStep({ ...none, saved: [{ kind: 'otb', startedAt: 1 }, { kind: 'computer', startedAt: 1 }] })?.kind).toBe('computer');
+  });
+  it('then reviews, the coach task, the Daily and rated puzzles', () => {
+    expect(nextStep(all)).toMatchObject({ kind: 'review', to: '/train/review', title: '2 puzzles ready for review' });
+    expect(nextStep({ ...all, reviewsDue: 0 })).toMatchObject({ kind: 'coach', to: '/rush' });
+    expect(nextStep({ ...none, dailyAttempted: false })).toMatchObject({ kind: 'daily', to: '/daily' });
+    expect(nextStep(none)).toMatchObject({ kind: 'puzzles', to: '/puzzles' });
+  });
+  it('says nothing while something that could outrank is loading', () => {
+    expect(nextStep({ ...all, saved: undefined })).toBeNull();
+    expect(nextStep({ ...all, reviewsDue: undefined })).toBeNull();
+    expect(nextStep({ ...none, coach: undefined })).toBeNull();
+    expect(nextStep({ ...none, dailyAttempted: undefined })).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ export function HistoryStrip({ activeId, onReplay, locked = false }: {
     <div className="rounded-2xl border border-ink-700/60 bg-ink-850 p-4 shadow-xl shadow-black/20">
       <div className="mb-2.5 flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wider text-ink-400">
-          Recent{locked && list.length > 0 && <span className="ml-2 normal-case tracking-normal text-ink-500">· finish this puzzle to replay</span>}
+          Recent{locked && list.length > 0 && <span className="ml-2 normal-case tracking-normal text-ink-400">· finish this puzzle to replay</span>}
         </span>
         {list.length > 0 && (
           <span className="font-mono text-xs text-ink-400">
@@ -37,7 +37,7 @@ export function HistoryStrip({ activeId, onReplay, locked = false }: {
         )}
       </div>
       {list.length === 0 ? (
-        <p className="text-sm text-ink-500">Your last {COUNT} puzzles show up here. Tap one to replay it.</p>
+        <p className="text-sm text-ink-400">Your last {COUNT} puzzles show up here. Tap one to replay it.</p>
       ) : (
         <div className="grid grid-cols-6 gap-1.5">
           {list.map((a) => {

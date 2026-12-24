@@ -35,7 +35,14 @@ export function navIndex(pathname: string, items: readonly { to: string; end?: b
 }
 
 /** Pages the phone bar's "More" tab stands for. */
-const MORE_SECTIONS = ['/train', '/daily', '/rush', '/custom', '/coach', '/stats', '/settings'] as const;
+const MORE_SECTIONS = ['/train', '/daily', '/rush', '/custom', '/coach', '/stats', '/settings', '/play', '/legacy'] as const;
+
+const under = (pathname: string, to: string) => pathname === to || pathname.startsWith(`${to}/`);
+
+/** Pages the Play navigation item stands for: the hub, bot games and the offline pages. */
+export function isPlayPath(pathname: string): boolean {
+  return under(pathname, '/play') || under(pathname, '/legacy');
+}
 
 /** Phone bar tabs in order; "More" has no route of its own. */
 export const PHONE_TAB_PATHS = ['/', '/puzzles', '/analysis', '/battle'] as const;
@@ -43,10 +50,10 @@ export const PHONE_MORE_INDEX = 4;
 
 /**
  * Index of the phone bottom-bar tab that owns `pathname` (0 Home, 1 Puzzles, 2 Review, 3 Battle, 4 More),
- * or -1 for pages with no tab (Play).
+ * or -1 for pages with no tab.
  */
 export function phoneTabIndex(pathname: string): number {
   const own = navIndex(pathname, PHONE_TAB_PATHS.map((to) => ({ to, end: to === '/' })));
   if (own >= 0) return own;
-  return MORE_SECTIONS.some((to) => pathname === to || pathname.startsWith(`${to}/`)) ? PHONE_MORE_INDEX : -1;
+  return MORE_SECTIONS.some((to) => under(pathname, to)) ? PHONE_MORE_INDEX : -1;
 }

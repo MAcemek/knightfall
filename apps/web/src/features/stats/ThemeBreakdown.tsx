@@ -16,7 +16,7 @@ function ThemeRow({ stat, tone, index }: { stat: ThemeStat; tone: 'good' | 'bad'
         />
       </div>
       <span className="w-20 text-right font-mono text-sm tabular">
-        {Math.round(stat.accuracy * 100)}% <span className="text-ink-500">· {stat.attempts}</span>
+        {Math.round(stat.accuracy * 100)}% <span className="text-ink-400">· {stat.attempts}</span>
       </span>
       {tone === 'bad' && isTrainableTheme(stat.theme) && (
         <Link to={`/train/theme/${stat.theme}`} className="text-xs font-bold text-ember-400 hover:underline">Train</Link>
@@ -42,13 +42,13 @@ export function ThemeBreakdown({ rows }: { rows: { themes: string[]; solved: boo
       <div className="grid gap-6 md:grid-cols-2">
         <div className="space-y-2.5">
           <h3 className="text-sm font-bold uppercase tracking-wider text-good-400">Strengths</h3>
-          {strengths.length === 0 && <p className="text-sm text-ink-500">Keep playing to reveal strengths.</p>}
+          {strengths.length === 0 && <p className="text-sm text-ink-400">Keep playing to reveal strengths.</p>}
           {strengths.map((s, i) => <ThemeRow key={s.theme} stat={s} tone="good" index={i} />)}
         </div>
         <div className="space-y-2.5">
           <h3 className="text-sm font-bold uppercase tracking-wider text-bad-400">Needs work</h3>
           {weaknesses.length === 0 ? (
-            <p className="text-sm text-ink-500">Keep playing to reveal weak spots.</p>
+            <p className="text-sm text-ink-400">Keep playing to reveal weak spots.</p>
           ) : (
             <>
               {weaknesses.map((s, i) => <ThemeRow key={s.theme} stat={s} tone="bad" index={i} />)}

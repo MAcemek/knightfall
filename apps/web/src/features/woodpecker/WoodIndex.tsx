@@ -148,7 +148,7 @@ function NewSetForm({ onCancel }: { onCancel?: () => void }) {
             disabled={busy}
             aria-describedby="wood-days-hint"
           />
-          <p id="wood-days-hint" className="mt-1 text-xs text-ink-500">
+          <p id="wood-days-hint" className="mt-1 text-xs text-ink-400">
             From 1 to 90. Every later cycle gets half the days: 28, 14, 7, 4, 2, 1.
           </p>
         </div>

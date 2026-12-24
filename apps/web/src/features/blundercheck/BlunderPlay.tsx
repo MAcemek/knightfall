@@ -376,7 +376,7 @@ export function BlunderPlay({ source, mode }: { source: CheckSource; mode: Check
                           ))}
                         </ul>
                       ) : (
-                        <p className="text-sm text-ink-500">Nothing yet.</p>
+                        <p className="text-sm text-ink-400">Nothing yet.</p>
                       )}
                       <p className="min-h-5 text-sm text-ember-400" role="status">{note}</p>
                     </>

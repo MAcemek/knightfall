@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import { FxLayer } from './shared/fx/index.ts';
 import { Icons } from './shared/ui.tsx';
 import { ErrorBoundary } from './shared/ErrorBoundary.tsx';
@@ -10,7 +10,7 @@ import { UpdateWatcher } from './shared/pwa/UpdateWatcher.tsx';
 import { ToastHost } from './shared/toast.tsx';
 import { ChallengeInbox } from './shared/battle/ChallengeInbox.tsx';
 import { startBattleNetwork } from './shared/battle/store.ts';
-import { phoneTabIndex, viewKey } from './shared/routeView.ts';
+import { isPlayPath, phoneTabIndex, viewKey } from './shared/routeView.ts';
 import { SideNavMarker } from './shared/SideNavMarker.tsx';
 import { MoreSheet } from './features/home/MoreSheet.tsx';
 import { useTourOpen } from './features/tour/tourStore.ts';
@@ -43,14 +43,14 @@ const NAV = [
   { to: '/', label: 'Home', icon: Icons.home, end: true },
   { to: '/puzzles', label: 'Puzzles', icon: Icons.puzzle },
   { to: '/train', label: 'Train', icon: Icons.target },
+  { to: '/play', label: 'Play', icon: Icons.pawn },
   { to: '/daily', label: 'Daily', icon: Icons.calendar },
   { to: '/rush', label: 'Rush', icon: Icons.bolt },
   { to: '/battle', label: 'Battle', icon: Icons.swords },
-  { to: '/custom', label: 'Custom', icon: Icons.pencil },
   { to: '/analysis', label: 'Review', icon: Icons.search },
 ];
 
-/** Phone bottom bar: five columns. "More" is a button that opens a sheet with Train and the other modes and pages. */
+/** Phone bottom bar: five columns. "More" is a button that opens a sheet with Play, Train and the other modes and pages. */
 const PHONE_TABS = [
   { to: '/', label: 'Home', icon: Icons.home, end: true },
   { to: '/puzzles', label: 'Puzzles', icon: Icons.puzzle },
@@ -58,11 +58,12 @@ const PHONE_TABS = [
   { to: '/battle', label: 'Battle', icon: Icons.swords },
 ];
 
-/** Coach: second in the desktop sidebar, an icon in the phone top bar. */
+/** Coach: second in the desktop sidebar, a labelled link in the phone top bar. */
 const COACH: { to: string; label: string; icon: typeof Icons.bulb; end?: boolean } = { to: '/coach', label: 'Coach', icon: Icons.bulb };
 
-/** Secondary pages: below the modes in the sidebar, icons in the mobile top bar. */
+/** Secondary pages: below the divider in the sidebar; on phones they are in the More sheet. */
 const MORE = [
+  { to: '/custom', label: 'Custom', icon: Icons.pencil },
   { to: '/stats', label: 'Stats', icon: Icons.chart },
   { to: '/settings', label: 'Settings', icon: Icons.sliders },
 ];
@@ -127,17 +128,31 @@ export function App() {
         </NavLink>
         <nav className="relative flex flex-col gap-1">
           <SideNavMarker pathname={pathname} />
-          {[NAV[0], COACH, ...NAV.slice(1)].map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.end} className={sideLink} data-tour={tourId(n.to)}>
-              <span className="transition-transform duration-150 group-hover:scale-110">{n.icon('h-5 w-5')}</span>
-              {n.label}
-              {n.to === '/train' && due > 0 && (
-                <span className="ml-auto rounded-full bg-ember-500 px-1.5 font-mono text-[11px] font-black leading-5 text-ink-950" title={`${due} review${due === 1 ? '' : 's'} due`}>
-                  {due > 99 ? '99+' : due}
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {[NAV[0], COACH, ...NAV.slice(1)].map((n) => {
+            // Play also stands for /legacy, which NavLink cannot express; SideNavMarker looks for aria-current.
+            const play = n.to === '/play';
+            const active = play && isPlayPath(pathname);
+            const body = (
+              <>
+                <span className="transition-transform duration-150 group-hover:scale-110">{n.icon('h-5 w-5')}</span>
+                {n.label}
+                {n.to === '/train' && due > 0 && (
+                  <span className="ml-auto rounded-full bg-ember-500 px-1.5 font-mono text-[11px] font-black leading-5 text-ink-950" title={`${due} review${due === 1 ? '' : 's'} due`}>
+                    {due > 99 ? '99+' : due}
+                  </span>
+                )}
+              </>
+            );
+            return play ? (
+              <Link key={n.to} to={n.to} className={sideLink({ isActive: active })} aria-current={active ? 'page' : undefined} data-tour={tourId(n.to)}>
+                {body}
+              </Link>
+            ) : (
+              <NavLink key={n.to} to={n.to} end={n.end} className={sideLink} data-tour={tourId(n.to)}>
+                {body}
+              </NavLink>
+            );
+          })}
           <div className="my-2 border-t border-ink-800" />
           {MORE.map((n) => (
             <NavLink key={n.to} to={n.to} className={sideLink} data-tour={tourId(n.to)}>
@@ -175,11 +190,10 @@ export function App() {
           </span>
         </NavLink>
         <div className="flex items-center">
-          {[COACH, ...MORE].map((n) => (
-            <NavLink key={n.to} to={n.to} aria-label={n.label} className={({ isActive }) => `flex h-11 w-11 items-center justify-center rounded-xl ${isActive ? 'text-ember-400' : 'text-ink-300'}`}>
-              {n.icon()}
-            </NavLink>
-          ))}
+          <NavLink to={COACH.to} className={({ isActive }) => `flex h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold ${isActive ? 'text-ember-400' : 'text-ink-300'}`}>
+            {COACH.icon()}
+            {COACH.label}
+          </NavLink>
           <button className="flex h-11 w-11 items-center justify-center rounded-xl text-ink-300" aria-label="Toggle sound" onClick={toggleSound}>
             {settings.sound ? Icons.volume() : Icons.mute()}
           </button>

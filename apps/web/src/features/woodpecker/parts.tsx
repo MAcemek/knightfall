@@ -12,7 +12,7 @@ export function ProgressBar({ done, total, label }: { done: number; total: numbe
 }
 
 export const inputClass =
-  'w-full rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-semibold text-ink-100 outline-none transition placeholder:font-normal placeholder:text-ink-500 focus:border-ember-500 max-lg:min-h-11';
+  'w-full rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-semibold text-ink-100 outline-none transition placeholder:font-normal placeholder:text-ink-400 focus:border-ember-500 max-lg:min-h-11';
 
 export type Loaded = { state: 'loading' } | { state: 'missing' } | { state: 'ready'; set: WoodSet; attempts: Attempt[] };
 

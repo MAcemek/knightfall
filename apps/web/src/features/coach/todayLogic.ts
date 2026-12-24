@@ -44,7 +44,7 @@ const OPENINGS: Task = { id: 'study', title: 'Openings and one opening video', d
 const VIDEO: Task = { id: 'study', title: 'One instructive game video', detail: '20 minutes. Pause and predict each move.', minutes: 20, to: '/coach/library', kind: 'manual' };
 
 const WEEKEND: Task[] = [
-  { id: 'rapid', title: '2 to 3 rapid games at 15+10 or 30+0', detail: 'Slow games. Think before each move.', minutes: 90, to: '/play', kind: 'auto' },
+  { id: 'rapid', title: '2 to 3 rapid games at 15+10 or 30+0', detail: 'Slow games. Think before each move.', minutes: 90, to: '/play/bot', kind: 'auto' },
   { id: 'review', title: 'Review each game yourself first, then with the engine', detail: 'Write down where it went wrong before the engine tells you.', minutes: 30, to: '/analysis', kind: 'auto' },
   { id: 'missed', title: 'Add the tactics you missed to your next Woodpecker set', detail: 'Pick them from your reviews.', minutes: 5, to: '/train/woodpecker', kind: 'manual' },
   { id: 'blitz', title: 'Optional: 20 to 30 minutes of blitz, stop after two losses in a row', detail: 'Only if you feel fresh.', minutes: 25, to: '/coach', kind: 'manual', optional: true },

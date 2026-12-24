@@ -95,7 +95,7 @@ export default function InsightsPage() {
       </Panel>
 
       {(data.unknownSide > 0 || data.outdated > 0) && (
-        <p className="px-1 text-xs text-ink-500">
+        <p className="px-1 text-xs text-ink-400">
           {data.unknownSide > 0 && `${data.unknownSide} ${data.unknownSide === 1 ? 'review' : 'reviews'} skipped: we do not know which side was yours (import by username). `}
           {data.outdated > 0 && !updating && `${data.outdated} ${data.outdated === 1 ? 'review' : 'reviews'} skipped: it could not be updated.`}
         </p>
@@ -153,7 +153,7 @@ function MotifCard({ row }: { row: MotifRow }) {
           </Link>
         ))}
       </div>
-      {row.theme && <p className="mt-1.5 text-xs text-ink-500">Practice: {themeLabel(row.theme)} puzzles</p>}
+      {row.theme && <p className="mt-1.5 text-xs text-ink-400">Practice: {themeLabel(row.theme)} puzzles</p>}
     </div>
   );
 }

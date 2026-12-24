@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { dailyStreak, utcDateKey } from '@knightfall/core';
@@ -14,9 +14,14 @@ import { homeStrip } from '../coach/todayText.ts';
 import { useToday } from '../coach/todayStore.ts';
 import { CodeCard } from '../battle/CodeCard.tsx';
 import { MyCode } from '../battle/MyCode.tsx';
+import { StartLevelButtons } from '../puzzles/StartLevelGate.tsx';
+import type { StartLevel } from '../puzzles/startLevel.ts';
+import { saveStartLevel, shouldAskStartLevel } from '../puzzles/startLevelStore.ts';
 import { shouldOfferTour } from '../tour/tourLogic.ts';
 import { getTourState, startTour } from '../tour/tourStore.ts';
-import { isReturning, solvedToday, startOfLocalDay } from './homeLogic.ts';
+import { isReturning, nextStep, solvedToday, startOfLocalDay, type SavedGame } from './homeLogic.ts';
+import { NextStepCard } from './NextStepCard.tsx';
+import { readSavedGames } from './savedGames.ts';
 import { TodayCard } from './TodayCard.tsx';
 import { InstallCard } from './InstallCard.tsx';
 import { NewGamesCard } from './NewGamesCard.tsx';
@@ -24,9 +29,11 @@ import { NewGamesCard } from './NewGamesCard.tsx';
 const MODES = [
   { to: '/puzzles', title: 'Puzzles', blurb: 'Rated tactics matched to your level. Build a streak.', icon: Icons.puzzle, tint: 'from-ember-500/25' },
   { to: '/train', title: 'Train', blurb: 'Drill a theme, your own game mistakes, openings, endgames or board vision. Unrated.', icon: Icons.target, tint: 'from-ember-300/20' },
+  { to: '/analysis', title: 'Game Review', blurb: 'Analyse your games with Stockfish and find the turning points.', icon: Icons.search, tint: 'from-good-500/20' },
   { to: '/daily', title: 'Daily Puzzle', blurb: 'One hand-picked puzzle a day, same for everyone.', icon: Icons.calendar, tint: 'from-sky-400/25' },
   { to: '/rush', title: 'Puzzle Rush', blurb: 'Solve as many as you can. Three strikes and you are out.', icon: Icons.bolt, tint: 'from-good-500/25' },
   { to: '/battle', title: 'Puzzle Battle', blurb: 'Race a live opponent through the same puzzles.', icon: Icons.swords, tint: 'from-bad-500/25' },
+  { to: '/play', title: 'Play', blurb: 'Bots, the computer, or a friend on this device.', icon: Icons.pawn, tint: 'from-ember-500/20' },
   { to: '/custom', title: 'Custom Puzzles', blurb: 'Set up a position, record the solution, share a link.', icon: Icons.pencil, tint: 'from-violet-400/25' },
   { to: '/stats', title: 'Stats & Achievements', blurb: 'Rating curve, strengths, weaknesses and unlocks.', icon: Icons.chart, tint: 'from-sky-400/15' },
 ];
@@ -58,6 +65,7 @@ export default function HomePage() {
       bestRush: bestRush?.score ?? 0,
       dailyStreak: dailyStreak(daily.filter((d) => d.solved).map((d) => d.date), todayKey),
       dailySolved: !!todayDaily?.solved,
+      dailyAttempted: !!todayDaily,
       solved,
       solvedToday: solvedToday({ attempts: todayAttempts, battles: todayBattles, daily: todayDaily, now }),
     };
@@ -68,45 +76,76 @@ export default function HomePage() {
   const coach = useToday();
   const modes = coach && !coach.plan ? [...MODES, COACH_MODE] : MODES;
   const rating = profile?.puzzleRating.rating;
-  // A new player is offered the tour once, after the page has faded in. Nowhere else starts it by itself.
-  const tourAsked = useRef(false);
+  const [saved, setSaved] = useState<SavedGame[]>();
+  useEffect(() => {
+    let alive = true;
+    void readSavedGames().then((games) => {
+      if (alive) setSaved(games);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const strip = coach ? homeStrip(coach) : undefined;
+  const step = nextStep({
+    saved,
+    reviewsDue: reviews?.due,
+    coach: strip && (strip.kind === 'next' ? strip : null),
+    dailyAttempted: stats?.dailyAttempted,
+  });
+
+  // Whether the first visit still has to ask for a level. Undefined until known.
+  const [askLevel, setAskLevel] = useState<boolean>();
+  const [saving, setSaving] = useState(false);
   const newPlayer = !!stats && !returning;
   useEffect(() => {
-    if (!newPlayer || tourAsked.current) return;
-    tourAsked.current = true;
+    if (!newPlayer) return;
+    let alive = true;
+    void shouldAskStartLevel().then((ask) => {
+      if (alive) setAskLevel(ask);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [newPlayer]);
+  const chooseLevel = async (level: StartLevel) => {
+    setSaving(true);
+    await saveStartLevel(level);
+    navigate('/puzzles');
+  };
+
+  // The tour is offered once someone comes back after their first activity. Nowhere else starts it by itself.
+  const tourAsked = useRef(false);
+  const activity = stats ? stats.attempts + stats.battles + stats.dailies : 0;
+  useEffect(() => {
+    if (!activity || tourAsked.current) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let cancelled = false;
     void getTourState().then((tourState) => {
-      if (cancelled || !shouldOfferTour({ tourState, returning: false })) return;
-      timer = setTimeout(startTour, 400);
+      if (cancelled) return;
+      tourAsked.current = true;
+      if (shouldOfferTour({ tourState, activity })) timer = setTimeout(startTour, 400);
     });
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [newPlayer]);
+  }, [activity]);
   useEffect(() => {
     if (rating !== undefined) prefetchAround(rating);
   }, [rating]);
 
   return (
     <div className="mx-auto max-w-5xl">
-      {returning && stats ? (
+      {!stats ? (
+        <div aria-hidden className="mb-5 min-h-48" />
+      ) : returning ? (
         <>
-          <div className="mb-5 grid gap-3 sm:grid-cols-2 sm:gap-4">
-            <TodayCard solved={stats.solvedToday} goal={settings.dailyGoal} dailySolved={stats.dailySolved} dailyStreak={stats.dailyStreak} />
-            <Panel className="animate-rise">
-              <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.15em] text-ember-400">Battle</h2>
-              <div className="mb-3">
-                <MyCode compact testId="home-my-code" />
-              </div>
-              <CodeCard bare onDone={() => navigate('/battle')} />
-              <Link to="/battle" className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-ink-700 px-4 py-3 font-bold shadow-[0_4px_0_0_var(--color-ink-800)] transition hover:bg-ink-600">
-                Find an opponent
-              </Link>
-            </Panel>
+          <NextStepCard step={step} />
+          <div className="mb-3">
+            <TodayCard solved={stats.solvedToday} goal={settings.dailyGoal} dailySolved={stats.dailySolved} dailyStreak={stats.dailyStreak} hideDailyRow={step?.kind === 'daily'} />
           </div>
-          <div className="mb-6 grid grid-cols-4 gap-2 sm:gap-3">
+          <div className="mb-3 grid grid-cols-4 gap-2 sm:gap-3">
             <MiniStat label="Rating" value={profile ? Math.round(profile.puzzleRating.rating) : '—'} />
             <MiniStat label="Streak" value={profile ? profile.puzzleStreak.current : '—'} />
             <MiniStat label="Daily" value={stats.dailyStreak} />
@@ -122,15 +161,22 @@ export default function HomePage() {
           <br />
           <span className="text-ink-400">Feel the click.</span>
         </h1>
-        <div className="mt-5 flex gap-3 sm:mt-6">
-          <Link to="/puzzles" className="flex min-h-12 items-center justify-center whitespace-nowrap rounded-xl bg-ember-500 px-6 py-3 font-bold max-sm:flex-1 max-sm:px-3 text-ink-950 shadow-[0_4px_0_0_var(--color-ember-600)] transition hover:bg-ember-400">
-            Start solving
-          </Link>
-          <Link to="/rush" className="flex min-h-12 items-center justify-center whitespace-nowrap rounded-xl bg-ink-700 px-6 py-3 font-bold max-sm:flex-1 max-sm:px-3 shadow-[0_4px_0_0_var(--color-ink-800)] transition hover:bg-ink-600">
-            Play Rush
-          </Link>
+        <div className="mt-5 sm:mt-6">
+          {askLevel === false ? (
+            <Link to="/puzzles" className="flex min-h-12 items-center justify-center rounded-xl bg-ember-500 px-6 py-3 font-bold text-ink-950 shadow-[0_4px_0_0_var(--color-ember-600)] transition hover:bg-ember-400 sm:inline-flex">
+              Start solving
+            </Link>
+          ) : (
+            <div className={askLevel ? '' : 'invisible'}>
+              <h2 className="text-lg font-extrabold">Where do you want to start?</h2>
+              <p className="mt-1 text-sm text-ink-300">Pick a level for your first puzzles. Your rating adjusts from there.</p>
+              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                <StartLevelButtons disabled={saving} onChoose={(l) => void chooseLevel(l)} />
+              </div>
+            </div>
+          )}
         </div>
-        <button type="button" onClick={startTour} className="mt-3 rounded-lg py-1 text-sm font-semibold text-ink-300 underline-offset-4 transition hover:text-ink-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400">
+        <button type="button" onClick={startTour} className="mt-3 inline-flex min-h-11 items-center rounded-lg text-sm font-semibold text-ink-400 underline-offset-4 transition hover:text-ink-100 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400">
           Take the tour
         </button>
         <div className="mt-5 grid grid-cols-2 gap-2 sm:mt-8 sm:grid-cols-4 sm:gap-3">
@@ -140,29 +186,6 @@ export default function HomePage() {
           <HeroStat label="Best rush" value={stats?.bestRush ?? '—'} />
         </div>
       </section>
-      )}
-
-      <InstallCard />
-
-      {stats && !returning && (
-        <Panel className="mb-6 animate-rise">
-          <h2 className="mb-3 text-lg font-extrabold">New here? Three quick steps</h2>
-          <ol className="space-y-2">
-            {[
-              ['/puzzles', 'Solve your first rated puzzle'],
-              ['/daily', "Try today's Daily"],
-              ['/train', 'Missed one? It shows up in Train for review'],
-            ].map(([to, text], i) => (
-              <li key={to}>
-                <Link to={to} className="flex items-center gap-3 rounded-xl bg-ink-800/70 px-3 py-2.5 font-semibold transition hover:bg-ink-800">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ember-500/15 font-mono font-bold text-ember-400">{i + 1}</span>
-                  <span className="flex-1">{text}</span>
-                  {Icons.next('h-4 w-4')}
-                </Link>
-              </li>
-            ))}
-          </ol>
-        </Panel>
       )}
 
       {backupReminder && (
@@ -175,22 +198,34 @@ export default function HomePage() {
         </Link>
       )}
 
-      {(reviews?.due ?? 0) > 0 && (
-        <Link
-          to="/train/review"
-          className="mb-6 flex animate-rise items-center justify-between rounded-2xl border border-ember-500/30 bg-ember-500/10 px-5 py-3 font-semibold text-ember-300 transition hover:bg-ember-500/15"
-        >
-          {Icons.layers('h-5 w-5')}
-          <span className="flex-1 px-3">
+      {(reviews?.due ?? 0) > 0 && !(returning && (!step || step.kind === 'review')) && (
+        <Link to="/train/review" className={`${STRIP} transition hover:bg-ember-500/15`}>
+          {Icons.layers('h-5 w-5 shrink-0')}
+          <span className="min-w-0 flex-1">
             {reviews!.due} puzzle{reviews!.due === 1 ? '' : 's'} ready for review
           </span>
-          {Icons.next('h-5 w-5')}
+          {Icons.next('h-5 w-5 shrink-0')}
         </Link>
       )}
 
-      {coach?.plan && <CoachStrip strip={homeStrip(coach)} />}
+      {coach?.plan && strip && !(returning && strip.kind === 'next' && (!step || step.kind === 'coach')) && <CoachStrip strip={strip} />}
 
       {returning && <NewGamesCard />}
+
+      <InstallCard />
+
+      {returning && (
+        <Panel className="mb-6 animate-rise">
+          <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.15em] text-ember-400">Battle</h2>
+          <div className="mb-3">
+            <MyCode compact testId="home-my-code" />
+          </div>
+          <CodeCard bare onDone={() => navigate('/battle')} />
+          <Link to="/battle" className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-ink-700 px-4 py-3 font-bold shadow-[0_4px_0_0_var(--color-ink-800)] transition hover:bg-ink-600">
+            Find an opponent
+          </Link>
+        </Panel>
+      )}
 
       {/* Phones: compact rows (icon beside the text) so every mode fits in about two screens. */}
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
@@ -213,7 +248,7 @@ export default function HomePage() {
   );
 }
 
-const STRIP = 'mb-6 flex min-h-11 animate-rise items-center justify-between gap-3 rounded-2xl border border-ember-500/30 bg-ember-500/10 px-5 py-3 font-semibold text-ember-300';
+const STRIP = 'mb-3 flex min-h-11 animate-rise items-center justify-between gap-3 rounded-2xl border border-ember-500/30 bg-ember-500/10 px-4 py-2 font-semibold text-ember-300';
 
 /** The Coach strip: one line before and after the plan, the next task with an Open button during it. */
 function CoachStrip({ strip }: { strip: StripView }) {
@@ -230,7 +265,7 @@ function CoachStrip({ strip }: { strip: StripView }) {
         <Link
           to={strip.to}
           aria-label={`Open ${strip.title}`}
-          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-ember-500 px-4 font-bold text-ink-950 shadow-[0_4px_0_0_var(--color-ember-600)] transition hover:bg-ember-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-xl bg-ink-700 px-4 font-bold transition hover:bg-ink-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
         >
           Open
         </Link>
@@ -240,7 +275,7 @@ function CoachStrip({ strip }: { strip: StripView }) {
   return (
     <Link to="/coach" className={`${STRIP} transition hover:bg-ember-500/15`}>
       {Icons.bulb('h-5 w-5 shrink-0')}
-      <span className="min-w-0 flex-1 px-3">{strip.text}</span>
+      <span className="min-w-0 flex-1">{strip.text}</span>
       {Icons.next('h-5 w-5 shrink-0')}
     </Link>
   );

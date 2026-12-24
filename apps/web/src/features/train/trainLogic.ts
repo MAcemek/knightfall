@@ -76,3 +76,10 @@ export function reviewOutcomeLine(out: ReviewOutcome, solved: boolean, now: numb
   const wait = formatInterval(Math.max(60_000, out.item.due - now));
   return solved ? `Next review in ${wait}` : `Back in ${wait}`;
 }
+
+export type TrainGroup = 'mistakes' | 'learn' | 'club';
+
+/** Order of the Train page groups. Club leads when there are assignments to do, so the long theme list cannot bury it. */
+export function trainGroups(todo: number): TrainGroup[] {
+  return todo > 0 ? ['club', 'mistakes', 'learn'] : ['mistakes', 'learn', 'club'];
+}

@@ -137,7 +137,7 @@ export function PuzzleList() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by title or theme"
-                className="w-full rounded-xl border border-ink-700 bg-ink-850 py-2.5 pl-9 pr-3 text-sm text-ink-100 outline-none placeholder:text-ink-500 focus:border-ember-500"
+                className="w-full rounded-xl border border-ink-700 bg-ink-850 py-2.5 pl-9 pr-3 text-sm text-ink-100 outline-none placeholder:text-ink-400 focus:border-ember-500"
               />
             </div>
             <div className="flex gap-1 rounded-xl bg-ink-850 p-1">
@@ -214,7 +214,7 @@ export function PuzzleList() {
               {report.errors.slice(0, 50).map((e, i) => (
                 <li key={i}>{e}</li>
               ))}
-              {report.errors.length > 50 && <li className="text-ink-500">…and {report.errors.length - 50} more</li>}
+              {report.errors.length > 50 && <li className="text-ink-400">…and {report.errors.length - 50} more</li>}
             </ul>
           </>
         )}

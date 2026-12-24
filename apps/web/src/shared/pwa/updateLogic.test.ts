@@ -26,14 +26,14 @@ function memoryStorage(): KeyValueStorage & { data: Record<string, string> } {
 
 describe('canReloadNow', () => {
   it('allows calm pages', () => {
-    for (const p of ['/', '/stats', '/settings', '/train', '/train/woodpecker', '/train/endgames', '/train/openings', '/train/vision', '/custom', '/analysis', '/analysis/insights', '/coach', '/coach/week', '/coach/library/more']) {
+    for (const p of ['/', '/play', '/stats', '/settings', '/train', '/train/woodpecker', '/train/endgames', '/train/openings', '/train/vision', '/custom', '/analysis', '/analysis/insights', '/coach', '/coach/week', '/coach/library/more']) {
       expect(canReloadNow(p), p).toBe(true);
     }
   });
 
   it('treats sessions, battles and drills as busy', () => {
     for (const p of [
-      '/play',
+      '/play/bot',
       '/battle',
       '/rush',
       '/daily',
@@ -62,8 +62,8 @@ describe('canReloadNow', () => {
     expect(canReloadNow('/settings#top')).toBe(true);
     expect(canReloadNow('/Train/')).toBe(true);
     expect(canReloadNow('/?x=1')).toBe(true);
-    expect(canReloadNow('/play/')).toBe(false);
-    expect(canReloadNow('/play?x=1')).toBe(false);
+    expect(canReloadNow('/play/bot/')).toBe(false);
+    expect(canReloadNow('/play/bot?x=1')).toBe(false);
     expect(canReloadNow('/coach/daily/?x=1')).toBe(false);
     expect(canReloadNow('/coachx')).toBe(false);
   });

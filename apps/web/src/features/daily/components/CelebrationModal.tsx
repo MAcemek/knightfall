@@ -59,7 +59,7 @@ export function CelebrationModal({ open, onClose, streakBefore, streak, best, mo
           Close
         </Button>
       </div>
-      <p className="mt-3 text-xs text-ink-500">Come back after 00:00 UTC for the next one.</p>
+      <p className="mt-3 text-xs text-ink-400">Come back after 00:00 UTC for the next one.</p>
     </Modal>
   );
 }

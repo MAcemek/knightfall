@@ -86,7 +86,7 @@ export function DailyCard({ runner, date, today, record, practice, finished, chi
         </div>
       )}
       {revealed && finished && puzzle?.gameUrl && (
-        <a href={puzzle.gameUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-ink-500 transition hover:text-ink-300">
+        <a href={puzzle.gameUrl} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-ink-400 transition hover:text-ink-300">
           Puzzle via the Lichess database (CC0) · View on Lichess ↗
         </a>
       )}

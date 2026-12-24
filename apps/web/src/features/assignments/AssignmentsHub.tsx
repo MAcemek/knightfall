@@ -20,7 +20,7 @@ export function AssignmentsHub() {
       <PageHeader
         title="Club assignments"
         subtitle="Set puzzles for your club and see how everyone did"
-        icon={Icons.trophy('h-6 w-6')}
+        icon={Icons.clipboard('h-6 w-6')}
         right={
           <Link to="/train" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100">
             Back to Train
@@ -36,7 +36,7 @@ export function AssignmentsHub() {
       <PasteLink />
 
       {rows && !rows.length && (
-        <EmptyState icon={Icons.trophy('h-6 w-6')} title="No assignments yet">
+        <EmptyState icon={Icons.clipboard('h-6 w-6')} title="No assignments yet">
           Build a set of puzzles and share the link with your club. Members solve it and send a result link back to you.
         </EmptyState>
       )}

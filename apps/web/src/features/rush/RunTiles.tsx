@@ -55,7 +55,7 @@ export function RunTiles({ attempts, current }: { attempts: RushAttempt[]; curre
         {[...attempts].reverse().map((a) => (
           <AttemptTile key={a.index} attempt={a} />
         ))}
-        {!attempts.length && !current && <div className="col-span-full py-4 text-center text-sm text-ink-500">Solved puzzles stack up here.</div>}
+        {!attempts.length && !current && <div className="col-span-full py-4 text-center text-sm text-ink-400">Solved puzzles stack up here.</div>}
       </div>
     </div>
   );

@@ -76,7 +76,7 @@ export function PuzzleCard({ puzzle: p, highlight, onPlay, onEdit, onShare, onDe
           {shownThemes.map((t) => (
             <ThemeTag key={t} theme={t} />
           ))}
-          {p.themes.length > shownThemes.length && <span className="text-ink-500">+{p.themes.length - shownThemes.length}</span>}
+          {p.themes.length > shownThemes.length && <span className="text-ink-400">+{p.themes.length - shownThemes.length}</span>}
         </div>
 
         <div className="flex items-center gap-3 text-xs text-ink-400">

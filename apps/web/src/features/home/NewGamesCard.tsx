@@ -112,7 +112,7 @@ export function NewGamesCard() {
   };
 
   return (
-    <section className="mb-6 animate-rise rounded-2xl border border-ink-700/60 bg-ink-850 p-3 sm:p-4" aria-label="New games to review" data-testid="new-games-card">
+    <section className="mb-3 animate-rise rounded-2xl border border-ink-700/60 bg-ink-850 p-3 sm:p-4" aria-label="New games to review" data-testid="new-games-card">
       <div className="mb-2 flex min-h-9 items-center gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-bold uppercase tracking-[0.15em] text-ember-400">New games to review</h2>

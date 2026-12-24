@@ -279,6 +279,10 @@ export const Icons = {
   search: (c?: string) => <I className={c} d={<><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.8-3.8" /><path d="M8.5 12.5l2-2.5 1.5 1.5 2-2.5" /></>} />,
   chevLeft: (c?: string) => <I className={c} d={<path d="M15 5l-7 7 7 7" />} />,
   chevRight: (c?: string) => <I className={c} d={<path d="M9 5l7 7-7 7" />} />,
+  book: (c?: string) => <I className={c} d={<><path d="M12 6c-2-1.6-5-2.2-9-2v14c4-.2 7 .4 9 2 2-1.6 5-2.2 9-2V4c-4-.2-7 .4-9 2z" /><path d="M12 6v14" /></>} />,
+  clipboard: (c?: string) => <I className={c} d={<><path d="M8 5H5v16h14V5h-3" /><rect x="8" y="3" width="8" height="4" rx="1" /><path d="M9 12h6M9 16h4" /></>} />,
+  pawn: (c?: string) => <I className={c} d={<><circle cx="12" cy="7" r="3.5" /><path d="M9.5 10.5h5M10.5 11c0 3-1 5-3 7h9c-2-2-3-4-3-7" /><path d="M6 21h12" /></>} />,
+  users: (c?: string) => <I className={c} d={<><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6" /><path d="M16 5a3.5 3.5 0 010 6.5M18 14.5c2 .8 3 2.8 3 5.5" /></>} />,
   lock: (c?: string) => <I className={c} d={<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 018 0v4" /></>} />,
 };
 

@@ -215,7 +215,7 @@ export function SelfReviewGate({ game, parsed, side, onDone }: { game: StoredGam
           onChange={(e) => setLesson(e.target.value)}
           className="h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 font-semibold text-ink-100 outline-none focus:border-ember-400"
         />
-        <p className="text-right font-mono text-xs text-ink-500" aria-hidden>
+        <p className="text-right font-mono text-xs text-ink-400" aria-hidden>
           {cleanLesson(lesson).length}/{MAX_LESSON}
         </p>
       </div>

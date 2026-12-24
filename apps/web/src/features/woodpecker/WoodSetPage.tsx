@@ -153,7 +153,7 @@ export function WoodSetPage() {
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-ink-500">Days are shown as taken / target. Only your first try of each puzzle counts.</p>
+        <p className="mt-2 text-xs text-ink-400">Days are shown as taken / target. Only your first try of each puzzle counts.</p>
       </Panel>
 
       <Panel className="animate-rise space-y-3">

@@ -80,9 +80,9 @@ export function DetailsStep(p: DetailsStepProps) {
               maxLength={TITLE_MAX}
               onChange={(e) => p.setTitle(e.target.value)}
               placeholder="e.g. The quiet rook lift"
-              className="w-full rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-semibold text-ink-100 outline-none transition placeholder:font-normal placeholder:text-ink-500 focus:border-ember-500"
+              className="w-full rounded-xl border border-ink-700 bg-ink-900 px-3 py-2.5 font-semibold text-ink-100 outline-none transition placeholder:font-normal placeholder:text-ink-400 focus:border-ember-500"
             />
-            <div className="mt-1 text-right text-[11px] text-ink-500">
+            <div className="mt-1 text-right text-[11px] text-ink-400">
               {p.title.length}/{TITLE_MAX}
             </div>
           </div>
@@ -90,7 +90,7 @@ export function DetailsStep(p: DetailsStepProps) {
           <div>
             <div className="flex items-baseline justify-between">
               <Label>Themes</Label>
-              <span className="text-[11px] text-ink-500">
+              <span className="text-[11px] text-ink-400">
                 {p.themes.length}/{THEME_MAX}
               </span>
             </div>
@@ -127,7 +127,7 @@ export function DetailsStep(p: DetailsStepProps) {
                 maxLength={24}
                 placeholder="Add your own theme"
                 disabled={full}
-                className="min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100 outline-none placeholder:text-ink-500 focus:border-ember-500"
+                className="min-w-0 flex-1 rounded-xl border border-ink-700 bg-ink-900 px-3 py-2 text-sm text-ink-100 outline-none placeholder:text-ink-400 focus:border-ember-500"
               />
               <Button size="sm" type="submit" disabled={!cleanTheme(custom) || full}>
                 Add
@@ -156,7 +156,7 @@ export function DetailsStep(p: DetailsStepProps) {
               />
               <TickerNumber value={p.rating} duration={0.25} className="inline-block w-14 text-right font-mono text-2xl font-black text-ink-100" />
             </div>
-            <div className="mt-1 flex justify-between text-[11px] text-ink-500">
+            <div className="mt-1 flex justify-between text-[11px] text-ink-400">
               <span>{RATING_MIN}</span>
               <span>{RATING_MAX}</span>
             </div>

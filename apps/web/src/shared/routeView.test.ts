@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { navIndex, phoneTabIndex, viewKey } from './routeView.ts';
+import { navIndex, phoneTabIndex, viewKey, isPlayPath } from './routeView.ts';
 
 describe('viewKey', () => {
   it('gives each section its own view', () => {
@@ -64,8 +64,20 @@ describe('phoneTabIndex', () => {
     }
   });
 
-  it('has no tab for Play or shared prefixes', () => {
-    expect(phoneTabIndex('/play')).toBe(-1);
+  it('puts Play and the offline pages under More', () => {
+    for (const p of ['/play', '/play/bot', '/legacy', '/legacy/computer', '/legacy/otb']) expect(phoneTabIndex(p)).toBe(4);
+  });
+
+  it('knows which pages belong to Play', () => {
+    for (const p of ['/play', '/play/bot', '/legacy', '/legacy/otb']) expect(isPlayPath(p)).toBe(true);
+    for (const p of ['/', '/puzzles', '/playx', '/legacyx', '/train/games/play']) expect(isPlayPath(p)).toBe(false);
+  });
+
+  it('replays the entrance between the Play hub and the bot page', () => {
+    expect(viewKey('/play/bot')).not.toBe(viewKey('/play'));
+  });
+
+  it('has no tab for shared prefixes', () => {
     expect(phoneTabIndex('/coachx')).toBe(-1);
     expect(phoneTabIndex('/settingsx')).toBe(-1);
     expect(phoneTabIndex('/dailyx')).toBe(-1);

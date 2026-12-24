@@ -27,7 +27,7 @@ function GoalRing({ progress, label }: { progress: number; label: string }) {
 
 const BTN = 'flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-xl px-3 py-3 font-bold transition';
 
-export function TodayCard({ solved, goal, dailySolved, dailyStreak }: { solved: number; goal: number; dailySolved: boolean; dailyStreak: number }) {
+export function TodayCard({ solved, goal, dailySolved, dailyStreak, hideDailyRow }: { solved: number; goal: number; dailySolved: boolean; dailyStreak: number; hideDailyRow: boolean }) {
   const progress = goalProgress(solved, goal);
   const reached = progress !== null && progress >= 1;
   const text = reached ? 'Goal reached' : `${Math.min(solved, goal)} / ${goal} puzzles today`;
@@ -47,7 +47,7 @@ export function TodayCard({ solved, goal, dailySolved, dailyStreak }: { solved: 
         <div className="flex min-h-11 items-center gap-2 font-semibold text-good-400">
           {Icons.check('h-5 w-5')} Daily solved
         </div>
-      ) : (
+      ) : hideDailyRow ? null : (
         <Link to="/daily" className="flex min-h-11 items-center justify-between gap-2 rounded-xl bg-ink-800/70 px-3 font-semibold transition hover:bg-ink-800">
           <span>Today&rsquo;s Daily: not solved yet</span>
           {Icons.next('h-4 w-4 shrink-0')}
@@ -57,7 +57,7 @@ export function TodayCard({ solved, goal, dailySolved, dailyStreak }: { solved: 
         <p className="mt-2 text-sm text-ink-300">Solve today&rsquo;s Daily to keep your {dailyStreak}-day streak</p>
       )}
       <div className="mt-4 flex gap-3">
-        <Link to="/puzzles" className={`${BTN} bg-ember-500 text-ink-950 shadow-[0_4px_0_0_var(--color-ember-600)] hover:bg-ember-400`}>
+        <Link to="/puzzles" className={`${BTN} bg-ink-700 shadow-[0_4px_0_0_var(--color-ink-800)] hover:bg-ink-600`}>
           Keep solving
         </Link>
         <Link to="/rush" className={`${BTN} bg-ink-700 shadow-[0_4px_0_0_var(--color-ink-800)] hover:bg-ink-600`}>

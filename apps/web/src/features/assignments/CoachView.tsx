@@ -26,10 +26,10 @@ export function CoachView() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <PageHeader title="Coach view" subtitle="Every member across all your assignments" icon={Icons.trophy('h-6 w-6')} right={back} />
+      <PageHeader title="Coach view" subtitle="Every member across all your assignments" icon={Icons.clipboard('h-6 w-6')} right={back} />
 
       {!members.length ? (
-        <EmptyState icon={Icons.trophy('h-6 w-6')} title="No results yet">
+        <EmptyState icon={Icons.clipboard('h-6 w-6')} title="No results yet">
           Members send their results back with the result link they get after solving an assignment. Open each result link on this device and they will show up here.
         </EmptyState>
       ) : (
@@ -73,7 +73,7 @@ export function CoachView() {
                       </th>
                       {m.cells.map((c, i) => (
                         <td key={columns[i].id} className="whitespace-nowrap border-b border-ink-700/60 px-3 py-2 font-mono">
-                          {c ? cellText(c) : <span className="text-ink-500" aria-label="not sent">—</span>}
+                          {c ? cellText(c) : <span className="text-ink-400" aria-label="not sent">—</span>}
                         </td>
                       ))}
                       <td className="whitespace-nowrap border-b border-ink-700/60 px-3 py-2 font-mono text-ink-300">

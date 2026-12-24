@@ -119,7 +119,7 @@ export function ReviewModal({ attempts, index, onIndex, onClose }: {
             {Icons.next('h-4 w-4')}
           </Button>
         </div>
-        <div className="mt-2 hidden text-center text-[11px] text-ink-500 sm:block">
+        <div className="mt-2 hidden text-center text-[11px] text-ink-400 sm:block">
           ← → browse · H hint · R retry · S solution · Esc close
         </div>
       </div>

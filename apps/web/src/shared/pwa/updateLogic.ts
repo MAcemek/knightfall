@@ -12,6 +12,7 @@ export const RELOAD_GUARD_KEY = 'kf-update-reloaded';
 
 const CALM_EXACT = new Set([
   '/',
+  '/play',
   '/stats',
   '/settings',
   '/train',

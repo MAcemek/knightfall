@@ -50,7 +50,7 @@ export function OpenAssignment() {
     return (
       <div className="mx-auto max-w-2xl">
         <EmptyState
-          icon={Icons.trophy('h-6 w-6')}
+          icon={Icons.clipboard('h-6 w-6')}
           title="This is your assignment"
           action={
             <Link to={`/train/assignments/${state.a.id}`} className="font-bold text-ember-400">
@@ -68,7 +68,7 @@ export function OpenAssignment() {
   const done = a.progress?.filter((p) => p).length ?? 0;
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={a.title} subtitle={a.by ? `Club assignment from ${a.by}` : 'Club assignment'} icon={Icons.trophy('h-6 w-6')} />
+      <PageHeader title={a.title} subtitle={a.by ? `Club assignment from ${a.by}` : 'Club assignment'} icon={Icons.clipboard('h-6 w-6')} />
       <Panel className="animate-rise space-y-4">
         <p className="text-ink-300">
           {a.puzzles.length} puzzles rated {Math.min(...ratings)} to {Math.max(...ratings)} · does not change your rating
@@ -77,7 +77,7 @@ export function OpenAssignment() {
         <Button variant="primary" size="lg" className="w-full" onClick={() => navigate(`/train/assignments/${a.id}/play`)}>
           {done ? 'Continue' : 'Start'}
         </Button>
-        <p className="text-sm text-ink-500">When you finish, tap Send result and pass the link back to {a.by || 'the person who made it'}.</p>
+        <p className="text-sm text-ink-400">When you finish, tap Send result and pass the link back to {a.by || 'the person who made it'}.</p>
       </Panel>
     </div>
   );

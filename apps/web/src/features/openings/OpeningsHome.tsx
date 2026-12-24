@@ -119,7 +119,7 @@ export function OpeningsHome() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search openings or ECO (C50)"
               aria-label="Search openings"
-              className="mb-3 h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 text-base text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
+              className="mb-3 h-11 w-full rounded-xl border border-ink-700 bg-ink-900 px-3 text-base text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
             />
             {results.length === 0 ? (
               <p className="py-4 text-center text-sm text-ink-400">No opening matches.</p>

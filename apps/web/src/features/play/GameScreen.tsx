@@ -246,13 +246,13 @@ export function GameScreen({ api }: { api: BotGameApi }) {
               <p className="text-sm text-ink-400">
                 Level {levelLabel(game.elo)}, {Math.round(game.base / 60000)} + {Math.round(game.inc / 1000)}
               </p>
-              {!blunderCheck && <p className="mt-0.5 text-xs text-ink-500">Blunder check off: moves are played at once.</p>}
+              {!blunderCheck && <p className="mt-0.5 text-xs text-ink-400">Blunder check off: moves are played at once.</p>}
             </div>
             <p role="status" aria-live="polite" className="text-sm font-semibold text-ink-200">
               {turnText}
             </p>
             <MoveList moves={game.moves} />
-            <p className="text-xs text-ink-500">Leave the page and the game is paused. Come back to continue it.</p>
+            <p className="text-xs text-ink-400">Leave the page and the game is paused. Come back to continue it.</p>
           </Panel>
         }
       />

@@ -254,7 +254,7 @@ export function AiScreen({ api }: { api: AiGameApi }) {
               </p>
             </div>
             <MoveList moves={game.moves} />
-            {game.status !== 'over' && <p className="text-xs text-ink-500">Leave the page and the game is kept. Come back to continue it.</p>}
+            {game.status !== 'over' && <p className="text-xs text-ink-400">Leave the page and the game is kept. Come back to continue it.</p>}
           </Panel>
         }
       />

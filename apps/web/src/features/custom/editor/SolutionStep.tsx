@@ -179,7 +179,7 @@ export function SolutionStep(props: SolutionStepProps) {
             </div>
             <div className="max-h-48 min-h-[3.25rem] overflow-y-auto rounded-xl bg-ink-900 p-2.5">
               {moves.length === 0 ? (
-                <p className="py-1.5 text-center text-sm text-ink-500">Make moves on the board to record the line.</p>
+                <p className="py-1.5 text-center text-sm text-ink-400">Make moves on the board to record the line.</p>
               ) : (
                 <ol className="flex flex-wrap gap-1.5">
                   {state.san.map((san, i) => {
@@ -194,7 +194,7 @@ export function SolutionStep(props: SolutionStepProps) {
                           solverMove ? 'bg-ember-500/15 text-ember-300 ring-1 ring-ember-500/40' : 'bg-ink-800 text-ink-300'
                         }`}
                       >
-                        {(white || i === 0) && <span className="text-ink-500">{white ? `${moveNo}.` : `${moveNo}…`}</span>}
+                        {(white || i === 0) && <span className="text-ink-400">{white ? `${moveNo}.` : `${moveNo}…`}</span>}
                         {san}
                       </li>
                     );

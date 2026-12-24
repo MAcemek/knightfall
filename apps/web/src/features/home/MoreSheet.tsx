@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { Icons } from '../../shared/ui.tsx';
 
 const ROWS = [
+  { to: '/play', title: 'Play', blurb: 'Bot games, the computer, over the board', icon: Icons.pawn },
   { to: '/train', title: 'Train', blurb: 'Themes, My mistakes, openings, endgames', icon: Icons.target },
   { to: '/daily', title: 'Daily', blurb: "One hand-picked puzzle a day", icon: Icons.calendar },
   { to: '/rush', title: 'Rush', blurb: 'Beat the clock, three strikes', icon: Icons.bolt },

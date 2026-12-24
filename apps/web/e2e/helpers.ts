@@ -380,7 +380,7 @@ export async function joinClubByLink(p: Player, code: string): Promise<void> {
   await p.page.getByRole('button', { name: 'Play', exact: true }).click();
 }
 
-/** Save one past friend battle, so Home shows a returning player's cards (Battle card with the code box included). */
+/** Save one past friend battle, so Home shows a returning player's cards (Battle card with the code box included). The tour is marked skipped, or Home would offer it. */
 export async function makeReturning(page: Page): Promise<void> {
   await page.evaluate(
     () =>
@@ -388,7 +388,7 @@ export async function makeReturning(page: Page): Promise<void> {
         const open = indexedDB.open('knightfall');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
-          const tx = open.result.transaction('battles', 'readwrite');
+          const tx = open.result.transaction(['battles', 'kv'], 'readwrite');
           tx.objectStore('battles').add({
             at: Date.now() - 86_400_000,
             result: 'win',
@@ -401,6 +401,7 @@ export async function makeReturning(page: Page): Promise<void> {
             ratingAfter: 1200,
             friendly: true,
           });
+          tx.objectStore('kv').put({ key: 'tourState', value: { status: 'skipped', at: Date.now() } });
           tx.oncomplete = () => {
             open.result.close();
             resolve();

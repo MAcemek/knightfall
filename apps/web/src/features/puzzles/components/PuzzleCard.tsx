@@ -49,7 +49,7 @@ export function PuzzleCard({ runner, mode, result, children, dock = false }: { r
                 </span>
               ))
             ) : (
-              <span className="text-sm text-ink-500">—</span>
+              <span className="text-sm text-ink-400">—</span>
             )
           ) : (
             <span className="self-center text-sm text-ink-400">Shown when you finish</span>
@@ -59,7 +59,7 @@ export function PuzzleCard({ runner, mode, result, children, dock = false }: { r
 
       <div className="mt-3 min-h-4 text-xs">
         {revealed && puzzle?.gameUrl && isFinished(runner.status) && (
-          <a href={puzzle.gameUrl} target="_blank" rel="noreferrer" className="inline-flex animate-fade-in items-center gap-1 text-ink-500 transition hover:text-ink-300">
+          <a href={puzzle.gameUrl} target="_blank" rel="noreferrer" className="inline-flex animate-fade-in items-center gap-1 text-ink-400 transition hover:text-ink-300">
             Puzzle via the Lichess database (CC0) · View on Lichess ↗
           </a>
         )}

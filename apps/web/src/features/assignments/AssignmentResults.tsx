@@ -73,7 +73,7 @@ export function AssignmentResults() {
       <PageHeader
         title={a.title}
         subtitle={`by you · ${a.puzzles.length} puzzles · created ${date(a.createdAt)}`}
-        icon={Icons.trophy('h-6 w-6')}
+        icon={Icons.clipboard('h-6 w-6')}
         right={
           <Link to="/train/assignments" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition-colors hover:text-ink-100">
             All assignments

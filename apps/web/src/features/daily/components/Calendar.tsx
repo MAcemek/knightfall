@@ -79,7 +79,7 @@ export function Calendar({ month, today, selected, records, firstPlayed, onMonth
 
       <div className="grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((w, i) => (
-          <div key={i} className="pb-1 text-[11px] font-semibold text-ink-500">
+          <div key={i} className="pb-1 text-[11px] font-semibold text-ink-400">
             {w}
           </div>
         ))}

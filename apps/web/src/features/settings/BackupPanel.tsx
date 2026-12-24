@@ -21,7 +21,7 @@ interface Pending {
 }
 
 const CODE_INPUT_CLASS =
-  'h-11 w-full max-w-xs rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-ember-400';
+  'h-11 w-full max-w-xs rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-ember-400';
 
 function formatDate(iso: string): string {
   const d = new Date(iso);

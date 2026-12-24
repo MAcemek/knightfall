@@ -145,7 +145,7 @@ export function GameOver({ cfg, core, endReason, save, onPlayAgain, onChangeMode
               Change mode
             </Button>
           </div>
-          <div className="mt-3 hidden text-xs text-ink-500 sm:block">Enter to play again · Esc to change mode</div>
+          <div className="mt-3 hidden text-xs text-ink-400 sm:block">Enter to play again · Esc to change mode</div>
         </div>
       </Panel>
 

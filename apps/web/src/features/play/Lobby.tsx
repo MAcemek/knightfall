@@ -41,7 +41,7 @@ function PastGames() {
         Your bot games
       </h2>
       {!list.length ? (
-        <EmptyState icon={Icons.swords('h-6 w-6')} title="No games yet">
+        <EmptyState icon={Icons.pawn('h-6 w-6')} title="No games yet">
           A finished game shows up here so you can review it.
         </EmptyState>
       ) : (
@@ -107,10 +107,10 @@ export function Lobby({ api }: { api: BotGameApi }) {
       <PageHeader
         title="Play the bot"
         subtitle="Slow training games against the engine"
-        icon={Icons.swords('h-6 w-6')}
+        icon={Icons.pawn('h-6 w-6')}
         right={
-          <Link to="/train" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
-            ← Train
+          <Link to="/play" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
+            ← Play
           </Link>
         }
       />
@@ -183,7 +183,7 @@ export function Lobby({ api }: { api: BotGameApi }) {
               className="h-11 w-24 rounded-xl border border-ink-700 bg-ink-900 px-3 text-center font-mono font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
             />
           </div>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-ink-400">
             From {BOT_MIN} to {BOT_MAX}. Engine levels do not match chess.com ratings exactly, so treat the number as a rough guide.
           </p>
         </div>

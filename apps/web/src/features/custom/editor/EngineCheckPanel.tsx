@@ -88,7 +88,7 @@ export function EngineCheckPanel({ fen, moves, opponentFirst }: { fen: string; m
     <div className="space-y-2.5 rounded-xl bg-ink-900 p-3">
       <div className="flex items-center justify-between gap-2">
         <Label>Check with engine</Label>
-        <span className="text-[11px] text-ink-500">Optional</span>
+        <span className="text-[11px] text-ink-400">Optional</span>
       </div>
 
       {results.length > 0 && (
@@ -142,7 +142,7 @@ export function EngineCheckPanel({ fen, moves, opponentFirst }: { fen: string; m
             {phase === 'idle' ? 'Check with engine' : 'Re-check'}
           </Button>
         )}
-        <span className="text-[11px] text-ink-500">Uses Stockfish in your browser.</span>
+        <span className="text-[11px] text-ink-400">Uses Stockfish in your browser.</span>
       </div>
     </div>
   );

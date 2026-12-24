@@ -4,12 +4,13 @@ import { shouldOfferStartLevel, startRating, START_LEVELS } from './startLevel.t
 
 describe('shouldOfferStartLevel', () => {
   it('offers the choice to a brand-new player', () => {
-    expect(shouldOfferStartLevel(0, DEFAULT_GLICKO)).toBe(true);
+    expect(shouldOfferStartLevel(0, null)).toBe(true);
   });
   it('does not offer it once a rated puzzle was played', () => {
-    expect(shouldOfferStartLevel(1, DEFAULT_GLICKO)).toBe(false);
+    expect(shouldOfferStartLevel(1, null)).toBe(false);
   });
-  it('does not offer it when the rating has moved or was chosen', () => {
+  it('does not offer it when a rating was saved, even the default one', () => {
+    expect(shouldOfferStartLevel(0, DEFAULT_GLICKO)).toBe(false);
     expect(shouldOfferStartLevel(0, { ...DEFAULT_GLICKO, rating: 1500 })).toBe(false);
     expect(shouldOfferStartLevel(0, { ...DEFAULT_GLICKO, rd: 200 })).toBe(false);
   });

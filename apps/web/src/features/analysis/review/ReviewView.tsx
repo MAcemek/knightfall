@@ -252,7 +252,7 @@ function VariationBody({ v }: { v: NonNullable<Parameters<typeof PhoneCoach>[0][
             aria-current={v.cursor === i + 1 ? 'true' : undefined}
             className={`h-7 shrink-0 rounded px-1.5 font-bold ${v.cursor === i + 1 ? 'bg-violet-400/30 text-ink-900' : 'text-ink-800 hover:bg-ink-100'}`}
           >
-            {t.prefix && <span className="mr-0.5 font-medium text-ink-500">{t.prefix}</span>}
+            {t.prefix && <span className="mr-0.5 font-medium text-ink-400">{t.prefix}</span>}
             {t.san}
           </button>
         ))}

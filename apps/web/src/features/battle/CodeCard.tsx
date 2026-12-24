@@ -11,7 +11,7 @@ import { useFriendPrefs } from './useFriendPrefs.ts';
 import { useNow } from './util.ts';
 
 const INPUT_CLASS =
-  'h-11 w-full rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-500 focus-visible:outline-2 focus-visible:outline-ember-400';
+  'h-11 w-full rounded-xl border border-ink-600 bg-ink-800 px-3 font-mono text-lg font-bold uppercase tracking-widest text-ink-100 placeholder:text-ink-400 focus-visible:outline-2 focus-visible:outline-ember-400';
 
 /**
  * "Have a code?": one box and one Play button for a room code or a friend's code. The two look the same, so Play

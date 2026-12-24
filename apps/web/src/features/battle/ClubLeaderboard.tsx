@@ -29,7 +29,7 @@ export function ClubLeaderboard() {
         <div className="mt-3 rounded-xl border border-dashed border-ink-700 px-4 py-5 text-center text-sm text-ink-400">Play a club race to start this week&apos;s table.</div>
       ) : (
         <div className="mt-2 text-sm">
-          <div className={`grid items-center gap-x-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-500 ${COLS}`}>
+          <div className={`grid items-center gap-x-2 px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-400 ${COLS}`}>
             <span>#</span>
             <span>Player</span>
             <span className="text-right" title="Races won">W</span>

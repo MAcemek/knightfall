@@ -8,7 +8,7 @@ describe('tourSteps', () => {
     expect(tourSteps('phone').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'analysis', 'battle', 'more', 'done']);
   });
   it('desktop order', () => {
-    expect(tourSteps('desktop').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'train', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings', 'done']);
+    expect(tourSteps('desktop').map((s) => s.id)).toEqual(['welcome', 'home', 'puzzles', 'train', 'play', 'battle', 'daily', 'rush', 'analysis', 'coach', 'settings', 'done']);
   });
   it.each(['phone', 'desktop'] as const)('%s steps are complete', (layout) => {
     const steps = tourSteps(layout);
@@ -25,11 +25,15 @@ describe('tourSteps', () => {
 });
 
 describe('shouldOfferTour', () => {
-  it('offers only to a new player with no saved state', () => {
-    expect(shouldOfferTour({ tourState: null, returning: false })).toBe(true);
-    expect(shouldOfferTour({ tourState: null, returning: true })).toBe(false);
-    expect(shouldOfferTour({ tourState: { status: 'skipped', at: 1 }, returning: false })).toBe(false);
-    expect(shouldOfferTour({ tourState: { status: 'done', at: 1 }, returning: false })).toBe(false);
+  it('offers after the first activity, not on the first visit', () => {
+    expect(shouldOfferTour({ tourState: null, activity: 0 })).toBe(false);
+    expect(shouldOfferTour({ tourState: null, activity: 1 })).toBe(true);
+    expect(shouldOfferTour({ tourState: null, activity: 10 })).toBe(true);
+    expect(shouldOfferTour({ tourState: null, activity: 11 })).toBe(false);
+  });
+  it('never again once finished or skipped', () => {
+    expect(shouldOfferTour({ tourState: { status: 'skipped', at: 1 }, activity: 1 })).toBe(false);
+    expect(shouldOfferTour({ tourState: { status: 'done', at: 1 }, activity: 1 })).toBe(false);
   });
 });
 
@@ -88,7 +92,7 @@ describe('placeCard', () => {
 describe('tour wording', () => {
   const body = (layout: 'phone' | 'desktop', id: string) => tourSteps(layout).find((s) => s.id === id)?.body ?? '';
   it('More lists what is in the More sheet', () => {
-    for (const name of ['Train', 'Daily', 'Rush', 'Custom', 'Coach', 'Stats', 'Settings']) expect(body('phone', 'more')).toContain(name);
+    for (const name of ['Play', 'Train', 'Daily', 'Rush', 'Custom', 'Coach', 'Stats', 'Settings']) expect(body('phone', 'more')).toContain(name);
     expect(body('phone', 'more')).not.toContain('Game Review');
   });
   it('Review mentions importing a game and Key moments', () => {

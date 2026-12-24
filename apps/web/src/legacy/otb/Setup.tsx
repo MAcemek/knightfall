@@ -105,7 +105,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
       <PageHeader
         title="Over the board"
         subtitle="Two players, one device"
-        icon={Icons.swords('h-6 w-6')}
+        icon={Icons.users('h-6 w-6')}
         right={
           <Link to="/legacy" className="inline-flex min-h-11 items-center text-sm font-semibold text-ink-400 transition hover:text-ink-100">
             ← Play offline
@@ -142,7 +142,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
           <div className="mt-2">
             <VariantPicker value={variant} onChange={(v) => setPrefs((p) => ({ ...p, variant: v }))} />
           </div>
-          {variant === 'chess960' && <p className="mt-1 text-xs text-ink-500">A new random start position each game.</p>}
+          {variant === 'chess960' && <p className="mt-1 text-xs text-ink-400">A new random start position each game.</p>}
         </div>
 
         <div>
@@ -248,7 +248,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
             </div>
           )}
 
-          <p id={hintId} className={`mt-2 text-xs ${error ? 'font-semibold text-bad-400' : 'text-ink-500'}`} role={error ? 'alert' : undefined}>
+          <p id={hintId} className={`mt-2 text-xs ${error ? 'font-semibold text-bad-400' : 'text-ink-400'}`} role={error ? 'alert' : undefined}>
             {error ??
               (spec
                 ? `${describeClock(spec)} (${clockSpeedName(spec)}). ${hint ?? ''} White's clock starts after White's first move.`
@@ -261,7 +261,7 @@ export function Setup({ api }: { api: OtbGameApi }) {
           <div className="mt-2">
             <Choice label="Board" cols="grid-cols-3" options={BOARDS} value={board} onChange={(b) => setPrefs((p) => ({ ...p, board: b }))} />
           </div>
-          <p className="mt-1 text-xs text-ink-500">
+          <p className="mt-1 text-xs text-ink-400">
             {boardInfo.id === 'turns'
               ? 'The board turns to the player to move. Pass the phone after each move.'
               : boardInfo.id === 'still'

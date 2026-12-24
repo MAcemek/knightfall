@@ -105,7 +105,7 @@ const KINDS: readonly { id: KindId; label: string; to: string }[] = [
   { id: 'focus', label: 'Focus theme', to: '/train' },
   { id: 'study', label: 'Study', to: '/coach/library' },
   { id: 'daily', label: 'Daily games', to: '/coach/daily' },
-  { id: 'rapid', label: 'Rapid games', to: '/play' },
+  { id: 'rapid', label: 'Rapid games', to: '/play/bot' },
   { id: 'review', label: 'Game reviews', to: '/analysis' },
   { id: 'missed', label: 'Missed tactics', to: '/train/woodpecker' },
 ];
@@ -295,7 +295,7 @@ export function nextFocus(i: { daysActive: number; kinds: readonly KindCount[]; 
     out.push({ text: `You made ${one(games.blundersPerGame)} blunders per rapid game. Run the check on every move in your next games.`, to: '/coach/daily', label: 'Open daily helper' });
   }
   if (games.clock.share !== null && games.clock.share < CLOCK_LOW) {
-    out.push({ text: `You used ${Math.round(games.clock.share * 100)}% of your time. Slow down and use more of the clock.`, to: '/play', label: 'Play a game' });
+    out.push({ text: `You used ${Math.round(games.clock.share * 100)}% of your time. Slow down and use more of the clock.`, to: '/play/bot', label: 'Play a game' });
   }
   if (games.fastKnown && games.bullet >= games.bulletLimit) {
     out.push({ text: `You played ${games.bullet} bullet games. Keep it to ${games.bulletLimit} or fewer next week and play rapid instead.`, to: '/coach', label: 'Open Today' });

@@ -184,6 +184,12 @@ describe('ratings', () => {
   });
 });
 
+describe('task links', () => {
+  it('sends rapid games to the bot page', () => {
+    expect(summarizeWeek(input()).kinds.find((k) => k.id === 'rapid')?.to).toBe('/play/bot');
+  });
+});
+
 describe('next week', () => {
   const quiet: GameWeek = { rapid: 0, bot: 0, reviews: 0, analysed: 0, blundersPerGame: null, clock: { share: null, games: 0, state: null }, bullet: 0, bulletLimit: 10, fastKnown: true, blitzStopDays: 0 };
   const kind = (id: 'wood' | 'rush', done: number, planned: number) => ({ id, label: id === 'wood' ? 'Woodpecker' : 'Puzzle Rush', done, planned, to: `/${id}` });

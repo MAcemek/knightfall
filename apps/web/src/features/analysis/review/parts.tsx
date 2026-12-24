@@ -253,7 +253,7 @@ export const MoveList = memo(function MoveList({ moves, classified, current, onS
     <div ref={box} className="h-40 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none] lg:h-56" role="list" aria-label="Moves">
       {rows.map((r) => (
         <div key={`${r.moveNumber}-${r.white?.ply ?? r.black?.ply}`} role="listitem" className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1">
-          <span className="text-right font-mono text-xs text-ink-500">{r.moveNumber}.</span>
+          <span className="text-right font-mono text-xs text-ink-400">{r.moveNumber}.</span>
           <MoveCell m={r.white} active={r.white?.ply === current - 1} classified={classified} onSelect={onSelect} />
           <MoveCell m={r.black} active={r.black?.ply === current - 1} classified={classified} onSelect={onSelect} />
         </div>
@@ -286,7 +286,7 @@ export function ExplorePanel({ fen, view, sans, startFen, cursor, onCursor, onBa
       <div className="flex flex-wrap gap-1 font-mono text-sm">
         {tokens.map((t, i) => (
           <button key={i} type="button" onClick={() => onCursor(i + 1)} className={`rounded px-1.5 py-0.5 ${cursor === i + 1 ? 'bg-violet-400/20 text-violet-400' : 'text-ink-200 hover:bg-ink-800'}`}>
-            {t.prefix && <span className="mr-1 text-ink-500">{t.prefix}</span>}
+            {t.prefix && <span className="mr-1 text-ink-400">{t.prefix}</span>}
             {t.san}
           </button>
         ))}

@@ -109,7 +109,7 @@ function ModeCard({ mode, hist, selected, hotkey, onSelect, onStart }: {
               {hist?.best ? Icons.trophy('h-5 w-5') : null}
               {hist?.best ?? '–'}
             </div>
-            <div className="text-[11px] text-ink-500">{hist?.runs ? `${hist.runs} ${hist.runs === 1 ? 'run' : 'runs'}` : 'Not played yet'}</div>
+            <div className="text-[11px] text-ink-400">{hist?.runs ? `${hist.runs} ${hist.runs === 1 ? 'run' : 'runs'}` : 'Not played yet'}</div>
           </div>
           <div className="w-28 shrink-0">
             <div className="mb-1 text-right text-[11px] font-bold uppercase tracking-wider text-ink-400">Last 5</div>
@@ -193,7 +193,7 @@ export function Lobby() {
         <Button variant="primary" size="lg" className="w-full max-w-sm text-xl" onClick={() => start()}>
           {Icons.bolt('h-6 w-6')} Start {RUSH_MODES[mode].label}
         </Button>
-        <div className="hidden text-xs text-ink-500 fine:block">Press 1–3 to pick a mode · Enter to start</div>
+        <div className="hidden text-xs text-ink-400 fine:block">Press 1–3 to pick a mode · Enter to start</div>
       </div>
 
       <Panel className="mt-6 grid gap-4 sm:grid-cols-3">

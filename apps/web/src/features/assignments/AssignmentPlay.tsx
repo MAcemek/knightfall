@@ -68,7 +68,7 @@ function Session({ first }: { first: Assignment }) {
     <TrainSession
       title={first.title}
       subtitle={`Club assignment · unrated${first.by ? ` · from ${first.by}` : ''}`}
-      icon={Icons.trophy('h-6 w-6')}
+      icon={Icons.clipboard('h-6 w-6')}
       source={source}
       exitTo="/train/assignments"
       finished={<Finished a={a} />}

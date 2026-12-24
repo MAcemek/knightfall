@@ -1,4 +1,4 @@
-import { addDays, REPORT_VERSION } from '@knightfall/core';
+import { addDays, blunderCount, REPORT_VERSION } from '@knightfall/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type WoodSet } from '../../shared/db.ts';
 import { getAnalysisPrefs } from '../../shared/analysis/index.ts';
@@ -44,9 +44,7 @@ export async function readWeek(weekFirst: string, today: string = localDateKey(n
   const blunders = new Map<string, number>();
   siteRapid.forEach((x, i) => {
     const report = analyses[i]?.report;
-    const counts = report?.version === REPORT_VERSION ? report.counts : undefined;
-    const mine = counts ? (x.side === 'w' ? counts.white : counts.black) : undefined;
-    if (typeof mine?.blunder === 'number' && Number.isFinite(mine.blunder)) blunders.set(x.game.key, mine.blunder);
+    if (report?.version === REPORT_VERSION && x.side) blunders.set(x.game.key, blunderCount(report, x.side));
   });
   const games: WeekGame[] = sided.map(({ game, side }) => {
     const site = side !== null && game.source !== 'bot' && game.speed === 'rapid';

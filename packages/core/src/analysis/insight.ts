@@ -308,10 +308,8 @@ function goodInsight(ctx: InsightContext, move: Move): MoveInsight {
   switch (ctx.class) {
     case 'book': return { motif: 'book' };
     case 'forced': return { motif: 'forced' };
-    case 'brilliant': {
-      const offered = unsafePieces(fenAfter, mover, move).sort((a, b) => PIECE_VALUE[b.type] - PIECE_VALUE[a.type])[0];
-      return offered ? { motif: 'sacrifice', piece: offered.type, square: offered.square } : { motif: 'none' };
-    }
+    // A brilliant move offers the piece that just moved (classify.ts).
+    case 'brilliant': return { motif: 'sacrifice', piece: move.piece, square: move.to };
     case 'great': return { motif: 'only-move' };
     default:
   }

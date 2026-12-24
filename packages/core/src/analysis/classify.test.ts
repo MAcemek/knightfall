@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
-import { classifyMove, pointLossClass, type ClassifyContext } from './classify.ts';
-import { epMoveAccuracy, expectedPoints, expectedPointsLoss, subjectiveValue } from './expectedPoints.ts';
+import { blunderCount, classifyMove, isRealBlunder, LABEL_GRADIENT, pointLossClass, type ClassifyContext } from './classify.ts';
+import { epMoveAccuracy, expectedPoints, expectedPointsLoss, meanAccuracy, subjectiveValue } from './expectedPoints.ts';
 import type { EvalScore, MoveClass, PositionEval, Side } from './types.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -42,20 +42,26 @@ describe('expected points', () => {
     expect(expectedPointsLoss({ mate: 1 }, { mate: 0 }, 'w')).toBe(0);
     expect(expectedPointsLoss({ mate: -1 }, { mate: 0 }, 'b')).toBe(0);
   });
-  it('move accuracy is 103.16·e^(−4·loss) − 3.17', () => {
-    expect(epMoveAccuracy(0)).toBeCloseTo(99.99, 6);
-    expect(epMoveAccuracy(0.1)).toBeCloseTo(103.16 * Math.exp(-0.4) - 3.17, 10);
-    expect(epMoveAccuracy(0.1)).toBeCloseTo(65.97, 1);
-    expect(epMoveAccuracy(1)).toBeCloseTo(-1.28, 2);
+  it('move accuracy is 101.6 - 209.4·(1 - e^(-5·loss))', () => {
+    expect(epMoveAccuracy(0)).toBeCloseTo(101.6, 10);
+    expect(epMoveAccuracy(0.1)).toBeCloseTo(101.6 - 209.4 * (1 - Math.exp(-0.5)), 10);
+    expect(epMoveAccuracy(0.1)).toBeCloseTo(19.21, 1);
+    expect(epMoveAccuracy(1)).toBeLessThan(-100);
+  });
+  it('a mean accuracy stays in 0..100', () => {
+    expect(meanAccuracy([])).toBeNull();
+    expect(meanAccuracy([epMoveAccuracy(0)])).toBe(100);
+    expect(meanAccuracy([epMoveAccuracy(1), epMoveAccuracy(0.5)])).toBe(0);
+    expect(meanAccuracy([epMoveAccuracy(0), epMoveAccuracy(0.1)])).toBeCloseTo(60.4, 1);
   });
 });
 
 describe('pointLossClass: centipawn to centipawn bands (from cp 0, White)', () => {
-  // Losing x cp from an equal position loses 0.01 / 0.045 / 0.08 / 0.12 / 0.22 expected points at about
-  // x = 12 / 52 / 93 / 140 / 270.
+  // On the labels' curve, losing 0.02 / 0.05 / 0.10 / 0.20 expected points from an equal position is about
+  // 14 / 34 / 68 / 142 cp.
   const cases: [number, MoveClass][] = [
-    [0, 'best'], [11, 'best'], [12, 'excellent'], [51, 'excellent'], [52, 'good'], [92, 'good'],
-    [93, 'inaccuracy'], [139, 'inaccuracy'], [140, 'mistake'], [269, 'mistake'], [270, 'blunder'], [900, 'blunder'],
+    [0, 'best'], [1, 'excellent'], [13, 'excellent'], [14, 'good'], [33, 'good'], [34, 'inaccuracy'],
+    [67, 'inaccuracy'], [68, 'mistake'], [141, 'mistake'], [142, 'blunder'], [900, 'blunder'],
   ];
   it.each(cases)('losing %i cp is %s', (x, cls) => {
     expect(pointLossClass({ cp: 0 }, { cp: -x }, 'w')).toBe(cls);
@@ -65,17 +71,11 @@ describe('pointLossClass: centipawn to centipawn bands (from cp 0, White)', () =
     for (const [x, cls] of cases) expect(pointLossClass({ cp: 0 }, { cp: x }, 'b')).toBe(cls);
   });
   it('bands sit exactly on the documented loss thresholds', () => {
-    const loss = (x: number) => expectedPointsLoss({ cp: 0 }, { cp: -x }, 'w');
-    expect(loss(11)).toBeLessThan(0.01);
-    expect(loss(12)).toBeGreaterThanOrEqual(0.01);
-    expect(loss(51)).toBeLessThan(0.045);
-    expect(loss(52)).toBeGreaterThanOrEqual(0.045);
-    expect(loss(92)).toBeLessThan(0.08);
-    expect(loss(93)).toBeGreaterThanOrEqual(0.08);
-    expect(loss(139)).toBeLessThan(0.12);
-    expect(loss(140)).toBeGreaterThanOrEqual(0.12);
-    expect(loss(269)).toBeLessThan(0.22);
-    expect(loss(270)).toBeGreaterThanOrEqual(0.22);
+    const loss = (x: number) => expectedPointsLoss({ cp: 0 }, { cp: -x }, 'w', LABEL_GRADIENT);
+    for (const [x, band] of [[13, 0.02], [33, 0.05], [67, 0.1], [141, 0.2]]) {
+      expect(loss(x)).toBeLessThan(band);
+      expect(loss(x + 1)).toBeGreaterThanOrEqual(band);
+    }
   });
 });
 
@@ -106,7 +106,7 @@ describe('pointLossClass: mate to mate', () => {
 
 describe('pointLossClass: mate to centipawns', () => {
   const cases: [number, MoveClass][] = [
-    [2000, 'excellent'], [800, 'excellent'], [799, 'good'], [400, 'good'], [399, 'inaccuracy'], [200, 'inaccuracy'],
+    [2000, 'good'], [400, 'good'], [399, 'inaccuracy'], [200, 'inaccuracy'],
     [199, 'mistake'], [0, 'mistake'], [-1, 'blunder'], [-900, 'blunder'],
   ];
   it.each(cases)('after a missed mate, %i cp for the mover is %s', (cp, cls) => {
@@ -183,134 +183,132 @@ describe('classifyMove: forced, book, checkmate, best', () => {
   });
   it('falls back to the loss class when the move cannot be replayed', () => {
     const c = ctx(START, E4, { before: { cp: 0 }, lines: [D4], after: { cp: -100 } });
-    expect(classifyMove({ ...c, uci: 'a1a8' })).toBe('inaccuracy');
+    expect(classifyMove({ ...c, uci: 'a1a8' })).toBe('mistake');
   });
 });
 
 describe('classifyMove: each loss band when the top move was not played', () => {
-  const cases: [number, MoveClass][] = [[5, 'best'], [30, 'excellent'], [70, 'good'], [110, 'inaccuracy'], [200, 'mistake'], [400, 'blunder']];
+  const cases: [number, MoveClass][] = [[0, 'best'], [5, 'excellent'], [30, 'good'], [60, 'inaccuracy'], [110, 'mistake'], [200, 'blunder']];
   it.each(cases)('losing %i cp is %s', (x, cls) => {
     expect(classifyMove(ctx(START, E4, { before: { cp: 0 }, lines: [D4], after: { cp: -x } }))).toBe(cls);
   });
   it('works for Black', () => {
     const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
-    expect(classifyMove(ctx(fen, 'e7e5', { before: { cp: 0 }, lines: [[{ cp: 0 }, 'd7d5']], after: { cp: 200 } }))).toBe('mistake');
+    expect(classifyMove(ctx(fen, 'e7e5', { before: { cp: 0 }, lines: [[{ cp: 0 }, 'd7d5']], after: { cp: 100 } }))).toBe('mistake');
   });
 });
 
 describe('classifyMove: great', () => {
-  const only: [EvalScore, string][] = [[{ cp: 100 }, E4], [{ cp: -100 }, 'd2d4']]; // second line loses 0.17
-  it('the top move whose alternative loses at least 0.10 expected points', () => {
-    expect(classifyMove(ctx(START, E4, { before: { cp: 100 }, lines: only, after: { cp: 100 } }))).toBe('great');
+  const top = (cp: number, second: number, more: Partial<Parameters<typeof ctx>[2]> = {}) =>
+    ctx(START, E4, { before: { cp }, lines: [[{ cp }, E4], [{ cp: second }, 'd2d4']], after: { cp }, ...more });
+  it('the top move whose alternative loses at least 0.10', () => {
+    // On the labels' curve: P(100) = 0.646, P(33) = 0.549, P(31) = 0.546.
+    expect(classifyMove(top(100, 33))).toBe('best');
+    expect(classifyMove(top(100, 30))).toBe('great');
   });
-  it('boundary: second line losing under 0.10 is just best', () => {
-    // EP(100) - EP(20) = 0.587 - 0.518 = 0.069
-    expect(classifyMove(ctx(START, E4, { before: { cp: 100 }, lines: [[{ cp: 100 }, E4], [{ cp: 20 }, 'd2d4']], after: { cp: 100 } }))).toBe('best');
-    // EP(100) - EP(-17) = 0.587 - 0.485 = 0.102
-    expect(classifyMove(ctx(START, E4, { before: { cp: 100 }, lines: [[{ cp: 100 }, E4], [{ cp: -17 }, 'd2d4']], after: { cp: 100 } }))).toBe('great');
+  it("0.05 is enough when it punishes the opponent's mistake", () => {
+    expect(classifyMove(top(100, 60))).toBe('best');
+    for (const previous of ['mistake', 'blunder', 'miss'] as MoveClass[]) expect(classifyMove(top(100, 60, { previous }))).toBe('great');
+    expect(classifyMove(top(100, 60, { previous: 'inaccuracy' }))).toBe('best');
+    expect(classifyMove(top(100, 90, { previous: 'blunder' }))).toBe('best');
   });
-  it('is not great when there is no second line', () => {
+  it('not without a second line, not when the mover is worse afterwards, not for a queen promotion', () => {
     expect(classifyMove(ctx(START, E4, { before: { cp: 100 }, lines: [[{ cp: 100 }, E4]], after: { cp: 100 } }))).toBe('best');
-  });
-  it('is not great when the second line is still winning by 700+', () => {
-    const c = ctx(START, E4, { before: { cp: 1500 }, lines: [[{ cp: 1500 }, E4], [{ cp: 700 }, 'd2d4']], after: { cp: 1500 } });
-    expect(classifyMove(c)).toBe('best');
-  });
-  it('is not great when there is no second line and the position is already +700', () => {
-    expect(classifyMove(ctx(START, E4, { before: { cp: 900 }, lines: [[{ cp: 900 }, E4]], after: { cp: 900 } }))).toBe('best');
-  });
-  it('is not great when the mover is worse afterwards', () => {
-    const c = ctx(START, E4, { before: { cp: -50 }, lines: [[{ cp: -50 }, E4], [{ cp: -400 }, 'd2d4']], after: { cp: -50 } });
-    expect(classifyMove(c)).toBe('best');
-  });
-  it('is not great when it just captures a piece that was hanging', () => {
-    const hang = '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1';
-    const c = ctx(hang, 'd1d5', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'd1d5'], [{ cp: -100 }, 'e1e2']], after: { cp: 300 } });
-    expect(classifyMove(c)).toBe('best');
-    // A defended knight (equal trade) is not free material: the capture can be great.
-    const guarded = '4k3/8/4p3/3n4/8/2N5/8/4K3 w - - 0 1';
-    const g = ctx(guarded, 'c3d5', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'c3d5'], [{ cp: -100 }, 'e1e2']], after: { cp: 300 } });
-    expect(classifyMove(g)).toBe('great');
-  });
-  it('is not great when the move finds a winning mate', () => {
-    const c = ctx(START, E4, { before: { mate: 3 }, lines: [[{ mate: 3 }, E4], [{ cp: -100 }, 'd2d4']], after: { mate: 2 } });
-    expect(classifyMove(c)).toBe('best');
-  });
-  it('is not great when the mover was in check before the move', () => {
-    const check = '7k/8/8/8/8/8/8/K1r5 w - - 0 1';
-    const c = ctx(check, 'a1a2', { before: { cp: 100 }, lines: [[{ cp: 100 }, 'a1a2'], [{ cp: -300 }, 'a1b2']], after: { cp: 100 } });
-    expect(classifyMove(c)).toBe('best');
-  });
-  it('is not great for a queen promotion', () => {
+    expect(classifyMove(top(-50, -400))).toBe('best');
     const promo = '8/P6k/8/8/8/8/8/K7 w - - 0 1';
-    const c = ctx(promo, 'a7a8q', { before: { cp: 100 }, lines: [[{ cp: 100 }, 'a7a8q'], [{ cp: -300 }, 'a1b2']], after: { cp: 100 } });
-    expect(classifyMove(c)).toBe('best');
+    expect(classifyMove(ctx(promo, 'a7a8q', { before: { cp: 100 }, lines: [[{ cp: 100 }, 'a7a8q'], [{ cp: -300 }, 'a1b2']], after: { cp: 100 } }))).toBe('best');
+  });
+  it('taking back is automatic: never great on the square the opponent just captured on', () => {
+    const fen = '4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1';
+    const c = ctx(fen, 'd1d5', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'd1d5'], [{ cp: -100 }, 'e1e2']], after: { cp: 300 } });
+    expect(classifyMove({ ...c, lastCapture: 'd5' })).toBe('best');
+    expect(classifyMove({ ...c, lastCapture: 'a1' })).toBe('great');
   });
 });
 
 describe('classifyMove: brilliant', () => {
-  // Légal's mate setup: 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6, then 5.Nxe5! leaves the queen to Bxd1 (Bxf7+ and Nd5#).
-  const legal = 'rn1qkbnr/ppp2p1p/3p2p1/4p3/2B1P1b1/2N2N2/PPPP1PPP/R1BQK2R w KQkq - 0 5';
-  const nxe5 = 'f3e5';
-  it('a best move that leaves a piece en prise which cannot be taken safely', () => {
-    const c = ctx(legal, nxe5, { before: { cp: 30 }, lines: [[{ cp: 30 }, nxe5], [{ cp: -50 }, 'd2d4']], after: { cp: 60 } });
-    expect(classifyMove(c)).toBe('brilliant');
+  // Two moves of one real game: a bishop that cannot be taken because of mate on g7, and a queen for two rooks.
+  const offer = '1r3rk1/5pb1/3p2np/p2P4/1pp1Pp2/8/PPPB2Q1/1NK3R1 w - - 0 30';
+  const trade = '1r4k1/5p2/3p2nB/p2P4/2p1P3/2P5/PrQ5/2K3R1 w - - 3 36';
+  const bxf4 = (o: Partial<Parameters<typeof ctx>[2]> = {}) =>
+    ctx(offer, 'd2f4', { before: { cp: 379 }, lines: [[{ cp: 379 }, 'd2f4'], [{ cp: 290 }, 'g2f3']], after: { cp: 348 }, ...o });
+
+  it('the best move that offers a piece is brilliant', () => {
+    expect(classifyMove(bxf4())).toBe('brilliant');
   });
-  it('also when the played move is only within the best band', () => {
-    const c = ctx(legal, nxe5, { before: { cp: 40 }, lines: [[{ cp: 40 }, 'd2d4']], after: { cp: 30 } });
-    expect(classifyMove(c)).toBe('brilliant');
+  it('winning two rooks for the queen is not (it used to be)', () => {
+    const c = ctx(trade, 'c2b2', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'c2b2'], [{ cp: -500 }, 'h6d2']], after: { cp: 300 } });
+    expect(classifyMove(c)).not.toBe('brilliant');
   });
-  it('not when the move is merely excellent', () => {
-    const c = ctx(legal, nxe5, { before: { cp: 60 }, lines: [[{ cp: 60 }, 'd2d4']], after: { cp: 30 } });
-    expect(classifyMove(c)).toBe('excellent');
+  it('nearly best is enough, clearly worse is not', () => {
+    const lines: [EvalScore, string][] = [[{ cp: 379 }, 'g2f3']];
+    expect(classifyMove(bxf4({ lines, after: { cp: 360 } }))).toBe('brilliant');
+    expect(classifyMove(bxf4({ lines, after: { cp: 300 } }))).toBe('good');
   });
-  it('not when the position was already won, or the sacrifice leaves the mover worse', () => {
-    const won = ctx(legal, nxe5, { before: { cp: 900 }, lines: [[{ cp: 900 }, nxe5], [{ cp: 800 }, 'd2d4']], after: { cp: 900 } });
-    expect(classifyMove(won)).toBe('best');
-    const worse = ctx(legal, nxe5, { before: { cp: -30 }, lines: [[{ cp: -30 }, nxe5], [{ cp: -50 }, 'd2d4']], after: { cp: -30 } });
-    expect(classifyMove(worse)).toBe('best');
+  it('not when the game was won without it, or the mover is worse afterwards', () => {
+    expect(classifyMove(bxf4({ before: { cp: 900 }, lines: [[{ cp: 900 }, 'd2f4'], [{ cp: 700 }, 'g2f3']], after: { cp: 900 } }))).toBe('best');
+    expect(classifyMove(bxf4({ before: { cp: -30 }, lines: [[{ cp: -30 }, 'd2f4'], [{ cp: -50 }, 'g2f3']], after: { cp: -30 } }))).toBe('best');
   });
-  it('not when a piece simply moves out of danger', () => {
-    const fen = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1'; // Ne4 hangs to ...d5xe4
-    const c = ctx(fen, 'e4g3', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'e4g3'], [{ cp: 290 }, 'e1e2']], after: { cp: 300 } });
-    expect(classifyMove(c)).toBe('best');
+  it('not when it gives up a forced mate', () => {
+    const c = bxf4({ before: { mate: 9 }, lines: [[{ mate: 9 }, 'g2f3']], after: { cp: 900 } });
+    expect(classifyMove(c)).not.toBe('brilliant');
   });
-  it('not for a plain recapture', () => {
-    const fen = '4k3/8/8/8/4n3/3P4/8/4K3 w - - 0 1';
-    const c = ctx(fen, 'd3e4', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'd3e4'], [{ cp: 290 }, 'e1e2']], after: { cp: 300 } });
-    expect(classifyMove(c)).toBe('best');
+  it('not when it slows down a forced mate', () => {
+    const slow = (mate: number) => bxf4({ before: { mate: 6 }, lines: [[{ mate: 6 }, 'g2f3']], after: { mate } });
+    expect(classifyMove(slow(6))).toBe('brilliant');
+    expect(classifyMove(slow(10))).toBe('good');
   });
-  it('not for a promotion', () => {
+  it('not when the material comes straight back', () => {
+    // Nxd6+ Qxd6 Bxf5: a knight for a pawn and a bishop.
+    const fen = 'r2qkb1r/ppp2pp1/2np4/4pb1p/4N3/3B1N2/PPPP1PPP/R1BQ1RK1 w kq - 0 8';
+    const c = ctx(fen, 'e4d6', { before: { cp: 396 }, lines: [[{ cp: 396 }, 'e4d6'], [{ cp: 380 }, 'f1e1']], after: { cp: 396 } });
+    const line = (...pv: string[]) => ({ ...c, after: { ...c.after, lines: [{ score: { cp: 396 }, pv }] } });
+    expect(classifyMove(line('d8d6', 'd3f5'))).toBe('best');
+    expect(classifyMove(line('d8d6', 'f1e1'))).toBe('brilliant');
+  });
+  it('not for a promotion, or a piece that steps out of danger', () => {
     const promo = '8/P6k/8/8/8/8/8/K7 w - - 0 1';
-    const knight = ctx(promo, 'a7a8n', { before: { cp: 100 }, lines: [[{ cp: 100 }, 'a7a8n'], [{ cp: 90 }, 'a1b1']], after: { cp: 100 } });
-    expect(classifyMove(knight)).toBe('best');
+    expect(classifyMove(ctx(promo, 'a7a8n', { before: { cp: 100 }, lines: [[{ cp: 100 }, 'a7a8n'], [{ cp: 90 }, 'a1b1']], after: { cp: 100 } }))).toBe('best');
+    const danger = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1';
+    expect(classifyMove(ctx(danger, 'e4g3', { before: { cp: 300 }, lines: [[{ cp: 300 }, 'e4g3'], [{ cp: 290 }, 'e1e2']], after: { cp: 300 } }))).toBe('best');
   });
 });
 
-describe('classifyMove: miss (Knightfall)', () => {
-  const lines: [EvalScore, string][] = [[{ cp: 200 }, 'd2d4']];
-  it('the opponent just slipped and you let the chance go while still doing fine', () => {
-    // 200 -> 100: loses 0.081 (inaccuracy); the mover still has 0.587 expected points.
-    expect(classifyMove(ctx(START, E4, { before: { cp: 200 }, lines, after: { cp: 100 }, previous: 'blunder' }))).toBe('miss');
-    expect(classifyMove(ctx(START, E4, { before: { cp: 200 }, lines, after: { cp: 100 }, previous: 'mistake' }))).toBe('miss');
-  });
-  it('also replaces a mistake or blunder of your own while you are still fine', () => {
-    expect(classifyMove(ctx(START, E4, { before: { cp: 600 }, lines: [[{ cp: 600 }, 'd2d4']], after: { cp: 100 }, previous: 'blunder' }))).toBe('miss');
-  });
-  it('does not apply after an ordinary previous move', () => {
-    for (const previous of ['best', 'good', 'inaccuracy', 'book', undefined] as (MoveClass | undefined)[]) {
-      expect(classifyMove(ctx(START, E4, { before: { cp: 200 }, lines, after: { cp: 100 }, previous }))).toBe('inaccuracy');
+describe('isRealBlunder', () => {
+  const at = (before: number, after: number, cls: MoveClass) => {
+    const evals = [ev(START, { cp: before }), ev(START, { cp: after })];
+    return { evals, moves: [{ ply: 0, color: 'w', class: cls }] } as unknown as Parameters<typeof blunderCount>[0];
+  };
+  it('counts blunders, and misses that turn a good position into a worse one', () => {
+    for (const [r, want] of [[at(0, -300, 'blunder'), 1], [at(300, -200, 'miss'), 1], [at(500, 100, 'miss'), 0], [at(0, -100, 'mistake'), 0]] as const) {
+      expect(blunderCount(r, 'w')).toBe(want);
+      expect(blunderCount(r, 'b')).toBe(0);
+      expect(isRealBlunder(r, r.moves[0])).toBe(want === 1);
     }
   });
-  it('does not apply when the mover is already worse (expected points < 0.45)', () => {
-    expect(classifyMove(ctx(START, E4, { before: { cp: 0 }, lines: [D4], after: { cp: -100 }, previous: 'blunder' }))).toBe('inaccuracy');
+});
+
+describe('classifyMove: miss', () => {
+  const play = (before: EvalScore, after: EvalScore, previous?: MoveClass) =>
+    classifyMove(ctx(START, E4, { before, lines: [[before, 'd2d4']], after, previous }));
+  it('the opponent just erred and the chance is let go', () => {
+    for (const previous of ['mistake', 'blunder', 'miss'] as MoveClass[]) expect(play({ cp: 200 }, { cp: 100 }, previous)).toBe('miss');
   });
-  it('does not apply to a good move', () => {
-    expect(classifyMove(ctx(START, E4, { before: { cp: 200 }, lines, after: { cp: 190 }, previous: 'blunder' }))).toBe('best');
+  it('even when the mover is worse afterwards', () => {
+    expect(play({ cp: 200 }, { cp: -150 }, 'blunder')).toBe('miss');
+  });
+  it('not after an ordinary move, from a level position, or for a good move', () => {
+    for (const previous of ['best', 'good', 'inaccuracy', 'book', undefined] as (MoveClass | undefined)[]) expect(play({ cp: 200 }, { cp: 100 }, previous)).toBe('mistake');
+    expect(play({ cp: 0 }, { cp: -100 }, 'blunder')).toBe('mistake');
+    expect(play({ cp: 200 }, { cp: 190 }, 'blunder')).toBe('excellent');
+  });
+  it('a short forced mate thrown away is a miss while still fine, a blunder when it loses', () => {
+    expect(play({ mate: 2 }, { cp: 600 })).toBe('miss');
+    expect(play({ mate: 2 }, { cp: -400 })).toBe('blunder');
+    expect(play({ mate: 8 }, { cp: 600 })).toBe('good');
   });
   it('works for Black', () => {
     const fen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1';
-    const c = ctx(fen, 'e7e5', { before: { cp: -200 }, lines: [[{ cp: -200 }, 'd7d5']], after: { cp: -100 }, previous: 'blunder' });
-    expect(classifyMove(c)).toBe('miss');
+    expect(classifyMove(ctx(fen, 'e7e5', { before: { cp: -200 }, lines: [[{ cp: -200 }, 'd7d5']], after: { cp: -100 }, previous: 'blunder' }))).toBe('miss');
   });
 });

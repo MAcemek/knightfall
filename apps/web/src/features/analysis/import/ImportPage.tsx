@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { reportAccuracy } from '@knightfall/core';
 import { deleteGame, importGames, importUserGames, setAnalysisPrefs, useAnalysedKeys, useAnalysisPrefs, useRecentAnalyses, useUserGames } from '../../../shared/analysis/index.ts';
 import type { StoredGame } from '../../../shared/db.ts';
 import { deepEngineAvailable, ENGINES } from '../../../shared/engine/engines.ts';
@@ -375,7 +376,7 @@ export function ImportPage() {
           {recent && recent.length > 0 ? (
             <ul className="grid gap-2 sm:grid-cols-2">
               {recent.map(({ game, analysis }, i) => {
-                const acc = analysis.report.accuracy;
+                const acc = reportAccuracy(analysis.report);
                 const fmt = (n: number | null) => (n === null ? '–' : `${Math.round(n)}%`);
                 return (
                   <li key={game.key} className="animate-rise relative min-w-0" style={{ animationDelay: `${Math.min(i, 8) * 30}ms` }}>

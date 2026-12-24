@@ -1,6 +1,5 @@
 import type { PieceSymbol } from 'chess.js';
-import { LOSS_EXCELLENT } from './classify.ts';
-import { expectedPoints, expectedPointsLoss } from './expectedPoints.ts';
+import { expectedPoints, expectedPointsLoss, NEAR_BEST_LOSS } from './expectedPoints.ts';
 import type { BestReason, MoveInsight } from './insight.ts';
 import { PIECE_VALUE } from './pieceSafety.ts';
 import type { AnalysedMove, GamePhase, GameReport, MoveClass, PositionEval, Side } from './types.ts';
@@ -30,8 +29,8 @@ export function showsBestMove(cls: MoveClass): boolean {
 /** An icon grade for a mean accuracy (Advanced Stats). */
 export function accuracyGrade(accuracy: number | null): MoveClass | null {
   if (accuracy === null) return null;
-  if (accuracy >= 95) return 'best';
-  if (accuracy >= 85) return 'excellent';
+  if (accuracy >= 92) return 'best';
+  if (accuracy >= 82) return 'excellent';
   if (accuracy >= 70) return 'good';
   if (accuracy >= 55) return 'inaccuracy';
   if (accuracy >= 40) return 'mistake';
@@ -92,7 +91,7 @@ export function coachSummary(report: GameReport, opts: CoachOptions): string {
     const subject = you === null ? name(decisive.winner) : 'You';
     if (lost) {
       const slip = report.moves[decisive.ply];
-      return slip.class === 'blunder' || slip.class === 'mistake'
+      return slip.class === 'blunder' || slip.class === 'mistake' || slip.class === 'miss'
         ? `One slip in ${phase} decided this game. Let's find where it turned.`
         : `Your opponent took over in ${phase}. Let's see how they did it.`;
     }
@@ -261,9 +260,9 @@ export function coachMoveText(move: TipMove, insight: MoveInsight | undefined, p
       ], ply);
     case 'only-move':
       return pick([
-        `The only move that holds the position.`,
+        `The one move that makes the most of this position.`,
         `Everything else is clearly worse.`,
-        `The only move here that keeps ${me.poss} position safe.`,
+        `Hard to find, and every other move gives something away.`,
       ], ply);
     case 'checkmate':
       return pick([`That is checkmate.`, `Checkmate, game over.`, `That ends the game: checkmate.`], ply);
@@ -384,12 +383,12 @@ export function coachBestText(move: TipMove, insight: MoveInsight | undefined, p
 }
 
 
-/** Retry: 'best' = the engine's first move, 'good' = another line within LOSS_EXCELLENT of it, else 'wrong'. */
+/** Retry: 'best' = the engine's first move, 'good' = another line within NEAR_BEST_LOSS of it, else 'wrong'. */
 export function judgeRetry(evalBefore: PositionEval, uci: string, mover: Side): 'best' | 'good' | 'wrong' {
   const top = evalBefore.lines[0];
   if (!top) return 'wrong';
   if (top.pv[0] === uci) return 'best';
   const match = evalBefore.lines.find((l) => l.pv[0] === uci);
-  if (match && expectedPointsLoss(top.score, match.score, mover) < LOSS_EXCELLENT) return 'good';
+  if (match && expectedPointsLoss(top.score, match.score, mover) < NEAR_BEST_LOSS) return 'good';
   return 'wrong';
 }

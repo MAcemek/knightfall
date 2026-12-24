@@ -1,55 +1,41 @@
 import { describe, expect, it } from 'vitest';
-import { estimateGameRating, RATING_DEFAULT_ANCHOR, RATING_FIT, RATING_MAX_SHIFT, RATING_PER_ACCURACY_POINT, typicalAccuracyAt } from './rating.ts';
-
-describe('typicalAccuracyAt', () => {
-  it('is the linear fit', () => {
-    expect(RATING_FIT).toEqual({ intercept: 61.2, slope: 0.00918 });
-    expect(typicalAccuracyAt(1600)).toBeCloseTo(75.888, 6);
-    expect(typicalAccuracyAt(0)).toBeCloseTo(61.2, 6);
-  });
-  it('moves half as far as the raw fit would', () => {
-    expect(RATING_PER_ACCURACY_POINT).toBeCloseTo(1 / 0.00918 / 2, 6);
-    expect(RATING_PER_ACCURACY_POINT).toBeCloseTo(54.466, 2);
-  });
-});
+import { estimateGameRating, RATING_DEFAULT_ANCHOR, RATING_MAX_SHIFT, parAccuracy } from './rating.ts';
 
 describe('estimateGameRating', () => {
-  it('returns the anchor for typical accuracy at that rating', () => {
-    expect(estimateGameRating(typicalAccuracyAt(1200), 1200)).toBe(1200);
-    expect(estimateGameRating(typicalAccuracyAt(2000), 2000)).toBe(2000);
+  it('par accuracy gives the average of the two ratings', () => {
+    expect(estimateGameRating(parAccuracy(1600), 1600, 1600)).toBe(1600);
+    expect(estimateGameRating(parAccuracy(1600), 1700, 1500)).toBe(1600);
+    expect(estimateGameRating(parAccuracy(1600), 1500, 1700)).toBe(1600);
   });
-  it('moves up or down from the anchor and rounds to 50', () => {
-    // (80 - 75.888) * 54.466 = +224 -> 1824 -> 1800
-    expect(estimateGameRating(80, 1600)).toBe(1800);
-    // (70 - 75.888) * 54.466 = -320.7 -> 1279.3 -> 1300
-    expect(estimateGameRating(70, 1600)).toBe(1300);
-    expect(estimateGameRating(75.9, 1600)! % 50).toBe(0);
-    expect(estimateGameRating(86.5, 1510)! % 50).toBe(0);
+  it('moves 40 points per accuracy point and rounds to 50', () => {
+    expect(estimateGameRating(82.6, 1600, 1600)).toBe(1800);
+    expect(estimateGameRating(72.6, 1600, 1600)).toBe(1400);
+    expect(estimateGameRating(72.3, 1597, 1570)).toBe(1400);
+    expect(estimateGameRating(66.2, 1570, 1597)).toBe(1150);
   });
-  it('stays within 600 of the anchor', () => {
-    expect(RATING_MAX_SHIFT).toBe(600);
-    expect(estimateGameRating(100, 1600)).toBe(2200);
-    expect(estimateGameRating(0, 1600)).toBe(1000);
-    expect(estimateGameRating(100, 1000)).toBe(1600);
-    expect(estimateGameRating(0, 1500)).toBe(900);
+  it('par rises with rating, so an ordinary game by weaker players is not rated 100', () => {
+    expect(parAccuracy(600)).toBeCloseTo(65.42, 2);
+    expect(estimateGameRating(65, 600, 600)).toBe(600);
+    expect(estimateGameRating(65, 1600, 1600)).toBe(1100);
   });
-  it('is clamped to 100..3200', () => {
-    expect(estimateGameRating(0, 200)).toBe(100);
-    expect(estimateGameRating(100, 3000)).toBe(3200);
+  it('is strict: a 66% game by 1600 players is well below 1600 (it used to come out at 1600)', () => {
+    expect(estimateGameRating(66.4, 1597, 1570)).toBe(1150);
+  });
+  it('stays within 700 of the average and within 100..3200', () => {
+    expect(RATING_MAX_SHIFT).toBe(700);
+    expect(estimateGameRating(100, 1600, 1600)).toBe(2300);
+    expect(estimateGameRating(0, 1600, 1600)).toBe(900);
+    expect(estimateGameRating(0, 200, 300)).toBe(100);
+    expect(estimateGameRating(100, 3000, 3000)).toBe(3200);
+  });
+  it('uses the one known rating, or a typical player when neither is usable', () => {
+    expect(estimateGameRating(parAccuracy(1800), 1800)).toBe(1800);
+    expect(estimateGameRating(parAccuracy(1800), null, 1800)).toBe(1800);
+    for (const bad of [undefined, null, 0, -300, Number.NaN]) expect(estimateGameRating(parAccuracy(RATING_DEFAULT_ANCHOR), bad, bad)).toBe(RATING_DEFAULT_ANCHOR);
   });
   it('is null without an accuracy', () => {
     expect(estimateGameRating(null)).toBeNull();
-    expect(estimateGameRating(null, 1500)).toBeNull();
-    expect(estimateGameRating(Number.NaN, 1500)).toBeNull();
-  });
-  it('anchors on 1600 when the rating is unknown or unusable', () => {
-    expect(RATING_DEFAULT_ANCHOR).toBe(1600);
-    const reference = estimateGameRating(80, 1600);
-    expect(estimateGameRating(80)).toBe(reference);
-    expect(estimateGameRating(80, null)).toBe(reference);
-    expect(estimateGameRating(80, undefined)).toBe(reference);
-    expect(estimateGameRating(80, 0)).toBe(reference);
-    expect(estimateGameRating(80, -300)).toBe(reference);
-    expect(estimateGameRating(80, Number.NaN)).toBe(reference);
+    expect(estimateGameRating(null, 1500, 1500)).toBeNull();
+    expect(estimateGameRating(Number.NaN, 1500, 1500)).toBeNull();
   });
 });

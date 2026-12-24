@@ -1,35 +1,43 @@
 import { Chess, type Move } from 'chess.js';
 import { uciToMove } from '../validate.ts';
 import { expectedPoints, expectedPointsLoss, subjectiveValue } from './expectedPoints.ts';
-import {
-  attackingMoves,
-  captureSquare,
-  hasDangerLevels,
-  isPieceSafe,
-  isPieceTrapped,
-  unsafePieces,
-} from './pieceSafety.ts';
-import type { EngineLine, EvalScore, MoveClass, PositionEval, Side } from './types.ts';
+import { PIECE_VALUE, sacrificedMaterial } from './pieceSafety.ts';
+import type { AnalysedMove, GameReport, EngineLine, EvalScore, MoveClass, PositionEval, Side } from './types.ts';
 
 /**
- * Move classification by expected-points loss, matching WintrChess's rules (reimplemented from its documented
- * behaviour, no code copied). Knightfall's names: great = "critical"/only move, good = "okay", book = "theory".
- * On top of those rules Knightfall adds "miss" (a chance the opponent gave you and you let go), which never
- * changes accuracy.
+ * Move classification by expected-points loss.
+ *
+ * The bands are the ones chess.com publishes for its Game Review, and the special classes follow its published
+ * descriptions. They are calibrated (2026-12) on 670 moves with known labels and on 177 reviewed games. The
+ * reference site's engine scores positions about twice as steeply as Stockfish 17, so labels use their own,
+ * steeper expected-points curve (LABEL_GRADIENT). With the reference's own evaluations the published bands
+ * reproduce about three quarters of its labels; what is left here is mostly the difference between the engines,
+ * which no threshold can remove. "miss" and "great" depend on the move before; none of the classes change accuracy.
  */
 
+/** Slope of the expected-points curve used for labels. Everything else uses EP_GRADIENT. */
+export const LABEL_GRADIENT = 0.006;
+/** Loss below this is no loss at all (only then can a move that is not the engine's first choice be "best"). */
+export const LOSS_BEST = 0.0005;
 /** Expected-points loss bands (exclusive upper bounds). */
-export const LOSS_BEST = 0.01;
-export const LOSS_EXCELLENT = 0.045;
-export const LOSS_GOOD = 0.08;
-export const LOSS_INACCURACY = 0.12;
-export const LOSS_MISTAKE = 0.22;
-/** "great": the second-best move would have lost at least this much. */
+export const LOSS_EXCELLENT = 0.02;
+export const LOSS_GOOD = 0.05;
+export const LOSS_INACCURACY = 0.1;
+export const LOSS_MISTAKE = 0.2;
+/** "great": the second-best move would have lost at least this much... */
 export const GREAT_SECOND_LOSS = 0.1;
-/** Positions this good (cp, mover's view) need no hard-to-find move. */
+/** ...or this much when the move punishes the opponent's mistake. */
+export const GREAT_PUNISH_LOSS = 0.05;
+/** "great" and "brilliant" need at least an even position afterwards (expected points). */
+export const NOT_WORSE_EP = 0.5;
+/** "brilliant": with another move this good (cp, mover's view) the game was won without it. */
 export const STILL_WINNING_CP = 700;
-/** "miss": the mover must still be at least this well off afterwards (expected points). */
-export const MISS_MIN_EP = 0.45;
+/** "brilliant": material points (pawn 1 ... queen 9) the moved piece must give up. */
+export const SACRIFICE_MIN = 2;
+/** "miss": how good the position was that the opponent's mistake handed over (expected points). */
+export const MISS_MIN_EP = 0.6;
+/** "miss": throwing away a forced mate in at most this many moves, even when still winning. */
+export const MISS_MATE_IN = 3;
 
 /** Rank for "at least as good as": blunder 0 … best/great/brilliant/forced/book 5. */
 export const CLASS_RANK: Record<MoveClass, number> = {
@@ -51,9 +59,22 @@ export interface ClassifyContext {
   isBook: boolean;
   /** Class of the opponent's previous move (undefined for the first move). */
   previous?: MoveClass;
+  /** Square on which the opponent's previous move captured something, if it did. */
+  lastCapture?: string;
 }
 
 const isMate = (s: EvalScore): s is { mate: number } => 'mate' in s;
+
+/** Expected points lost, on the curve the labels use. */
+const labelLoss = (before: EvalScore, after: EvalScore, mover: Side) => expectedPointsLoss(before, after, mover, LABEL_GRADIENT);
+
+/** The mover's expected points, on the curve the labels use. */
+function labelPoints(score: EvalScore, mover: Side): number {
+  const w = expectedPoints(score, mover, LABEL_GRADIENT);
+  return mover === 'w' ? w : 1 - w;
+}
+
+const isError = (c: MoveClass | undefined) => c === 'mistake' || c === 'blunder' || c === 'miss';
 
 /** The class from the loss alone (also handles positions with forced mates). */
 export function pointLossClass(before: EvalScore, after: EvalScore, mover: Side): MoveClass {
@@ -68,7 +89,6 @@ export function pointLossClass(before: EvalScore, after: EvalScore, mover: Side)
     return 'inaccuracy';
   }
   if (isMate(before)) {
-    if (cur >= 800) return 'excellent';
     if (cur >= 400) return 'good';
     if (cur >= 200) return 'inaccuracy';
     if (cur >= 0) return 'mistake';
@@ -80,13 +100,29 @@ export function pointLossClass(before: EvalScore, after: EvalScore, mover: Side)
     if (cur >= -5) return 'mistake';
     return 'inaccuracy';
   }
-  const loss = expectedPointsLoss(before, after, mover);
+  const loss = labelLoss(before, after, mover);
   if (loss < LOSS_BEST) return 'best';
   if (loss < LOSS_EXCELLENT) return 'excellent';
   if (loss < LOSS_GOOD) return 'good';
   if (loss < LOSS_INACCURACY) return 'inaccuracy';
   if (loss < LOSS_MISTAKE) return 'mistake';
   return 'blunder';
+}
+
+/**
+ * A blunder by its loss, whatever the label says: "miss" is also given to moves that turn a gift from the opponent
+ * into a worse position. For counts and drills that are about blunders.
+ */
+export function isRealBlunder(report: Pick<GameReport, 'evals'>, m: Pick<AnalysedMove, 'ply' | 'color' | 'class'>): boolean {
+  if (m.class !== 'miss') return m.class === 'blunder';
+  const before = report.evals[m.ply]?.score;
+  const after = report.evals[m.ply + 1]?.score;
+  return !!before && !!after && pointLossClass(before, after, m.color) === 'blunder' && labelPoints(after, m.color) < NOT_WORSE_EP;
+}
+
+/** Blunders of one side, by isRealBlunder. */
+export function blunderCount(report: Pick<GameReport, 'evals' | 'moves'>, side: Side): number {
+  return report.moves.filter((m) => m.color === side && isRealBlunder(report, m)).length;
 }
 
 function play(fen: string, uci: string): { before: Chess; after: Chess; move: Move } | null {
@@ -104,48 +140,41 @@ function secondLine(ev: PositionEval): EngineLine | undefined {
   return ev.lines[1];
 }
 
-/** A move that might deserve "great" or "brilliant": the position was not already won or lost, not in check. */
-function isCandidate(ctx: ClassifyContext, move: Move, inCheckBefore: boolean): boolean {
+/**
+ * "great": the engine's first choice where the alternative is clearly worse, or that punishes the opponent's
+ * mistake. Taking back on the square where the opponent just captured is automatic, never great.
+ */
+function isGreat(ctx: ClassifyContext, move: Move): boolean {
   const second = secondLine(ctx.before);
-  const after = ctx.after.score;
-  if (second) {
-    if (!isMate(second.score) && subjectiveValue(second.score, ctx.mover) >= STILL_WINNING_CP) return false;
-  } else if (!isMate(after) && subjectiveValue(after, ctx.mover) >= STILL_WINNING_CP) return false;
-  if (subjectiveValue(after, ctx.mover) < 0) return false;
-  if (move.promotion === 'q') return false;
-  if (inCheckBefore) return false;
-  return true;
+  if (!second || move.promotion === 'q') return false;
+  if (move.captured && ctx.lastCapture === move.to) return false;
+  if (labelPoints(ctx.after.score, ctx.mover) < NOT_WORSE_EP) return false;
+  return labelLoss(ctx.before.score, second.score, ctx.mover) >= (isError(ctx.previous) ? GREAT_PUNISH_LOSS : GREAT_SECOND_LOSS);
 }
 
-/** "great": the only move that keeps the advantage (the second-best loses >= 0.10 expected points). */
-function isGreat(ctx: ClassifyContext, p: { before: Chess; move: Move }): boolean {
-  if (!isCandidate(ctx, p.move, p.before.isCheck())) return false;
+/**
+ * "brilliant": a sound sacrifice. The piece that just moved can be taken for a real loss of material (a full
+ * exchange on its square, net of what it captured), yet the move is the best or nearly the best one.
+ */
+function isBrilliant(ctx: ClassifyContext, p: { before: Chess; move: Move }): boolean {
+  if (p.move.promotion || p.before.isCheck()) return false;
   const after = ctx.after.score;
-  if (isMate(after) && subjectiveValue(after, ctx.mover) > 0) return false; // finding a mate is not "great"
-  if (p.move.captured) {
-    const victim = { color: ctx.mover === 'w' ? 'b' : 'w', square: captureSquare(p.move), type: p.move.captured } as const;
-    if (!isPieceSafe(ctx.fenBefore, victim)) return false; // taking free material is easy
-  }
+  if (labelPoints(after, ctx.mover) < NOT_WORSE_EP) return false;
+  // Giving up a forced mate is not brilliant, whatever it offers.
+  if (isMate(ctx.before.score) && !isMate(after)) return false;
   const second = secondLine(ctx.before);
-  if (!second) return false;
-  return expectedPointsLoss(ctx.before.score, second.score, ctx.mover) >= GREAT_SECOND_LOSS;
+  if (second && !isMate(second.score) && subjectiveValue(second.score, ctx.mover) >= STILL_WINNING_CP) return false;
+  const offered = sacrificedMaterial(ctx.fenAfter, p.move);
+  return offered >= SACRIFICE_MIN && !wonStraightBack(ctx.after, p.move.to, offered);
 }
 
-/** "brilliant": a sound sacrifice — leaves a piece en prise that the opponent cannot safely take. */
-function isBrilliant(ctx: ClassifyContext, p: { before: Chess; after: Chess; move: Move }): boolean {
-  if (!isCandidate(ctx, p.move, p.before.isCheck())) return false;
-  if (p.move.promotion) return false;
-  const color = ctx.mover;
-  const prevUnsafe = unsafePieces(ctx.fenBefore, color);
-  const unsafe = unsafePieces(ctx.fenAfter, color, p.move);
-  if (!p.after.isCheck() && unsafe.length < prevUnsafe.length) return false; // moved a piece to safety
-  const protectedByThreats = unsafe.every((piece) => hasDangerLevels(ctx.fenAfter, piece, attackingMoves(ctx.fenAfter, piece, false)));
-  if (protectedByThreats) return false;
-  const prevTrapped = prevUnsafe.filter((piece) => isPieceTrapped(ctx.fenBefore, piece));
-  const trapped = unsafe.filter((piece) => isPieceTrapped(ctx.fenAfter, piece));
-  const movedWasTrapped = prevTrapped.some((piece) => piece.square === p.move.from);
-  if (trapped.length === unsafe.length || movedWasTrapped || trapped.length < prevTrapped.length) return false;
-  return unsafe.length > 0;
+/** The engine's line takes the offered piece and the very next move captures as much back: a trade, not a sacrifice. */
+function wonStraightBack(after: PositionEval, square: string, offered: number): boolean {
+  const [reply, next] = after.lines[0]?.pv ?? [];
+  if (!reply || !next || reply.slice(2, 4) !== square) return false;
+  const taken = play(after.fen, reply);
+  const back = taken && play(taken.after.fen(), next);
+  return !!back?.move.captured && PIECE_VALUE[back.move.captured] >= offered;
 }
 
 /**
@@ -154,33 +183,31 @@ function isBrilliant(ctx: ClassifyContext, p: { before: Chess; after: Chess; mov
  *  2. book       the position after the move is a known opening position
  *  3. best       it gives checkmate
  *  4. best       the engine's first choice, otherwise the expected-points-loss bands
- *                (< 0.01 best, < 0.045 excellent, < 0.08 good, < 0.12 inaccuracy, < 0.22 mistake, else blunder;
- *                mate scores use mate-distance rules)
- *  5. great      the first choice and the only one that holds (second-best loses >= 0.10)
- *  6. brilliant  at least "best" and a sound sacrifice
- *  7. miss       Knightfall: the opponent just made a mistake/blunder and this move is an inaccuracy or worse
- *                while the mover is still doing fine
+ *                (< 0.02 excellent, < 0.05 good, < 0.10 inaccuracy, < 0.20 mistake, else blunder; mate scores use
+ *                mate-distance rules)
+ *  5. great      the first choice, when the second-best loses >= 0.10 (>= 0.05 right after the opponent's mistake)
+ *  6. brilliant  at least nearly best (loss < 0.02) and a sound sacrifice of the piece that moved
+ *  7. miss       the opponent just erred, that gave the mover a clearly better position, and this move (an
+ *                inaccuracy or worse) lets it go; or a short forced mate thrown away
  */
 export function classifyMove(ctx: ClassifyContext): MoveClass {
   const p = play(ctx.fenBefore, ctx.uci);
-  if (!p) return pointLossClass(ctx.before.score, ctx.after.score, ctx.mover);
+  const { score: before } = ctx.before;
+  const { score: after } = ctx.after;
+  if (!p) return pointLossClass(before, after, ctx.mover);
   if (p.before.moves().length <= 1) return 'forced';
   if (ctx.isBook) return 'book';
   if (p.after.isCheckmate()) return 'best';
 
   const top = ctx.before.lines[0];
   const topPlayed = !!top && top.pv[0] === ctx.uci;
-  let cls: MoveClass = topPlayed ? 'best' : pointLossClass(ctx.before.score, ctx.after.score, ctx.mover);
-  if (topPlayed && isGreat(ctx, p)) cls = 'great';
-  if (CLASS_RANK[cls] >= CLASS_RANK.best && isBrilliant(ctx, p)) cls = 'brilliant';
+  const cls: MoveClass = topPlayed ? 'best' : pointLossClass(before, after, ctx.mover);
+  // `cls` also counts mate distance: slowing down a forced mate is not "nearly best".
+  if (CLASS_RANK[cls] >= CLASS_RANK.excellent && isBrilliant(ctx, p)) return 'brilliant';
+  if (topPlayed) return isGreat(ctx, p.move) ? 'great' : 'best';
 
-  if (
-    (ctx.previous === 'mistake' || ctx.previous === 'blunder') &&
-    (cls === 'inaccuracy' || cls === 'mistake' || cls === 'blunder')
-  ) {
-    const ep = expectedPoints(ctx.after.score, ctx.mover);
-    const moverEp = ctx.mover === 'w' ? ep : 1 - ep;
-    if (moverEp >= MISS_MIN_EP) cls = 'miss';
-  }
+  const mateIn = isMate(before) ? subjectiveValue(before, ctx.mover) : 0;
+  if (mateIn > 0 && mateIn <= MISS_MATE_IN && !isMate(after) && labelPoints(after, ctx.mover) >= NOT_WORSE_EP) return 'miss';
+  if (isError(ctx.previous) && CLASS_RANK[cls] <= CLASS_RANK.inaccuracy && labelPoints(before, ctx.mover) >= MISS_MIN_EP) return 'miss';
   return cls;
 }

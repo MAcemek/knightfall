@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { validateLine } from '../validate.ts';
 import { extractClocks, parseClock, parsePgnGame, parsePgnGames, pgnDateToMs, splitPgn } from './pgn.ts';
-import { buildReport, epdOf, mistakePuzzles, sideToMove, terminalEval } from './report.ts';
+import { buildReport, epdOf, mistakePuzzles, reportAccuracy, sideToMove, terminalEval } from './report.ts';
 import type { EngineLine, EvalScore, OpeningTable, PositionEval } from './types.ts';
 
 const SCHOLAR = `[Event "Casual game"]
@@ -126,22 +126,22 @@ describe('buildReport', () => {
   const report = buildReport({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals, openings });
 
   it('classifies every move', () => {
-    expect(report.moves.map((m) => m.class)).toEqual(['book', 'book', 'excellent', 'best', 'best', 'blunder', 'best']);
+    expect(report.moves.map((m) => m.class)).toEqual(['book', 'book', 'inaccuracy', 'best', 'best', 'blunder', 'best']);
   });
   it('fills move metadata', () => {
     const nf6 = report.moves[5];
     expect(nf6).toMatchObject({ ply: 5, color: 'b', moveNumber: 3, san: 'Nf6', uci: 'g8f6', best: { uci: 'g7g6', san: 'g6' }, phase: 'opening' });
     expect(nf6.winBefore).toBeGreaterThan(50);
     expect(nf6.winAfter).toBe(0);
-    // Black goes from 0.474 expected points (-30 cp) to none: loses 0.526, accuracy 103.16·e^(−2.105) − 3.17 ≈ 9.4.
+    // Black goes from 0.474 expected points (-30 cp) to none: loses 0.526, 101.6 − 209.4·(1 − e^(−2.631)) ≈ −92.7.
     expect(nf6.epLoss).toBeCloseTo(0.5262, 4);
-    expect(nf6.accuracy).toBeCloseTo(9.4, 1);
+    expect(nf6.accuracy).toBeCloseTo(-92.72, 1);
     expect(nf6.cpLoss).toBe(1030);
-    // Qh5 (30 → -20 cp) loses 0.0437 expected points: just inside "excellent".
+    // Qh5 (30 → -20 cp) loses 0.0437 expected points (0.074 on the labels' steeper curve: an inaccuracy).
     expect(report.moves[2].epLoss).toBeCloseTo(0.0437, 4);
-    expect(report.moves[2].accuracy).toBeCloseTo(83.44, 2);
-    // Delivering mate loses nothing; accuracy of a flawless move is 103.16 − 3.17.
-    expect(report.moves[6]).toMatchObject({ color: 'w', moveNumber: 4, winAfter: 100, epLoss: 0, accuracy: 99.99, cpLoss: 0 });
+    expect(report.moves[2].accuracy).toBeCloseTo(60.49, 1);
+    // Delivering mate loses nothing; a flawless move adds 101.6.
+    expect(report.moves[6]).toMatchObject({ color: 'w', moveNumber: 4, winAfter: 100, epLoss: 0, cpLoss: 0 });
     expect(report.moves[0].moveNumber).toBe(1);
     expect(report.moves[1].moveNumber).toBe(1);
   });
@@ -150,22 +150,22 @@ describe('buildReport', () => {
   });
   it('computes accuracy, ACPL, rating estimate and counts per side', () => {
     // Accuracy is the plain mean of the side's move accuracies (book moves included).
-    expect(report.accuracy.white!).toBeCloseTo((99.99 + 83.4392 + 96.4486 + 99.99) / 4, 2);
-    expect(report.accuracy.black!).toBeCloseTo((99.99 + 99.99 + 9.4008) / 3, 2);
+    expect(report.accuracy.white!).toBeCloseTo((101.6 + 60.49 + 92.66 + 101.6) / 4, 1);
+    expect(report.accuracy.black!).toBeCloseTo((101.6 + 101.6 - 92.72) / 3, 1);
     expect(report.acpl.white).toBeCloseTo(60 / 4, 6);
     expect(report.acpl.black).toBeCloseTo(1030 / 3, 6);
-    expect(report.counts.white).toMatchObject({ book: 1, excellent: 1, best: 2, great: 0, blunder: 0 });
+    expect(report.counts.white).toMatchObject({ book: 1, inaccuracy: 1, best: 2, great: 0, blunder: 0 });
     expect(report.counts.black).toMatchObject({ book: 1, best: 1, blunder: 1 });
     expect(Object.values(report.counts.white).reduce((a, b) => a + b, 0)).toBe(4);
   });
-  it('is version 5 and carries the Lichess-formula accuracy and the game-rating estimate', () => {
-    expect(report.version).toBe(5);
+  it('is version 6 and carries the Lichess-formula accuracy and the game-rating estimate', () => {
+    expect(report.version).toBe(6);
     expect(report.ratingAccuracy.white!).toBeGreaterThan(85);
     expect(report.ratingAccuracy.black!).toBeLessThan(25);
-    // No known ratings: anchored on 1600, moved by the (clamped) accuracy gap.
-    expect(report.estimatedRating).toEqual({ white: 2200, black: 1000 });
+    // No known ratings: anchored on 1200, moved by the accuracy (Black's shift stops at 700).
+    expect(report.estimatedRating).toEqual({ white: 1850, black: 500 });
     const rated = buildReport({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals, openings, ratings: { white: 1510, black: 1480 } });
-    expect(rated.estimatedRating).toEqual({ white: 2100, black: 900 });
+    expect(rated.estimatedRating).toEqual({ white: 2000, black: 800 });
   });
   it('puts every non-opening move into tactics or strategy (none here: the whole game is the opening)', () => {
     expect(report.advanced.opening.white).toBeCloseTo(report.accuracy.white!, 10);
@@ -195,6 +195,11 @@ describe('buildReport', () => {
     expect(noBook.opening).toBeNull();
     expect(noBook.moves[0].class).toBe('best');
     expect(() => buildReport({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals: evals.slice(1), openings: null })).toThrow();
+  });
+  it('reportAccuracy gives the same numbers from the stored losses, whatever version made the review', () => {
+    const old = { moves: report.moves.map((m) => ({ ...m, accuracy: 99 })) };
+    expect(reportAccuracy(old)).toEqual(report.accuracy);
+    expect(reportAccuracy({ moves: [] })).toEqual({ white: null, black: null });
   });
   it('survives a JSON round trip (it is stored in IndexedDB)', () => {
     expect(JSON.parse(JSON.stringify(report))).toEqual(report);
@@ -236,6 +241,10 @@ describe('mistakePuzzles', () => {
     const single = evals.map((e, i) => (i === 5 ? { ...e, lines: [e.lines[0]] } : e));
     const r2 = buildReport({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals: single, openings });
     expect(mistakePuzzles(r2, { gameKey: 'k', side: 'b', rating: 1480, label: 'x' })[0].alts).toBeUndefined();
+  });
+  it('leaves out small slips, whatever their label', () => {
+    const slip = { ...report, moves: report.moves.map((m) => ({ ...m, epLoss: m.epLoss > 0.5 ? 0.09 : m.epLoss })) };
+    expect(mistakePuzzles(slip, { gameKey: 'k', side: 'b', rating: 1480, label: 'x' })).toEqual([]);
   });
   it('only uses the requested side and skips inaccuracies', () => {
     expect(mistakePuzzles(report, { gameKey: 'k', side: 'w', rating: 1500, label: 'vs Bob' })).toEqual([]);

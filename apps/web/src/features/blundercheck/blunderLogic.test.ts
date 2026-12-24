@@ -30,7 +30,7 @@ const pe = (fen: string, lines: { pv: string[]; score: EvalScore }[], extra: Par
 function mv(ply: number, cls: MoveClass, over: Partial<AnalysedMove> = {}): AnalysedMove {
   return {
     ply, color: ply % 2 === 0 ? 'w' : 'b', moveNumber: Math.floor(ply / 2) + 1, san: 'e4', uci: 'e2e4', fenBefore: START, fenAfter: AFTER_E4,
-    class: cls, phase: 'middlegame', winBefore: 50, winAfter: 50, epLoss: 0, accuracy: 100, cpLoss: 0, ...over,
+    class: cls, phase: 'middlegame', winBefore: 50, winAfter: 50, epLoss: cls === 'blunder' || cls === 'mistake' ? 0.3 : 0, accuracy: 100, cpLoss: 0, ...over,
   };
 }
 
@@ -103,6 +103,11 @@ describe('fromGames', () => {
     expect(fromGames([{ game: game(), report: none }], USERS)).toEqual([]);
     const bad = report([blunderMove], [pe(START, []), pe(blunderMove.fenAfter, [{ pv: ['a1a8'], score: { cp: -300 } }])]);
     expect(fromGames([{ game: game(), report: bad }], USERS)).toEqual([]);
+  });
+
+  it('leaves out a mistake that cost very little: neither safe nor a fair blunder', () => {
+    const rep = report([{ ...blunderMove, class: 'mistake', epLoss: 0.09 }], [pe(START, []), afterBlunder]);
+    expect(fromGames([{ game: game(), report: rep }], USERS)).toEqual([]);
   });
 
   it('mentions mate when the move allows it', () => {

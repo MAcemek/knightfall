@@ -1,9 +1,9 @@
 import { Chess } from 'chess.js';
 import type { Puzzle } from '../types.ts';
 import { uciToMove, validateLine } from '../validate.ts';
-import { classifyMove, GREAT_SECOND_LOSS, LOSS_EXCELLENT } from './classify.ts';
+import { classifyMove } from './classify.ts';
 import { moveInsight } from './insight.ts';
-import { epMoveAccuracy, expectedPointsLoss } from './expectedPoints.ts';
+import { epMoveAccuracy, expectedPointsLoss, meanAccuracy, NEAR_BEST_LOSS } from './expectedPoints.ts';
 import { pieceMaterial } from './pieceSafety.ts';
 import { estimateGameRating } from './rating.ts';
 import type { AnalysedMove, GamePhase, GameReport, MoveClass, OpeningTable, PositionEval, Side, SideNumbers } from './types.ts';
@@ -63,6 +63,8 @@ const OPENING_MIN_PLIES = 16;
 const OPENING_MAX_PLIES = 30;
 /** The endgame starts when both sides together have at most this much piece material (pawns excluded). */
 const ENDGAME_MATERIAL = 13;
+/** Advanced stats: a position is tactical when the second-best move loses at least this much (expected points). */
+const TACTICAL_SECOND_LOSS = 0.1;
 
 function emptyCounts(): Record<MoveClass, number> {
   return Object.fromEntries(MOVE_CLASSES.map((c) => [c, 0])) as Record<MoveClass, number>;
@@ -74,10 +76,6 @@ function sanOf(fen: string, uci: string): string | null {
   } catch {
     return null;
   }
-}
-
-function avg(xs: number[]): number | null {
-  return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
 export interface ReportInput {
@@ -92,6 +90,15 @@ export interface ReportInput {
   openings: OpeningTable | null;
   /** Players' known ratings (anchor the game-rating estimate). */
   ratings?: { white?: number | null; black?: number | null };
+}
+
+/**
+ * Accuracy per side worked out from the stored losses. For lists of saved reviews: a review made by an older version
+ * shows today's number at once, without waiting to be rebuilt.
+ */
+export function reportAccuracy(report: Pick<GameReport, 'moves'>): SideNumbers {
+  const of = (c: Side) => meanAccuracy(report.moves.filter((m) => m.color === c).map((m) => epMoveAccuracy(m.epLoss)));
+  return { white: of('w'), black: of('b') };
 }
 
 /** Build the full report. Throws if the array lengths do not line up. */
@@ -131,7 +138,9 @@ export function buildReport(input: ReportInput): GameReport {
     const color = sideToMove(fens[i]);
     const before = evals[i];
     const after = evals[i + 1];
-    const cls = classifyMove({ fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, before, after, isBook: isBook[i], previous });
+    const prev = i > 0 ? new Chess(fens[i - 1]).move(uciToMove(ucis[i - 1])) : null;
+    const lastCapture = prev?.captured ? { lastCapture: prev.to } : {};
+    const cls = classifyMove({ ...lastCapture, fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, before, after, isBook: isBook[i], previous });
     const epLoss = expectedPointsLoss(before.score, after.score, color);
     previous = cls;
     const winBefore = winPercentFor(before.score, color);
@@ -156,8 +165,7 @@ export function buildReport(input: ReportInput): GameReport {
       cpLoss: centipawnLoss(before.score, after.score, color),
       ...(bestUci && bestSan ? { best: { uci: bestUci, san: bestSan } } : {}),
     });
-    const prev = i > 0 ? new Chess(fens[i - 1]).move(uciToMove(ucis[i - 1])) : null;
-    const insight = moveInsight({ ...(prev?.captured ? { lastCapture: prev.to } : {}), fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, class: cls, evalBefore: before, evalAfter: after, opening: opening?.name ?? null });
+    const insight = moveInsight({ ...lastCapture, fenBefore: fens[i], fenAfter: fens[i + 1], uci: ucis[i], mover: color, class: cls, evalBefore: before, evalAfter: after, opening: opening?.name ?? null });
     if (insight.motif !== 'none' || insight.best) moves[moves.length - 1].insight = insight;
   }
 
@@ -167,23 +175,24 @@ export function buildReport(input: ReportInput): GameReport {
   const acpl = perSide((ms) => averageCpLoss(ms.map((m) => m.cpLoss)));
   const counts = { white: emptyCounts(), black: emptyCounts() };
   for (const m of moves) counts[m.color === 'w' ? 'white' : 'black'][m.class]++;
-  const phaseAcc = (phase: GamePhase): SideNumbers => perSide((ms) => avg(ms.filter((m) => m.phase === phase).map((m) => m.accuracy)));
+  const phaseAcc = (phase: GamePhase): SideNumbers => perSide((ms) => meanAccuracy(ms.filter((m) => m.phase === phase).map((m) => m.accuracy)));
 
   // Advanced stats. Tactics: positions with one clearly best move, or a chance the opponent just handed over.
   const tactical = (m: AnalysedMove): boolean => {
     const ev = evals[m.ply];
     const second = ev.lines[1];
-    if (second && expectedPointsLoss(ev.score, second.score, m.color) >= GREAT_SECOND_LOSS) return true;
+    if (second && expectedPointsLoss(ev.score, second.score, m.color) >= TACTICAL_SECOND_LOSS) return true;
     const prev = m.ply > 0 ? moves[m.ply - 1].class : undefined;
     return prev === 'mistake' || prev === 'blunder' || prev === 'miss';
   };
-  const meanAcc = (ms: AnalysedMove[]) => avg(ms.map((m) => m.accuracy));
+  const meanAcc = (ms: AnalysedMove[]) => meanAccuracy(ms.map((m) => m.accuracy));
   const advanced = {
     opening: perSide((ms) => meanAcc(ms.filter((m) => m.phase === 'opening'))),
     tactics: perSide((ms) => meanAcc(ms.filter((m) => m.phase !== 'opening' && tactical(m)))),
     strategy: perSide((ms) => meanAcc(ms.filter((m) => m.phase !== 'opening' && !tactical(m)))),
     endgame: perSide((ms) => meanAcc(ms.filter((m) => m.phase === 'endgame'))),
   };
+  const accuracy = perSide(meanAcc);
   const ratingAccuracy: SideNumbers = { white: gameAccuracy(whiteWin, 'w', firstMover), black: gameAccuracy(whiteWin, 'b', firstMover) };
 
   const keyMoments = moves
@@ -199,11 +208,11 @@ export function buildReport(input: ReportInput): GameReport {
     startFen,
     moves,
     evals,
-    accuracy: perSide(meanAcc),
+    accuracy,
     ratingAccuracy,
     estimatedRating: {
-      white: estimateGameRating(ratingAccuracy.white, ratings?.white),
-      black: estimateGameRating(ratingAccuracy.black, ratings?.black),
+      white: estimateGameRating(accuracy.white, ratings?.white, ratings?.black),
+      black: estimateGameRating(accuracy.black, ratings?.black, ratings?.white),
     },
     advanced,
     acpl,
@@ -218,6 +227,12 @@ export function buildReport(input: ReportInput): GameReport {
 
 /** Classes that become practice puzzles. */
 export const PRACTICE_CLASSES: ReadonlySet<MoveClass> = new Set<MoveClass>(['blunder', 'mistake', 'miss']);
+/**
+ * A move must lose at least this many expected points (about 1.2 pawns from an equal position) to become an exercise
+ * for a puzzle or the Blunder check drill. The labels are stricter: a "mistake" can be a small slip that nobody should
+ * be asked to find.
+ */
+export const CLEAR_ERROR_LOSS = 0.1;
 /** Longest solution taken from the engine line (solver, reply, solver, reply, solver). */
 const PRACTICE_MAX_PLIES = 5;
 /** Ids of puzzles made from games start with this (shared/puzzleSource.ts resolves them from customPuzzles). */
@@ -235,7 +250,7 @@ export interface PracticeOptions {
 }
 
 /**
- * One puzzle per blunder / mistake / miss of `side`: "find the move you should have played".
+ * One puzzle per clear blunder / mistake / miss of `side`: "find the move you should have played".
  * The puzzle starts one ply earlier with the opponent's move as the setup move (Lichess convention,
  * opponentFirst = true) when there is one, then follows the engine's best line for up to 5 plies,
  * always ending on a solver move. Positions without a usable engine line are skipped.
@@ -243,7 +258,7 @@ export interface PracticeOptions {
 export function mistakePuzzles(report: GameReport, opts: PracticeOptions): Puzzle[] {
   const out: Puzzle[] = [];
   for (const m of report.moves) {
-    if (m.color !== opts.side || !PRACTICE_CLASSES.has(m.class)) continue;
+    if (m.color !== opts.side || !PRACTICE_CLASSES.has(m.class) || m.epLoss < CLEAR_ERROR_LOSS) continue;
     const pv = report.evals[m.ply]?.lines[0]?.pv ?? [];
     if (!pv.length || pv[0] === m.uci) continue;
     let line = pv.slice(0, PRACTICE_MAX_PLIES);
@@ -252,10 +267,10 @@ export function mistakePuzzles(report: GameReport, opts: PracticeOptions): Puzzl
     const fen = setup ? setup.fenBefore : m.fenBefore;
     const moves = setup ? [setup.uci, ...line] : line;
     if (validateLine(fen, moves) !== null) continue;
-    // Engine line 2 is an equally good first move when it loses under LOSS_EXCELLENT (same rule as judgeRetry in coach.ts).
+    // Engine line 2 is an equally good first move when it loses under NEAR_BEST_LOSS (same rule as judgeRetry in coach.ts).
     const ev = report.evals[m.ply];
     const second = ev?.lines[1];
-    const alt = ev && second && second.pv[0] && second.pv[0] !== pv[0] && expectedPointsLoss(ev.lines[0].score, second.score, m.color) < LOSS_EXCELLENT ? second.pv[0] : null;
+    const alt = ev && second && second.pv[0] && second.pv[0] !== pv[0] && expectedPointsLoss(ev.lines[0].score, second.score, m.color) < NEAR_BEST_LOSS ? second.pv[0] : null;
     const firstIdx = setup ? 1 : 0;
     const alts = alt && validateLine(fen, [...(setup ? [setup.uci] : []), alt]) === null ? { [firstIdx]: [alt] } : null;
     out.push({

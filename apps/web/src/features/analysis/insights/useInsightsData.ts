@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { parsePgnGame, REPORT_VERSION } from '@knightfall/core';
+import { REPORT_VERSION } from '@knightfall/core';
 import { db, type StoredAnalysis, type StoredGame } from '../../../shared/db.ts';
-import { saveAnalysis, useAnalysisPrefs } from '../../../shared/analysis/index.ts';
-import { buildReportOffThread } from '../../../shared/analysis/reportClient.ts';
+import { useAnalysisPrefs } from '../../../shared/analysis/index.ts';
+import { rebuildAnalysis } from '../../../shared/analysis/refresh.ts';
 import { buildInsights, staleKeys, type InsightsData } from './insightsLogic.ts';
 
 interface Row {
@@ -51,11 +51,7 @@ export function useInsightsData(): InsightsState {
     let live = true;
     (async () => {
       try {
-        const parsed = parsePgnGame(row.game.pgn);
-        if (!parsed.ok || parsed.game.fens.length !== row.analysis.report.evals.length) throw new Error('cannot rebuild');
-        const g = parsed.game;
-        const report = await buildReportOffThread({ startFen: g.startFen, sans: g.sans, ucis: g.ucis, fens: g.fens, evals: row.analysis.report.evals, ratings: { white: row.game.white.rating, black: row.game.black.rating } });
-        await saveAnalysis({ ...row.analysis, report });
+        await rebuildAnalysis(row.analysis, row.game);
       } catch {
         failed.current.add(next);
       }

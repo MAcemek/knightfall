@@ -1,6 +1,6 @@
 import { Chess, type Move } from 'chess.js';
 import {
-  addDays, centipawnLoss, uciToMove,
+  addDays, centipawnLoss, CLEAR_ERROR_LOSS, isRealBlunder, uciToMove,
   type GameReport, type MoveClass, type PositionEval, type Puzzle, type Side,
 } from '@knightfall/core';
 import type { StoredGame } from '../../shared/db.ts';
@@ -49,7 +49,6 @@ export const MIN_GAME_ITEMS = 4;
 export const MIN_GAME_KIND = 2;
 
 const SAFE_CLASSES: readonly MoveClass[] = ['best', 'great', 'brilliant', 'excellent', 'good'];
-const BLUNDER_CLASSES: readonly MoveClass[] = ['blunder', 'mistake'];
 const PIECE_NAME: Record<string, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 
 /* ---------------------------------- chess helpers ---------------------------------- */
@@ -166,7 +165,9 @@ export function fromGames(rows: readonly GameRow[], users: KnownUsers): CheckIte
       if (seen.has(id)) continue;
       const evalAfter = report.evals[move.ply + 1];
       if (!evalAfter) continue;
-      const isBlunder = BLUNDER_CLASSES.includes(move.class);
+      const isError = move.class === 'mistake' || isRealBlunder(report, move);
+      // A small slip is neither safe nor a fair "blunder": leave it out.
+      const isBlunder = isError && move.epLoss >= CLEAR_ERROR_LOSS;
       const isSafe = SAFE_CLASSES.includes(move.class) || (move.class === 'book' && move.phase !== 'opening');
       if (!isBlunder && !isSafe) continue;
       if (sideToMove(move.fenBefore) !== me) continue;

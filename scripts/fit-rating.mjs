@@ -1,7 +1,5 @@
-// NOTE: packages/core/src/analysis/rating.ts uses the linear fit this script prints at the end
-// ("accuracy ~ a + b * rating", about a = 61.2, b = 0.00918 on data/rating-samples.json): the game-rating
-// estimate anchors on the player's known rating and shifts by (accuracy - typical) / b / 2. If the samples are
-// refreshed, copy the new a and b into RATING_FIT there.
+// NOTE: the game-rating estimate (packages/core/src/analysis/rating.ts) no longer uses this script's fit. Since 2026-12
+// it is fitted on accuracies and game ratings shown by chess.com.
 //
 // Calibrate Game Review's "estimated game rating" against real games.
 //

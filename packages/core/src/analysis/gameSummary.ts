@@ -1,4 +1,5 @@
 import { coachMoveText } from './coach.ts';
+import { meanAccuracy } from './expectedPoints.ts';
 import type { Motif } from './insight.ts';
 import type { AnalysedMove, GamePhase, GameReport, MoveClass, Side } from './types.ts';
 
@@ -44,7 +45,7 @@ export interface GameSummary {
 
 const BAD: ReadonlySet<MoveClass> = new Set<MoveClass>(['inaccuracy', 'mistake', 'miss', 'blunder']);
 /** Accuracy (0..100) a phase needs to be called out. */
-const GOOD_PHASE = 85;
+const GOOD_PHASE = 82;
 /** Moves a phase needs before its accuracy means anything. */
 const MIN_PHASE_MOVES = 3;
 /** Fewest moves of a side before "no blunders" is worth saying. */
@@ -78,7 +79,6 @@ const MOTIF_ORDER = Object.keys(MOTIF_PRACTISE) as Motif[];
 
 const sideName = (s: Side) => (s === 'w' ? 'White' : 'Black');
 const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
-const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 function firstSentence(text: string): string {
   const m = /^.*?[.!?](?=\s|$)/.exec(text);
@@ -108,7 +108,7 @@ function wentWellFor(moves: AnalysedMove[], side: Side, known: boolean): Fact[] 
   found('great', 1, 'great');
   const phaseAcc = (phase: GamePhase) => {
     const xs = mine.filter((m) => m.phase === phase).map((m) => m.accuracy);
-    return xs.length >= MIN_PHASE_MOVES ? mean(xs) : null;
+    return xs.length >= MIN_PHASE_MOVES ? meanAccuracy(xs) : null;
   };
   const opening = phaseAcc('opening');
   if (opening !== null && opening > GOOD_PHASE) out.push({ rank: 2, side, text: `${poss} opening was accurate: ${Math.round(opening)}% accuracy.` });

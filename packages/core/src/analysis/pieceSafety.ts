@@ -2,8 +2,7 @@ import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'che
 
 /**
  * Piece safety on a real board: who attacks a piece (including batteries), who defends it, whether it can
- * be won, whether taking it walks into a bigger counter-threat, and whether it is trapped. These drive the
- * "great" and "brilliant" classes. Behaviour follows WintrChess's documented rules; reimplemented here.
+ * be won (the coach's wording), and how much material a move offers (the "brilliant" class).
  */
 
 export interface BoardPiece {
@@ -203,73 +202,27 @@ export function unsafePieces(fen: string, color: Color, played?: Pick<Move, 'cap
   );
 }
 
-/** Direct attacks on `color`'s unsafe pieces worth at least the threatened piece (other than itself). */
-function counterThreats(fen: string, threatened: BoardPiece, color: Color, played?: Pick<Move, 'captured'>): PieceMove[] {
-  return unsafePieces(fen, color, played)
-    .filter((p) => p.square !== threatened.square && PIECE_VALUE[p.type] >= PIECE_VALUE[threatened.type])
-    .flatMap((p) => attackingMoves(fen, p, false));
+/** Material the side to move wins on `square` by capturing there, cheapest piece first, with best play by both sides. */
+function exchangeGain(b: Chess, square: Square): number {
+  // Real legal moves, so a pinned piece neither captures nor defends.
+  const captures = b.moves({ verbose: true }).filter((m) => m.to === square && m.captured && !m.isEnPassant());
+  if (!captures.length) return 0;
+  const m = captures.reduce((x, y) => (PIECE_VALUE[y.piece] < PIECE_VALUE[x.piece] ? y : x));
+  b.move(m);
+  const gain = PIECE_VALUE[m.captured!] - exchangeGain(b, square);
+  b.undo();
+  return Math.max(0, gain);
 }
 
-function mateInOneAvailable(b: Chess): boolean {
-  return b.moves().some((san) => san.includes('#'));
-}
-
-function replay(fen: string, m: PieceMove | Move): { b: Chess; move: Move } | null {
+/**
+ * Material points `played` offers with the piece it moved: what the opponent wins by taking it (after every
+ * recapture on that square), less what the move itself captured. A trade is 0 or less. `fen` is the position after it.
+ */
+export function sacrificedMaterial(fen: string, played: Pick<Move, 'to' | 'captured' | 'piece'>): number {
+  if (played.piece === 'p' || played.piece === 'k') return 0;
   const b = board(fen);
-  if (!b) return null;
-  try {
-    const move = b.move({ from: m.from, to: m.to, promotion: m.promotion });
-    return { b, move };
-  } catch {
-    return null;
-  }
-}
-
-/** Playing `acting` creates a new counter-threat at least as big as the threat on `threatened`. */
-export function moveCreatesGreaterThreat(fen: string, threatened: BoardPiece, acting: PieceMove | Move): boolean {
-  const before = new Set(counterThreats(fen, threatened, acting.color).map(moveKey));
-  const r = replay(fen, acting);
-  if (!r) return false;
-  const after = counterThreats(r.b.fen(), threatened, acting.color, r.move);
-  if (after.some((m) => !before.has(moveKey(m)))) return true;
-  return PIECE_VALUE[threatened.type] < PIECE_VALUE.q && mateInOneAvailable(r.b);
-}
-
-/** After `acting`, some counter-threat at least as big as the threat on `threatened` exists. */
-export function moveLeavesGreaterThreat(fen: string, threatened: BoardPiece, acting: PieceMove | Move): boolean {
-  const r = replay(fen, acting);
-  if (!r) return false;
-  if (counterThreats(r.b.fen(), threatened, acting.color).length > 0) return true;
-  return PIECE_VALUE[threatened.type] < PIECE_VALUE.q && mateInOneAvailable(r.b);
-}
-
-/** Every one of `actingMoves` runs into a counter-threat (true for an empty list). */
-export function hasDangerLevels(
-  fen: string,
-  threatened: BoardPiece,
-  actingMoves: (PieceMove | Move)[],
-  strategy: 'creates' | 'leaves' = 'leaves',
-): boolean {
-  return actingMoves.every((m) =>
-    strategy === 'creates' ? moveCreatesGreaterThreat(fen, threatened, m) : moveLeavesGreaterThreat(fen, threatened, m),
-  );
-}
-
-/** Unsafe where it stands and on every square it can go to (or moving it hands over a bigger threat). */
-export function isPieceTrapped(fen: string, piece: BoardPiece, dangerLevels = true): boolean {
-  const calibrated = withTurn(fen, piece.color);
-  const b = board(calibrated);
-  if (!b) return false;
-  const standingSafe = isPieceSafe(calibrated, piece);
-  const escapes = b.moves({ square: piece.square, verbose: true });
-  const allUnsafe = escapes.every((m) => {
-    if (m.captured === 'k') return false;
-    if (dangerLevels && moveCreatesGreaterThreat(calibrated, piece, m)) return true;
-    const r = replay(calibrated, m);
-    if (!r) return false;
-    return !isPieceSafe(r.b.fen(), { ...piece, square: r.move.to }, r.move);
-  });
-  return !standingSafe && allUnsafe;
+  if (!b) return 0;
+  return exchangeGain(b, played.to) - (played.captured ? PIECE_VALUE[played.captured] : 0);
 }
 
 /* ---------- Material (phase detection) ---------- */

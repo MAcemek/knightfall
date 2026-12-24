@@ -116,6 +116,12 @@ export function App() {
     return () => clearTimeout(t);
   }, []);
 
+  // Saved reviews made with older rules are brought up to date in the background, well after the page has loaded.
+  useEffect(() => {
+    const t = setTimeout(() => void import('./shared/analysis/refresh.ts').then((m) => m.refreshOldAnalyses()).catch(() => undefined), 6000);
+    return () => clearTimeout(t);
+  }, []);
+
   return (
     <div className="flex min-h-dvh flex-col bg-ink-950 lg:flex-row">
       {/* Sidebar (desktop) */}

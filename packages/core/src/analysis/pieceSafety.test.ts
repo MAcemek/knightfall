@@ -1,8 +1,8 @@
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import {
-  attackingMoves, boardPieces, captureSquare, defendingMoves, hasDangerLevels, isPieceSafe, isPieceTrapped, PIECE_VALUE,
-  pieceMaterial, unsafePieces, withTurn, type BoardPiece,
+  attackingMoves, boardPieces, captureSquare, defendingMoves, isPieceSafe, PIECE_VALUE,
+  pieceMaterial, sacrificedMaterial, unsafePieces, withTurn, type BoardPiece,
 } from './pieceSafety.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -98,28 +98,39 @@ describe('isPieceSafe rules', () => {
   });
 });
 
-describe('unsafePieces and threats', () => {
+describe('unsafePieces', () => {
   it('lists unsafe non-pawn pieces worth more than what was just captured', () => {
     const fen = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1';
     expect(unsafePieces(fen, 'w')).toEqual([piece('e4', 'n', 'w')]);
     expect(unsafePieces(fen, 'w', { captured: 'n' })).toEqual([]);
     expect(unsafePieces(fen, 'b')).toEqual([]);
   });
-  it('hasDangerLevels is true for an empty list and checks every acting move', () => {
-    const fen = '4k3/8/8/3p4/4N3/8/8/4K3 w - - 0 1';
-    expect(hasDangerLevels(fen, piece('e4', 'n', 'w'), [])).toBe(true);
-    const direct = attackingMoves(fen, piece('e4', 'n', 'w'), false);
-    expect(hasDangerLevels(fen, piece('e4', 'n', 'w'), direct)).toBe(false);
-  });
 });
 
-describe('isPieceTrapped', () => {
-  it('a bishop on a7 attacked by a rook, with b8 covered and b6 guarded by a pawn, is trapped', () => {
-    const fen = 'r3k3/B1p5/1p6/8/8/8/8/4K3 w - - 0 1';
-    expect(isPieceTrapped(fen, piece('a7', 'b', 'w'))).toBe(true);
+describe('sacrificedMaterial: what the move offers with the piece it moved', () => {
+  const after = (fen: string, uci: string) => {
+    const c = new Chess(fen);
+    const m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    return sacrificedMaterial(c.fen(), m);
+  };
+  it('a knight taken by a pawn for nothing offers 3, for a pawn 2', () => {
+    expect(after('4k3/8/4p3/8/8/2N5/8/4K3 w - - 0 1', 'c3d5')).toBe(3);
+    expect(after('4k3/8/4p3/3p4/8/2N5/8/4K3 w - - 0 1', 'c3d5')).toBe(2);
   });
-  it('is not trapped when a safe square exists, or when the piece is safe where it stands', () => {
-    expect(isPieceTrapped('r3k3/B1p5/8/8/8/8/8/4K3 w - - 0 1', piece('a7', 'b', 'w'))).toBe(false);
-    expect(isPieceTrapped(START, piece('c1', 'b', 'w'))).toBe(false);
+  it('recaptures count: a defended knight taken by a knight offers nothing', () => {
+    expect(after('4k3/8/5n2/8/4P3/2N5/8/4K3 w - - 0 1', 'c3d5')).toBe(0);
+    // Taken by a pawn, a pawn comes back: 3 - 1.
+    expect(after('4k3/8/4p3/8/4P3/2N5/8/4K3 w - - 0 1', 'c3d5')).toBe(2);
+  });
+  it('a queen for two rooks is a trade, not a sacrifice', () => {
+    expect(after('1r4k1/5p2/3p2nB/p2P4/2p1P3/2P5/PrQ5/2K3R1 w - - 3 36', 'c2b2')).toBeLessThan(2);
+  });
+  it('a pinned piece cannot take, and pawns and kings never count', () => {
+    // The e7 bishop is pinned to its king by the e1 rook: it cannot take on d6.
+    expect(after('4k3/4b3/8/8/4N3/8/8/K3R3 w - - 0 1', 'e4d6')).toBe(0);
+    expect(after('4k3/8/4p3/8/3P4/8/8/4K3 w - - 0 1', 'd4d5')).toBe(0);
+  });
+  it('is 0 for a broken position', () => {
+    expect(sacrificedMaterial('nonsense', { to: 'd5', piece: 'n' })).toBe(0);
   });
 });

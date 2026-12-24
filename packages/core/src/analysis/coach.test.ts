@@ -28,7 +28,7 @@ describe('accuracyGrade', () => {
   it('maps a mean accuracy to a class icon, with null for none', () => {
     expect(accuracyGrade(null)).toBeNull();
     const cases: [number, MoveClass][] = [
-      [100, 'best'], [95, 'best'], [94.9, 'excellent'], [85, 'excellent'], [84.9, 'good'], [70, 'good'],
+      [100, 'best'], [92, 'best'], [91.9, 'excellent'], [82, 'excellent'], [81.9, 'good'], [70, 'good'],
       [69.9, 'inaccuracy'], [55, 'inaccuracy'], [54.9, 'mistake'], [40, 'mistake'], [39.9, 'blunder'], [0, 'blunder'],
     ];
     for (const [acc, cls] of cases) expect(accuracyGrade(acc)).toBe(cls);

@@ -61,7 +61,7 @@ export interface AnalysedMove {
   winAfter: number;
   /** Expected points (0..1) the mover gave away. */
   epLoss: number;
-  /** 103.16·e^(−4·epLoss) − 3.17 (about −1.3..100). */
+  /** What the move adds to a mean accuracy (epMoveAccuracy: about −106..101.6). Only show means of it. */
   accuracy: number;
   /** Centipawns lost by the mover (0 when the move kept or improved the eval). */
   cpLoss: number;
@@ -77,7 +77,7 @@ export interface SideNumbers {
 }
 
 /** Version of the classification rules. A stored report with another version is rebuilt from its evals. */
-export const REPORT_VERSION = 5;
+export const REPORT_VERSION = 6;
 
 export interface GameReport {
   version: typeof REPORT_VERSION;
@@ -85,9 +85,9 @@ export interface GameReport {
   moves: AnalysedMove[];
   /** moves.length + 1 entries. */
   evals: PositionEval[];
-  /** Mean move accuracy per side (expected-points model). */
+  /** Mean move accuracy per side, 0..100. */
   accuracy: SideNumbers;
-  /** Lichess-formula accuracy, used only to estimate a game rating (its calibration data is Lichess's). */
+  /** Accuracy by Lichess's published formula, for comparison with Lichess's own number. Not shown. */
   ratingAccuracy: SideNumbers;
   /** Estimated rating of each side's play in this game. */
   estimatedRating: SideNumbers;

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { entriesOf, LIBRARY, sanitizeLibraryTicks, toggleLibraryTick } from './libraryLogic.ts';
+import { entriesOf, filterLibrary, goodForNow, LIBRARY, sanitizeLibraryTicks, TOPICS, toggleLibraryTick } from './libraryLogic.ts';
 
 describe('LIBRARY', () => {
   it('has unique ids and every group', () => {
     expect(new Set(LIBRARY.map((e) => e.id)).size).toBe(LIBRARY.length);
     expect(entriesOf('videos')).toHaveLength(8);
     expect(entriesOf('books')).toHaveLength(7);
-    expect(entriesOf('tools')).toHaveLength(13);
+    expect(entriesOf('tools')).toHaveLength(15);
+    const tools = entriesOf('tools').map((e) => e.id);
+    const at = tools.indexOf('t-lichess-study');
+    expect(tools.slice(at + 1, at + 3)).toEqual(['t-endgame-ai', 't-taketaketake']);
   });
   it('uses https links only, without prices in the text', () => {
     for (const e of LIBRARY) {
@@ -51,5 +54,25 @@ describe('library ticks', () => {
     expect(toggleLibraryTick([], 'b-woodpecker')).toEqual(['b-woodpecker']);
     expect(toggleLibraryTick(['b-woodpecker'], 'b-woodpecker')).toEqual([]);
     expect(toggleLibraryTick(['b-woodpecker'], 'unknown')).toEqual(['b-woodpecker']);
+  });
+});
+
+describe('library topics', () => {
+  it('filters by topic', () => {
+    expect(filterLibrary('all')).toEqual([...LIBRARY]);
+    for (const { id } of TOPICS) expect(filterLibrary(id).length).toBeGreaterThan(0);
+    expect(filterLibrary('games').map((e) => e.id)).toContain('t-taketaketake');
+    expect(filterLibrary('endgames').map((e) => e.id)).toContain('t-endgame-ai');
+    expect(filterLibrary('endgames').map((e) => e.id)).not.toContain('t-taketaketake');
+  });
+  it('suggests up to three unticked entries for the focus theme', () => {
+    expect(goodForNow(null, [])).toEqual([]);
+    expect(goodForNow('nope', [])).toEqual([]);
+    expect(goodForNow('mateIn2', [])).toEqual(filterLibrary('tactics').slice(0, 3));
+    expect(goodForNow('kingsideAttack', [])).toEqual(filterLibrary('tactics').slice(0, 3));
+    const first = filterLibrary('endgames')[0].id;
+    const got = goodForNow('rookEndgame', [first]);
+    expect(got).toHaveLength(3);
+    expect(got.map((e) => e.id)).not.toContain(first);
   });
 });

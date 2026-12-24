@@ -42,6 +42,7 @@ function rows(): Record<TableName, unknown[]> {
       { key: 'coachPlan', value: { startDate: '2026-11-24' } },
       { key: 'coachActivity', value: { games: [] } },
       { key: 'blunderCheck', value: { days: {} } },
+      { key: 'patternStats', value: { stats: {}, days: {} } },
       { key: 'dailyNotes', value: [] },
       { key: 'coachLibrary', value: ['book-1'] },
       { key: 'woodNext', value: ['game-li-a-12'] },
@@ -142,7 +143,7 @@ describe('parseBackup', () => {
     }
     expect(r.summary.skipped).toBe(0);
     const kvKeys = r.backup.tables.kv.map((x) => x.key).sort();
-    expect(kvKeys).toEqual(['achievementsSeeded', 'assignMemberId', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'tourState', 'woodNext']);
+    expect(kvKeys).toEqual(['achievementsSeeded', 'assignMemberId', 'battleRating', 'blunderCheck', 'coachActivity', 'coachLibrary', 'coachPlan', 'dailyNotes', 'openingFamilies', 'patternStats', 'playerName', 'puzzleRating', 'puzzleStreak', 'reviewCursor', 'settings', 'tourState', 'woodNext']);
   });
 
   it('ignores device keys found in a file', () => {

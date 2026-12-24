@@ -1,5 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Button, Icons, Panel, Pill } from '../../shared/ui.tsx';
+import { GamePatterns } from './GamePatterns.tsx';
+import { PATTERN_DAY } from './patternLogic.ts';
+import { usePatternStats } from './patternStore.ts';
 import { ProgressBar } from '../woodpecker/parts.tsx';
 import { PHASES, weekInfo, type CoachPlan } from './planLogic.ts';
 import { StopCards, SyncLine } from './StopCards.tsx';
@@ -134,6 +137,27 @@ function NextUp({ task, auto, today }: { task: Task | null; auto: TodayData['aut
   );
 }
 
+const cardClass =
+  'flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-ink-700/60 bg-ink-850 p-4 shadow-xl shadow-black/20 transition hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400';
+
+/** The pattern drill. Not a task: it counts neither in the day's total nor in the week. */
+function SpotCard({ today }: { today: string }) {
+  const stats = usePatternStats();
+  const n = Math.min(PATTERN_DAY, stats?.days[today] ?? 0);
+  return (
+    <Link to="/coach/patterns" className={cardClass}>
+      <span className="min-w-0">
+        <span className="block text-lg font-extrabold">Spot the pattern</span>
+        <span className="block text-sm text-ink-300">Name {PATTERN_DAY} patterns, about 3 minutes</span>
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 text-sm font-bold text-ink-300">
+        {n >= PATTERN_DAY && <span className="text-good-400">{Icons.check('h-5 w-5')}</span>}
+        {n} of {PATTERN_DAY} today
+      </span>
+    </Link>
+  );
+}
+
 function TodayBody({ plan, data, sync }: { plan: CoachPlan; data: TodayData; sync: CoachSync }) {
   const stop = useStopState(data.today, plan.startDate);
   const { today, tasks, auto, ticks, summary, next } = data;
@@ -166,10 +190,9 @@ function TodayBody({ plan, data, sync }: { plan: CoachPlan; data: TodayData; syn
             )}
             <p className="mt-3 text-xs text-ink-400">Tasks that show a count tick themselves when you do them in the app. The others you tick by hand.</p>
           </Panel>
-          <Link
-            to="/coach/week"
-            className="flex min-h-11 items-center justify-between gap-3 rounded-2xl border border-ink-700/60 bg-ink-850 p-4 shadow-xl shadow-black/20 transition hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ember-400"
-          >
+          <SpotCard today={today} />
+          <GamePatterns patterns={data.patterns} reviewed={data.reviewed} />
+          <Link to="/coach/week" className={cardClass}>
             <span className="min-w-0">
               <span className="block text-lg font-extrabold">This week so far</span>
               <span className="block text-sm text-ink-300">{weekLine(data.weekDays)}</span>

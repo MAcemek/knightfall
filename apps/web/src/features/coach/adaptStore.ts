@@ -2,6 +2,7 @@ import { REPORT_VERSION } from '@knightfall/core';
 import { db, type StoredGame } from '../../shared/db.ts';
 import { buildInsights } from '../analysis/insights/insightsLogic.ts';
 import { clockNote, pickFocus, type Focus, type MotifCount, type ThemeRow } from './adaptLogic.ts';
+import { gamePatterns, type GamePattern } from './patternLogic.ts';
 import { readProgress } from './progressStore.ts';
 
 /* ---------- what the list adapts to ---------- */
@@ -12,9 +13,13 @@ export interface Snapshot {
   blunderAvg: number | null;
   blunderGames: number;
   clock: string | null;
+  /** The mistakes made most often in the reviewed games. */
+  patterns: GamePattern[];
+  /** Reviewed games behind them. */
+  reviewed: number;
 }
 
-export const EMPTY_SNAPSHOT: Snapshot = { focus: null, blunderAvg: null, blunderGames: 0, clock: null };
+export const EMPTY_SNAPSHOT: Snapshot = { focus: null, blunderAvg: null, blunderGames: 0, clock: null, patterns: [], reviewed: 0 };
 const THEME_MODES: ReadonlySet<string> = new Set(['rated', 'casual', 'rush', 'theme', 'review']);
 const THEME_ROWS = 300;
 const MOTIF_GAMES = 30;
@@ -45,6 +50,11 @@ async function buildSnapshot(start: number, users: { lichessUser: string; chessc
     blunderAvg: progress.blunders.last,
     blunderGames: progress.blunders.games.last,
     clock: clockNote(progress.clocks),
+    patterns: gamePatterns(
+      insights.motifs,
+      inputs.map((input) => ({ playedAt: input.game.playedAt, motifs: buildInsights([input], users, REPORT_VERSION).motifs })),
+    ),
+    reviewed: insights.games,
   };
 }
 

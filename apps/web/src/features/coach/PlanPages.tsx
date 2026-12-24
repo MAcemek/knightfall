@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAnalysisPrefs } from '../../shared/analysis/index.ts';
 import { Button, Modal, Panel } from '../../shared/ui.tsx';
 import { blankForm, formFromPlan } from './formLogic.ts';
@@ -18,17 +18,30 @@ export function SetupPage() {
   const prefs = useAnalysisPrefs();
   const today = useLocalToday();
   return (
-    <Panel>
-      <h2 className="text-lg font-extrabold">Set up your 12 weeks</h2>
-      <p className="mb-4 mt-1 text-sm text-ink-400">A daily list of short tasks, a limit on bullet and a stop rule for blitz. Add your username if you have one, pick a start date and go. Ratings and targets can be filled in later.</p>
-      {prefs === undefined ? (
-        <p className="text-sm text-ink-400" role="status">
-          Loading.
-        </p>
-      ) : (
-        <PlanForm initial={blankForm(prefs.chesscomUser, today)} submitLabel="Start the plan" onSubmit={save} />
-      )}
-    </Panel>
+    <div className="space-y-4">
+      <Panel>
+        <h2 className="text-lg font-extrabold">Just want to train?</h2>
+        <div className="flex flex-wrap gap-x-5">
+          <Link to="/coach/patterns" className="inline-flex min-h-11 items-center font-semibold text-ember-400 hover:text-ember-300">
+            Patterns
+          </Link>
+          <Link to="/coach/library" className="inline-flex min-h-11 items-center font-semibold text-ember-400 hover:text-ember-300">
+            Library
+          </Link>
+        </div>
+      </Panel>
+      <Panel>
+        <h2 className="text-lg font-extrabold">Set up your 12 weeks</h2>
+        <p className="mb-4 mt-1 text-sm text-ink-400">A daily list of short tasks, a limit on bullet and a stop rule for blitz. Add your username if you have one, pick a start date and go. Ratings and targets can be filled in later.</p>
+        {prefs === undefined ? (
+          <p className="text-sm text-ink-400" role="status">
+            Loading.
+          </p>
+        ) : (
+          <PlanForm initial={blankForm(prefs.chesscomUser, today)} submitLabel="Start the plan" onSubmit={save} />
+        )}
+      </Panel>
+    </div>
   );
 }
 

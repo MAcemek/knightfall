@@ -366,6 +366,8 @@ export const KEYS = {
   dailyNotes: 'dailyNotes',
   /** Ticked library entries (features/coach): ids. */
   coachLibrary: 'coachLibrary',
+  /** Pattern drill (features/coach): the last results per pattern and answers per local day. */
+  patternStats: 'patternStats',
   /** The bot game being played (features/play). Belongs to this device. */
   botGame: 'botGame',
   /** The over-the-board game being played (legacy/otb). Belongs to this device. */

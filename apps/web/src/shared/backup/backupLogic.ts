@@ -393,6 +393,7 @@ function kvValueOk(key: string, v: unknown): boolean {
     case 'dailyNotes':
       return Array.isArray(v);
     case 'blunderCheck':
+    case 'patternStats':
     case 'coachPlan':
     case 'coachActivity':
       return isObj(v);

@@ -10,6 +10,7 @@ import { activeSet, readSetAttempts } from '../woodpecker/woodStore.ts';
 import { currentCycle, isUsableSet, pace } from '../woodpecker/woodLogic.ts';
 import { adaptTasks, checkTarget, countFocusAttempts, FOCUS_TARGET, NO_ADAPT, WOOD_AHEAD_MINUTES, woodAdvice, type Adapt } from './adaptLogic.ts';
 import { EMPTY_SNAPSHOT, readSnapshot } from './adaptStore.ts';
+import type { GamePattern } from './patternLogic.ts';
 import { planWeekStart, type CoachPlan } from './planLogic.ts';
 import { readPlan } from './planStore.ts';
 import { putDay } from './stopStore.ts';
@@ -35,6 +36,9 @@ export interface TodayData {
   next: Task | null;
   /** Days of this plan week with a task done, counted the way the Week page counts them. */
   weekDays: number;
+  /** The mistakes repeated in the reviewed games, and how many games were reviewed. Empty without a plan. */
+  patterns: GamePattern[];
+  reviewed: number;
 }
 
 /** The local date, re-read every 30 seconds and when the page becomes visible again, so a page left open over midnight moves on. */
@@ -110,7 +114,7 @@ export async function readToday(today: string, now = Date.now()): Promise<TodayD
   const ticks = cleanTicks(dayRow?.ticks);
   const weekFirst = plan ? planWeekStart(plan.startDate, today) : '';
   const weekDays = plan ? weekActivity({ ...(await readWeek(weekFirst, today)), weekFirst, today, plan }).daysActive : 0;
-  return { today, plan, tasks, auto, ticks, summary: summary(tasks, auto, ticks), next: nextTask(tasks, auto, ticks), weekDays };
+  return { today, plan, tasks, auto, ticks, summary: summary(tasks, auto, ticks), next: nextTask(tasks, auto, ticks), weekDays, patterns: snapshot.patterns, reviewed: snapshot.reviewed };
 }
 
 /** Live data for today. Undefined while loading. Moves on to the next day by itself. */

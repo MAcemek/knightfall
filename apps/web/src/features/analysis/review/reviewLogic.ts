@@ -73,6 +73,35 @@ export function nearestPoint(points: readonly (GraphPoint | null)[], x: number):
   return best;
 }
 
+export interface PhaseMark {
+  x: number;
+  /** '' when there is no room for it. */
+  label: string;
+}
+
+/**
+ * Dividers at the first middlegame and first endgame move. Label widths are in viewBox units and sized for the
+ * narrowest graph (about 260px for a 600 wide viewBox), where the 10px text takes the most room.
+ */
+export function phaseMarks(moves: readonly Pick<AnalysedMove, 'ply' | 'phase'>[], geom: GraphGeometry, width = 600): PhaseMark[] {
+  const marks: { x: number; label: string; w: number }[] = [];
+  for (const [phase, label, w] of [['middlegame', 'Middlegame', 145], ['endgame', 'Endgame', 110]] as const) {
+    const first = moves.find((m) => m.phase === phase);
+    const point = first ? geom.points[first.ply + 1] : null;
+    if (point) marks.push({ x: point.x, label, w });
+  }
+  return marks.map((m, i) => {
+    const limit = marks[i + 1]?.x ?? width;
+    return { x: m.x, label: m.x + m.w <= limit ? m.label : '' };
+  });
+}
+
+/** The position an arrow key moves the graph slider to, or null when the key is not the slider's. */
+export function sliderStep(key: string, current: number | null, count: number): number | null {
+  if (current === null || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return null;
+  return Math.max(0, Math.min(count - 1, current + (key === 'ArrowLeft' ? -1 : 1)));
+}
+
 export interface MoveRow {
   moveNumber: number;
   white: AnalysedMove | null;

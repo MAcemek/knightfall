@@ -1,15 +1,16 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { accuracyGrade, coachSummary, gameSummary, type GameReport, type GameSummary, type MoveClass, type Side, type SideNumbers } from '@knightfall/core';
+import { accuracyGrade, coachSummary, gameSummary, type GameReport, type GameSummary, type MoveClass, type Side } from '@knightfall/core';
 import { MOVE_CLASS_META, MoveGlyph, REPORT_TABLE_CLASSES } from '../../../shared/analysis/index.ts';
 import type { StoredGame } from '../../../shared/db.ts';
 import { motionOff } from '../../../shared/settings.ts';
 import { Button } from '../../../shared/ui.tsx';
 import { CoachBubble } from './CoachBubble.tsx';
 import { EvalGraph, type GraphDot } from './parts.tsx';
-import { moveLabel } from './reviewExtras.ts';
-import type { GraphGeometry } from './reviewLogic.ts';
+import { moveLabel, phaseRows, siteAccuracyLine } from './reviewExtras.ts';
+import { phaseMarks, type GraphGeometry } from './reviewLogic.ts';
+import { formatSpent, timeAdvice, timeStats, type TimeControl } from './timeLogic.ts';
 
 /** Where the collapsible part of the count table starts. */
 const COLLAPSE_FROM = REPORT_TABLE_CLASSES.indexOf('inaccuracy');
@@ -17,40 +18,38 @@ const COLLAPSE_FROM = REPORT_TABLE_CLASSES.indexOf('inaccuracy');
 const fmt1 = (n: number | null) => (n === null ? '—' : n.toFixed(1));
 const fmtRating = (n: number | null) => (n === null ? '—' : String(Math.round(n)));
 
-function Divider() {
-  return <div className="h-px w-full bg-ink-700/70" role="separator" />;
-}
+/** White | row label | Black. The scoreboard and the counts table share it so their columns line up. */
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_6.75rem_minmax(0,1fr)] items-center gap-1.5';
 
-function SectionRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2">
-      <span className="text-sm font-semibold text-ink-300">{label}</span>
-      {children}
-    </div>
-  );
+function RowLabel({ children }: { children: ReactNode }) {
+  return <span className="text-center text-xs font-semibold text-ink-300">{children}</span>;
 }
 
 /** A white-side or black-side value box. */
 function SideBox({ side, children, caption }: { side: Side; children: ReactNode; caption?: string }) {
   return (
     <div
-      className={`rounded-lg px-2 py-2 text-center ${side === 'w' ? 'bg-ink-100 text-ink-900' : 'border border-ink-600 bg-ink-950 text-ink-100'}`}
+      className={`rounded-lg px-1 py-2 text-center ${side === 'w' ? 'bg-ink-100 text-ink-900' : 'border border-ink-600 bg-ink-950 text-ink-100'}`}
       aria-label={side === 'w' ? 'White' : 'Black'}
     >
-      <div className="font-mono text-lg font-extrabold leading-none">{children}</div>
+      <div className="font-mono text-base font-extrabold leading-none min-[360px]:text-lg">{children}</div>
       {caption && <div className="mt-1 text-[10px] font-semibold uppercase tracking-wider opacity-60">{caption}</div>}
     </div>
   );
 }
 
-function Avatar({ name, side, mine }: { name: string; side: Side; mine: boolean }) {
+function Player({ name, rating, side, mine }: { name: string; rating: number | undefined; side: Side; mine: boolean }) {
   const initial = (name.trim()[0] ?? '?').toUpperCase();
   return (
-    <div
-      className={`mx-auto flex h-12 w-12 items-center justify-center rounded-lg text-xl font-extrabold ${side === 'w' ? 'bg-ink-200 text-ink-900' : 'bg-ink-700 text-ink-100'} ${mine ? 'ring-2 ring-good-500' : ''}`}
-      aria-hidden
-    >
-      {initial}
+    <div className="min-w-0 space-y-1 self-start text-center">
+      <div
+        className={`mx-auto flex h-12 w-12 items-center justify-center rounded-lg text-xl font-extrabold ${side === 'w' ? 'bg-ink-200 text-ink-900' : 'bg-ink-700 text-ink-100'} ${mine ? 'ring-2 ring-good-500' : ''}`}
+        aria-hidden
+      >
+        {initial}
+      </div>
+      <div className="truncate text-xs font-semibold text-ink-200" title={name}>{name}</div>
+      {rating !== undefined && <div className="font-mono text-xs text-ink-400">{rating}</div>}
     </div>
   );
 }
@@ -58,25 +57,30 @@ function Avatar({ name, side, mine }: { name: string; side: Side; mine: boolean 
 /** One count of the table. A non-zero count is a button that opens the review at that side's first such move. */
 function CountCell({ side, cls, n, onOpen }: { side: Side; cls: MoveClass; n: number; onOpen: (side: Side, cls: MoveClass) => void }) {
   const m = MOVE_CLASS_META[cls];
-  const align = side === 'w' ? 'text-right' : 'text-left';
-  if (n === 0) return <span className={`${align} font-mono font-bold text-ink-400`}>0</span>;
+  if (n === 0) return <span className="text-center font-mono font-bold text-ink-400">0</span>;
   return (
     <button
       type="button"
       onClick={() => onOpen(side, cls)}
       aria-label={`${side === 'w' ? 'White' : 'Black'}: ${n} ${m.label.toLowerCase()}. Show these moves`}
       title="Show these moves"
-      className={`${align} -my-1 min-h-9 w-full rounded-md font-mono font-bold underline decoration-dotted underline-offset-4 hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-ember-400 ${m.text}`}
+      className={`-my-1 min-h-9 w-full rounded-md font-mono font-bold underline decoration-dotted underline-offset-4 hover:bg-ink-800 focus-visible:outline-2 focus-visible:outline-ember-400 ${m.text}`}
     >
       {n}
     </button>
   );
 }
 
-function GradeIcon({ value }: { value: number | null }) {
+/** A grade glyph with the rounded accuracy, or a dash. */
+function Grade({ value }: { value: number | null }) {
   const cls = accuracyGrade(value);
-  if (!cls) return <span className="text-center text-ink-400" aria-label="Not available">{'—'}</span>;
-  return <MoveGlyph cls={cls} size={24} className="mx-auto" title={`${MOVE_CLASS_META[cls].label} (${value === null ? '' : Math.round(value)})`} />;
+  if (value === null || !cls) return <span className="text-center text-ink-400" aria-label="Not available">{'—'}</span>;
+  return (
+    <span className="flex items-center justify-center gap-1">
+      <MoveGlyph cls={cls} size={20} title={MOVE_CLASS_META[cls].label} />
+      <span className="font-mono text-sm font-bold text-ink-100">{Math.round(value)}</span>
+    </span>
+  );
 }
 
 function SummaryHeading({ children }: { children: ReactNode }) {
@@ -145,12 +149,57 @@ function SummaryCard({ summary, onSeek }: { summary: GameSummary; onSeek: (index
   );
 }
 
+/** Average time per move for both sides, and one piece of advice for the player. Nothing when no times are known. */
+function TimeSection({ report, mySide, times, clocksMs, timeControl }: {
+  report: GameReport;
+  mySide: Side | null;
+  times: readonly (number | null)[];
+  clocksMs: readonly (number | null)[];
+  timeControl: TimeControl;
+}) {
+  const white = timeStats(report.moves, times, clocksMs, timeControl, 'w');
+  const black = timeStats(report.moves, times, clocksMs, timeControl, 'b');
+  if (white.average === null && black.average === null) return null;
+  const advice = mySide ? timeAdvice(mySide === 'w' ? white : black, 'you') : null;
+  const show = (ms: number | null) => (ms === null ? '—' : formatSpent(ms));
+  return (
+    <section aria-label="Time" className="space-y-2">
+      <h3 className="text-sm font-extrabold text-ink-100">Time</h3>
+      <div className={`${COLUMNS} px-[13px]`}>
+        <SideBox side="w">{show(white.average)}</SideBox>
+        <RowLabel>Average per move</RowLabel>
+        <SideBox side="b">{show(black.average)}</SideBox>
+      </div>
+      {advice && <p className="text-sm text-ink-300">{advice}</p>}
+    </section>
+  );
+}
+
+function HowItWorks() {
+  return (
+    <details className="rounded-xl border border-ink-700/60 px-3 text-sm text-ink-300">
+      <summary className="cursor-pointer py-3 font-bold text-ink-200 focus-visible:outline-2 focus-visible:outline-ember-400">How these numbers work</summary>
+      <div className="space-y-2 pb-3">
+        <p>Each move gets a label by comparing it with the engine's best move, by how much it lowers the chance of winning.</p>
+        <p>Brilliant is a sound sacrifice that is also the best or nearly the best move.</p>
+        <p>Accuracy is worked out from every move. It is set to land close to chess.com's number: about 5 points off on average, more in some games.</p>
+        <p>The game rating is a rough estimate from accuracy and both players' ratings.</p>
+        <p>Another site's engine can see some moves differently.</p>
+      </div>
+    </details>
+  );
+}
+
 export const SummaryView = memo(function SummaryView(props: {
   report: GameReport;
   game: StoredGame;
   mySide: Side | null;
   geom: GraphGeometry;
   dots: GraphDot[];
+  /** Time spent on each move in ms, by ply; null when unknown. */
+  times: readonly (number | null)[];
+  clocksMs: readonly (number | null)[];
+  timeControl: TimeControl;
   mistakeCount: number;
   /** False when the user's side is unknown: Practise first asks "Which side were you?". */
   sideKnown: boolean;
@@ -171,23 +220,21 @@ export const SummaryView = memo(function SummaryView(props: {
   const [asking, setAsking] = useState(false);
   const instant = motionOff();
   const summary = useMemo(() => gameSummary(report, mySide), [report, mySide]);
+  const phases = useMemo(() => phaseMarks(report.moves, geom), [report, geom]);
+  const site = siteAccuracyLine(game);
 
   const rows = REPORT_TABLE_CLASSES.map((c) => ({ c, w: report.counts.white[c], b: report.counts.black[c] }));
-  const sideBySide = (n: SideNumbers) => [n.white, n.black] as const;
-  const advanced: { label: string; v: SideNumbers }[] = [
-    { label: 'Opening', v: report.advanced.opening },
-    { label: 'Tactics', v: report.advanced.tactics },
-    { label: 'Strategy', v: report.advanced.strategy },
-    { label: 'Endgame', v: report.advanced.endgame },
-  ];
+  const byPhase = phaseRows(report);
 
   const countRow = (r: { c: MoveClass; w: number; b: number }) => {
     const m = MOVE_CLASS_META[r.c];
     return (
-      <div key={r.c} className="grid grid-cols-[1fr_2.5rem_1.5rem_2.5rem] items-center gap-2 py-1 text-sm">
-        <span className="font-semibold text-ink-200">{m.label}</span>
+      <div key={r.c} className={`${COLUMNS} py-1 text-sm`}>
         <CountCell side="w" cls={r.c} n={r.w} onOpen={props.onOpenClass} />
-        <MoveGlyph cls={r.c} size={20} className="mx-auto" title={m.label} />
+        <span className="flex min-w-0 items-center gap-1.5 font-semibold text-ink-200">
+          <MoveGlyph cls={r.c} size={20} className="shrink-0" title={m.label} />
+          <span className="truncate">{m.label}</span>
+        </span>
         <CountCell side="b" cls={r.c} n={r.b} onOpen={props.onOpenClass} />
       </div>
     );
@@ -197,30 +244,39 @@ export const SummaryView = memo(function SummaryView(props: {
     <div className="space-y-4">
       <CoachBubble>{coachSummary(report, { perspective: mySide, result: game.result })}</CoachBubble>
 
-      <SummaryCard summary={summary} onSeek={props.onSeek} />
+      <EvalGraph geom={geom} count={report.evals.length} current={null} dots={dots} onSeek={props.onSeek} moves={report.moves} evals={report.evals} phases={phases} />
 
-      <EvalGraph geom={geom} count={report.evals.length} current={null} dots={dots} onSeek={props.onSeek} />
-
-      <section className="space-y-3" aria-label="Players and accuracy">
-        <SectionRow label="Players">
-          <div className="min-w-0 space-y-1.5 text-center">
-            <div className="truncate text-xs font-semibold text-ink-300">{game.white.name}</div>
-            <Avatar name={game.white.name} side="w" mine={mySide === 'w'} />
-          </div>
-          <div className="min-w-0 space-y-1.5 text-center">
-            <div className="truncate text-xs font-semibold text-ink-300">{game.black.name}</div>
-            <Avatar name={game.black.name} side="b" mine={mySide === 'b'} />
-          </div>
-        </SectionRow>
-        <SectionRow label="Accuracy">
+      <section className="space-y-2 rounded-xl border border-ink-700/60 bg-ink-800/60 p-3" aria-label="Players and accuracy">
+        <div className={COLUMNS}>
+          <Player name={game.white.name} rating={game.white.rating} side="w" mine={mySide === 'w'} />
+          <span />
+          <Player name={game.black.name} rating={game.black.rating} side="b" mine={mySide === 'b'} />
+        </div>
+        <div className={COLUMNS}>
           <SideBox side="w">{fmt1(report.accuracy.white)}</SideBox>
+          <RowLabel>Accuracy</RowLabel>
           <SideBox side="b">{fmt1(report.accuracy.black)}</SideBox>
-        </SectionRow>
+        </div>
+        {site && <p className="text-center text-xs text-ink-400">{site}</p>}
+        <div className={COLUMNS}>
+          <SideBox side="w" caption="est.">{fmtRating(report.estimatedRating.white)}</SideBox>
+          <RowLabel>Game rating</RowLabel>
+          <SideBox side="b" caption="est.">{fmtRating(report.estimatedRating.black)}</SideBox>
+        </div>
       </section>
 
-      <Divider />
+      <div className="space-y-2">
+        <Button variant="good" size="lg" className="w-full text-lg" onClick={props.onStart}>
+          Start Review
+        </Button>
+        {props.keyMomentCount > 0 && (
+          <Button variant="secondary" className="w-full" onClick={props.onKeyMoments}>
+            Key moments {'\u00b7'} {props.keyMomentCount}
+          </Button>
+        )}
+      </div>
 
-      <section aria-label="Move counts">
+      <section aria-label="Move counts" className="px-[13px]">
         {rows.slice(0, COLLAPSE_FROM).map(countRow)}
         <button
           type="button"
@@ -240,36 +296,24 @@ export const SummaryView = memo(function SummaryView(props: {
         )}
       </section>
 
-      <Divider />
-
-      <SectionRow label="Game Rating">
-        <SideBox side="w" caption="est.">{fmtRating(report.estimatedRating.white)}</SideBox>
-        <SideBox side="b" caption="est.">{fmtRating(report.estimatedRating.black)}</SideBox>
-      </SectionRow>
-
-      <section aria-label="Advanced stats" className="space-y-2">
-        <h3 className="text-sm font-extrabold text-ink-100">Advanced Stats</h3>
-        {advanced.map((a) => {
-          const [w, b] = sideBySide(a.v);
-          return (
-            <div key={a.label} className="grid grid-cols-[5.5rem_1fr_1fr] items-center gap-2">
-              <span className="text-sm font-semibold text-ink-300">{a.label}</span>
-              <GradeIcon value={w} />
-              <GradeIcon value={b} />
+      {byPhase.length > 0 && (
+        <section aria-label="By phase" className="space-y-2">
+          <h3 className="text-sm font-extrabold text-ink-100">By phase</h3>
+          {byPhase.map((row) => (
+            <div key={row.label} className={`${COLUMNS} px-[13px]`}>
+              <Grade value={row.white} />
+              <RowLabel>{row.label}</RowLabel>
+              <Grade value={row.black} />
             </div>
-          );
-        })}
-      </section>
+          ))}
+        </section>
+      )}
 
-      <div className="space-y-2 pt-1">
-        <Button variant="good" size="lg" className="w-full text-lg" onClick={props.onStart}>
-          Start Review
-        </Button>
-        {props.keyMomentCount > 0 && (
-          <Button variant="secondary" className="w-full" onClick={props.onKeyMoments}>
-            Key moments {'\u00b7'} {props.keyMomentCount}
-          </Button>
-        )}
+      <TimeSection report={report} mySide={mySide} times={props.times} clocksMs={props.clocksMs} timeControl={props.timeControl} />
+
+      <SummaryCard summary={summary} onSeek={props.onSeek} />
+
+      <div className="space-y-2">
         {sideKnown || !asking ? (
           <Button
             variant="secondary"
@@ -296,6 +340,8 @@ export const SummaryView = memo(function SummaryView(props: {
           Open My mistakes
         </Link>
       </div>
+
+      <HowItWorks />
 
       {staleEngine && (
         <p className="flex flex-wrap items-center justify-center gap-x-2 text-xs text-ink-400">

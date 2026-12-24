@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysedMove, EvalScore, PositionEval } from '@knightfall/core';
-import { barFraction, formatAccuracy, graphGeometry, initialPly, lineJump, lineToSan, moveRows, movesOfClass, nearestPoint, playUci, positionInClass, resultLabel, stepInClass } from './reviewLogic.ts';
+import { barFraction, formatAccuracy, graphGeometry, initialPly, lineJump, lineToSan, moveRows, movesOfClass, nearestPoint, phaseMarks, playUci, positionInClass, sliderStep, resultLabel, stepInClass } from './reviewLogic.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ev = (score: EvalScore): PositionEval => ({ fen: START, depth: 16, source: 'engine', lines: [], score });
@@ -135,5 +135,37 @@ describe('lineJump', () => {
   });
   it('has nowhere to go in an empty line', () => {
     expect(lineJump(0, 0, 'next')).toBe(-1);
+  });
+});
+
+describe('phaseMarks', () => {
+  const at = (ply: number, phase: AnalysedMove['phase']): AnalysedMove => ({ ...mv(ply, ply % 2 === 0 ? 'w' : 'b', Math.floor(ply / 2) + 1), phase });
+  const game = (n: number, mid: number, end: number) => Array.from({ length: n }, (_, i) => at(i, i >= end ? 'endgame' : i >= mid ? 'middlegame' : 'opening'));
+  const geomFor = (n: number) => graphGeometry(Array.from({ length: n + 1 }, () => ev({ cp: 0 })), 600, 140, 4);
+
+  it('marks the first middlegame and endgame move', () => {
+    const g = geomFor(40);
+    expect(phaseMarks(game(40, 10, 25), g)).toEqual([{ x: g.points[11]!.x, label: 'Middlegame' }, { x: g.points[26]!.x, label: 'Endgame' }]);
+  });
+  it('drops a label that would run into the next divider or past the right edge', () => {
+    expect(phaseMarks(game(40, 10, 14), geomFor(40)).map((m) => m.label)).toEqual(['', 'Endgame']);
+    expect(phaseMarks(game(40, 10, 38), geomFor(40)).map((m) => m.label)).toEqual(['Middlegame', '']);
+  });
+  it('has no marks for an opening only, or before the point is known', () => {
+    expect(phaseMarks(game(6, 10, 20), geomFor(6))).toEqual([]);
+    expect(phaseMarks(game(40, 10, 25), graphGeometry([], 600, 140))).toEqual([]);
+  });
+});
+
+describe('sliderStep', () => {
+  it('moves by one and stops at the ends', () => {
+    expect(sliderStep('ArrowLeft', 3, 5)).toBe(2);
+    expect(sliderStep('ArrowRight', 3, 5)).toBe(4);
+    expect(sliderStep('ArrowRight', 4, 5)).toBe(4);
+    expect(sliderStep('ArrowLeft', 0, 5)).toBe(0);
+  });
+  it('leaves other keys, and a graph without a cursor, alone', () => {
+    expect(sliderStep('ArrowUp', 3, 5)).toBeNull();
+    expect(sliderStep('ArrowLeft', null, 5)).toBeNull();
   });
 });

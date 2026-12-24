@@ -17,6 +17,7 @@ import { ComparisonCard, type EngineState } from '../selfreview/ComparisonCard.t
 import { SelfReviewGate } from '../selfreview/SelfReviewGate.tsx';
 import { cleanSelfReviewRow, needsSelfReview, selfReviewResult } from '../selfreview/selfReviewLogic.ts';
 import { loadGateInputs, useSelfReviewRow } from '../selfreview/selfReviewStore.ts';
+import { parseTimeControl } from '../../coach/progressLogic.ts';
 import { EngineLines } from './EngineLines.tsx';
 import { LineStrip } from './LineStrip.tsx';
 import { EvalBar, EvalGraph, ExplorePanel, GRAPH_H, GRAPH_W, MoveBadge, ProgressBar, ReviewHeader, type GraphDot } from './parts.tsx';
@@ -26,6 +27,7 @@ import { WoodSlot } from './WoodSlot.tsx';
 import { woodSlotState } from './woodSlotLogic.ts';
 import { exploreWithLine, keyMomentIndex, keyMomentStep, keyMoments, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseKeyMomentsParam, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
 import { barFraction, graphGeometry, initialPly, lineJump, lineToSan, movesOfClass, playUci, positionInClass, stepInClass } from './reviewLogic.ts';
+import { moveTimes } from './timeLogic.ts';
 import { judgeRetryMove, retryCanMove, retryFinished, retryHint, retryJudge, retryMessage, retryResume, retryStart, type RetryState } from './retryLogic.ts';
 import { MOVE_CLASS_META } from '../../../shared/analysis/index.ts';
 
@@ -213,6 +215,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const moves = useMemo(() => report?.moves ?? provisionalMoves(p), [report, p]);
   const N = moves.length;
   const classified = report !== null;
+  const tc = useMemo(() => parseTimeControl(p.headers.TimeControl ?? g.timeControl), [p, g.timeControl]);
+  const times = useMemo(() => moveTimes(p.clocksMs, tc), [p, tc]);
 
   const mySide = userSide(g);
   const [flipped, setFlipped] = useState(false);
@@ -706,7 +710,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     for (const m of report.moves) {
       if (!GRAPH_CLASSES.has(m.class)) continue;
       const pt = geom.points[m.ply + 1];
-      if (pt) out.push({ key: m.ply, x: pt.x, y: pt.y, color: MOVE_CLASS_META[m.class].color, label: `${m.san}: ${MOVE_CLASS_META[m.class].label}` });
+      if (pt) out.push({ key: m.ply, x: pt.x, y: pt.y, color: MOVE_CLASS_META[m.class].color });
     }
     return out;
   }, [report, geom]);
@@ -914,7 +918,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         <div className="space-y-3">
           {selfCard}
           <p className="text-sm text-ink-300">{status === 'analysing' ? 'Analysing the game\u2026 the graph fills in as positions are evaluated.' : 'No analysis yet.'}</p>
-          <EvalGraph geom={geom} count={N + 1} current={curIndex} dots={dots} onSeek={seek} />
+          <EvalGraph geom={geom} count={N + 1} current={curIndex} dots={dots} onSeek={seek} moves={moves} evals={evals} classified={false} />
         </div>
       );
     }
@@ -928,6 +932,9 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
             mySide={mySide}
             geom={geom}
             dots={dots}
+            times={times}
+            clocksMs={p.clocksMs}
+            timeControl={tc}
             mistakeCount={mistakeCount}
             sideKnown={practiseSide !== null}
             practiseBusy={busy}
@@ -946,6 +953,8 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
     return (
       <ReviewView
         moves={moves}
+        times={times}
+        evals={evals}
         move={shownMove}
         ply={curIndex}
         evalAfter={evals[ply]}

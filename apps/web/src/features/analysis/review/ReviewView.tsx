@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBestMove, type AnalysedMove, type EvalScore, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
@@ -6,8 +6,9 @@ import { CoachBubble } from './CoachBubble.tsx';
 import { EvalGraph, MoveList, type GraphDot } from './parts.tsx';
 import { capitalise, figurineSan, formatScore, LINE_SPEED_LABEL, LINE_START_TEXT, keyMomentLabel, lineClamps, lineStepText, variationTokens, type LineRow, type LineSpeed, type LineToken } from './reviewExtras.ts';
 import { HIDE_SCROLLBAR, useRowScroll } from './rowScroll.ts';
-import type { GraphGeometry } from './reviewLogic.ts';
+import { phaseMarks, type GraphGeometry } from './reviewLogic.ts';
 import type { RetryTone } from './retryLogic.ts';
+import { formatSpent } from './timeLogic.ts';
 
 export function NavButton({ label, onClick, disabled, active, children }: { label: string; onClick: () => void; disabled?: boolean; active?: boolean; children: ReactNode }) {
   return (
@@ -387,6 +388,9 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
 
 export const ReviewView = memo(function ReviewView(props: {
   moves: readonly AnalysedMove[];
+  /** Time spent on each move in ms, by ply; null when unknown. */
+  times: readonly (number | null)[];
+  evals: readonly (PositionEval | undefined)[];
   /** The move shown on the board (null at the start position). */
   move: AnalysedMove | null;
   /** Position index shown / highlighted in the list. */
@@ -432,6 +436,7 @@ export const ReviewView = memo(function ReviewView(props: {
 }) {
   const { moves, move, ply, evalAfter, bestLine, previewing, explorePanel, tipMode, retry, filter } = props;
   const N = moves.length;
+  const phases = useMemo(() => phaseMarks(moves, props.geom), [moves, props.geom]);
   const bestSan = move?.best && move.best.uci !== move.uci ? move.best.san : null;
   const chip = move ? (
     <span className="rounded-md bg-ink-900 px-2 py-0.5 font-mono text-xs font-bold text-ink-100" aria-label={`Evaluation ${formatScore(evalAfter?.score, evalAfter?.terminal)}`}>
@@ -447,10 +452,12 @@ export const ReviewView = memo(function ReviewView(props: {
         ? coachBestText(move, move.insight, props.perspective) || tip
         : ''
     : '';
+  const spent = move ? (props.times[move.ply] ?? null) : null;
   const headline = move && (
     <div className="flex items-center gap-2">
       <MoveGlyph cls={move.class} size={22} title={MOVE_CLASS_META[move.class].label} />
-      <span className={retry || longTip ? 'truncate' : ''}>{moveSentence(figurineSan(move.san, move.color), move.class)}</span>
+      <span className={retry || longTip ? 'min-w-0 truncate' : ''}>{moveSentence(figurineSan(move.san, move.color), move.class)}</span>
+      {spent !== null && <span className="shrink-0 font-mono text-xs font-medium text-ink-500">{formatSpent(spent)}</span>}
     </div>
   );
 
@@ -555,14 +562,14 @@ export const ReviewView = memo(function ReviewView(props: {
             </div>
           )}
           <div className={props.line ? 'lg:hidden' : ''}>
-            <MoveList moves={moves} classified current={ply} onSelect={props.onSelect} />
+            <MoveList moves={moves} times={props.times} classified current={ply} onSelect={props.onSelect} />
           </div>
         </>
       )}
 
       {props.woodSlot}
 
-      <EvalGraph geom={props.geom} count={N + 1} current={ply} dots={props.dots} onSeek={props.onSeek} />
+      <EvalGraph geom={props.geom} count={N + 1} current={ply} dots={props.dots} onSeek={props.onSeek} moves={moves} evals={props.evals} phases={phases} />
 
       <div className="max-lg:hidden">
         <ReviewNav explore={!!explorePanel} lineMode={!!props.line} ply={props.line ? props.line.current + 1 : ply} count={props.line ? props.line.rows.length : N} playing={props.playing} onFirst={props.onFirst} onBack={props.onBack} onNext={props.onNext} onLast={props.onLast} onTogglePlay={props.onTogglePlay} />

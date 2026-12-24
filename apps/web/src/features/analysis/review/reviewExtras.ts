@@ -1,4 +1,5 @@
-import { lineNotes, type AnalysedMove, type EngineLine, type EvalScore, type MoveClass, type ParsedGame, type PositionEval } from '@knightfall/core';
+import { lineNotes, type AnalysedMove, type EngineLine, type EvalScore, type GameReport, type MoveClass, type ParsedGame, type PositionEval, type SideNumbers } from '@knightfall/core';
+import type { StoredGame } from '../../../shared/db.ts';
 import { playUci } from './reviewLogic.ts';
 
 /** More pure helpers of the review page (no React, no IndexedDB). */
@@ -340,4 +341,38 @@ export function keyMomentLabel(index: number, total: number): string {
 /** The URL flag `?km=1` that keeps key-moments mode over a reload and the back gesture. */
 export function parseKeyMomentsParam(raw: string | null): boolean {
   return raw === '1';
+}
+
+/* ---------- Graph tooltip and summary rows ---------- */
+
+/** What the graph tooltip says about position `index` (the position after `moves[index - 1]`). */
+export function graphTip(
+  index: number,
+  moves: readonly Pick<AnalysedMove, 'moveNumber' | 'color' | 'san' | 'class'>[],
+  evals: readonly (PositionEval | undefined)[],
+  classified: boolean,
+): { move: string; score: string; cls: MoveClass | null } {
+  const m = index > 0 ? moves[index - 1] : undefined;
+  const e = evals[index];
+  return { move: m ? moveLabel(m) : 'Start', score: formatScore(e?.score, e?.terminal), cls: m && classified ? m.class : null };
+}
+
+/** The "By phase" rows. A row neither side has a number for is left out. */
+export function phaseRows(report: Pick<GameReport, 'phases' | 'advanced'>): ({ label: string } & SideNumbers)[] {
+  const { phases, advanced } = report;
+  return [
+    { label: 'Opening', ...phases.opening },
+    { label: 'Middlegame', ...phases.middlegame },
+    { label: 'Endgame', ...phases.endgame },
+    { label: 'Tactics', ...advanced.tactics },
+    { label: 'Strategy', ...advanced.strategy },
+  ].filter((r) => r.white !== null || r.black !== null);
+}
+
+/** "chess.com: 66.4 / 58.2" (White / Black), or null when the site gave no usable numbers. */
+export function siteAccuracyLine(game: Pick<StoredGame, 'source' | 'siteAccuracy'>): string | null {
+  const site = game.source === 'chesscom' ? 'chess.com' : game.source === 'lichess' ? 'Lichess' : null;
+  const a = game.siteAccuracy;
+  const ok = (n: number) => n >= 0 && n <= 100;
+  return site && a && ok(a.white) && ok(a.black) ? `${site}: ${a.white.toFixed(1)} / ${a.black.toFixed(1)}` : null;
 }

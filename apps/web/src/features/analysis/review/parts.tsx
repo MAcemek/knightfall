@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { type AnalysedMove, type GameReport, type MoveClass, type PositionEval } from '@knightfall/core';
 import type { StoredGame } from '../../../shared/db.ts';
@@ -6,8 +6,9 @@ import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { motionOff, motionScale, useSettings } from '../../../shared/settings.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { EngineLines } from './EngineLines.tsx';
-import { barLabel, figurineSan, formatScore, keyMomentLabel, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
-import { moveRows, nearestPoint, resultLabel, type GraphGeometry, type MoveRow } from './reviewLogic.ts';
+import { barLabel, figurineSan, formatScore, keyMomentLabel, graphTip, moveHasIcon, squarePos, variationTokens, type LinesView, type LineStep } from './reviewExtras.ts';
+import { moveRows, nearestPoint, resultLabel, sliderStep, type GraphGeometry, type MoveRow, type PhaseMark } from './reviewLogic.ts';
+import { formatSpent } from './timeLogic.ts';
 
 /** Milliseconds for a decorative transition, honouring the animation setting and reduced motion. */
 function useMotionMs(base: number): number {
@@ -145,7 +146,7 @@ export const EvalBar = memo(function EvalBar({ fraction, e, orientation, slim }:
 /* -------------------------------- eval graph -------------------------------- */
 
 export const GRAPH_W = 600;
-export const GRAPH_H = 100;
+export const GRAPH_H = 140;
 const GRAPH_PAD = 4;
 
 export interface GraphDot {
@@ -153,10 +154,9 @@ export interface GraphDot {
   x: number;
   y: number;
   color: string;
-  label: string;
 }
 
-export const EvalGraph = memo(function EvalGraph({ geom, count, current, dots, onSeek }: {
+export const EvalGraph = memo(function EvalGraph({ geom, count, current, dots, onSeek, moves, evals, classified = true, phases }: {
   geom: GraphGeometry;
   /** Number of positions (moves + 1). */
   count: number;
@@ -164,77 +164,124 @@ export const EvalGraph = memo(function EvalGraph({ geom, count, current, dots, o
   current: number | null;
   dots: GraphDot[];
   onSeek: (index: number) => void;
+  /** For the mouse tooltip. */
+  moves: readonly AnalysedMove[];
+  evals: readonly (PositionEval | undefined)[];
+  /** False while the moves have no class yet. */
+  classified?: boolean;
+  phases?: PhaseMark[];
 }) {
   const ref = useRef<SVGSVGElement>(null);
   const last = useRef(-1);
+  const [hover, setHover] = useState<number | null>(null);
+  const indexAt = useCallback(
+    (e: ReactPointerEvent) => {
+      const rect = ref.current?.getBoundingClientRect();
+      if (!rect || rect.width === 0) return null;
+      return nearestPoint(geom.points, ((e.clientX - rect.left) / rect.width) * GRAPH_W);
+    },
+    [geom],
+  );
   const seek = useCallback(
     (e: ReactPointerEvent) => {
-      const el = ref.current;
-      if (!el) return;
-      const rect = el.getBoundingClientRect();
-      if (rect.width === 0) return;
-      const x = ((e.clientX - rect.left) / rect.width) * GRAPH_W;
-      const i = nearestPoint(geom.points, x);
+      const i = indexAt(e);
       if (i !== null && i !== last.current) {
         last.current = i;
         onSeek(i);
       }
     },
-    [geom, onSeek],
+    [indexAt, onSeek],
   );
   const curX = current === null ? null : GRAPH_PAD + (count <= 1 ? (GRAPH_W - GRAPH_PAD * 2) / 2 : (current / (count - 1)) * (GRAPH_W - GRAPH_PAD * 2));
+  const hoverPoint = hover === null ? null : geom.points[hover];
+  const tip = hoverPoint ? graphTip(hoverPoint.index, moves, evals, classified) : null;
+  const percent = (x: number) => (x / GRAPH_W) * 100;
   return (
-    <svg
-      ref={ref}
-      viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
-      className="block w-full cursor-pointer touch-none select-none rounded-xl bg-ink-900"
-      role="slider"
-      aria-label="Evaluation graph"
-      aria-valuemin={0}
-      aria-valuemax={Math.max(0, count - 1)}
-      aria-valuenow={current ?? 0}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        last.current = -1;
-        seek(e);
-      }}
-      onPointerMove={(e) => {
-        if (e.buttons) seek(e);
-      }}
-    >
-      {geom.area && <path d={geom.area} fill="var(--color-ink-200)" opacity={0.85} />}
-      <line x1={0} x2={GRAPH_W} y1={geom.midY} y2={geom.midY} stroke="var(--color-ember-500)" strokeOpacity={0.5} strokeDasharray="4 4" />
-      {geom.line && <path d={geom.line} fill="none" stroke="var(--color-ink-50)" strokeWidth={1.5} strokeLinejoin="round" />}
-      {dots.map((d) => (
-        <circle key={d.key} cx={d.x} cy={d.y} r={4.5} fill={d.color} stroke="var(--color-ink-950)" strokeWidth={1.5}>
-          <title>{d.label}</title>
-        </circle>
-      ))}
-      {curX !== null && <line x1={curX} x2={curX} y1={0} y2={GRAPH_H} stroke="var(--color-ember-400)" strokeWidth={2} />}
-    </svg>
+    <div className="relative">
+      <svg
+        ref={ref}
+        viewBox={`0 0 ${GRAPH_W} ${GRAPH_H}`}
+        className="block w-full cursor-pointer touch-none select-none rounded-xl bg-ink-950 focus-visible:outline-2 focus-visible:outline-ember-400"
+        role="slider"
+        tabIndex={0}
+        aria-label="Evaluation graph"
+        aria-valuemin={0}
+        aria-valuemax={Math.max(0, count - 1)}
+        aria-valuenow={current ?? 0}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          last.current = -1;
+          seek(e);
+        }}
+        onPointerMove={(e) => {
+          if (e.pointerType === 'mouse') setHover(indexAt(e));
+          if (e.buttons) seek(e);
+        }}
+        onPointerLeave={() => setHover(null)}
+        // A click must not take focus: the page's arrow keys keep working as before.
+        onMouseDown={(e) => e.preventDefault()}
+        onKeyDown={(e) => {
+          if (e.ctrlKey || e.metaKey || e.altKey) return;
+          const next = sliderStep(e.key, current, count);
+          if (next === null) return;
+          // The page's own arrow hotkeys listen on the window: stopping here avoids a second step.
+          e.preventDefault();
+          e.stopPropagation();
+          if (next !== current) onSeek(next);
+        }}
+      >
+        {geom.area && <path d={geom.area} fill="var(--color-ink-200)" />}
+        <line x1={0} x2={GRAPH_W} y1={geom.midY} y2={geom.midY} stroke="var(--color-ink-500)" strokeOpacity={0.7} />
+        {geom.line && <path d={geom.line} fill="none" stroke="var(--color-ink-50)" strokeWidth={1.5} strokeLinejoin="round" />}
+        {phases?.map((m) => <line key={m.x} x1={m.x} x2={m.x} y1={0} y2={GRAPH_H} stroke="var(--color-ink-400)" strokeWidth={1} />)}
+        {hoverPoint && <line x1={hoverPoint.x} x2={hoverPoint.x} y1={0} y2={GRAPH_H} stroke="var(--color-ember-300)" strokeWidth={1} />}
+        {dots.map((d) => <circle key={d.key} cx={d.x} cy={d.y} r={4.5} fill={d.color} stroke="var(--color-ink-950)" strokeWidth={1.5} />)}
+        {curX !== null && <line x1={curX} x2={curX} y1={0} y2={GRAPH_H} stroke="var(--color-ember-400)" strokeWidth={2} />}
+      </svg>
+      {phases?.map((m) =>
+        m.label ? (
+          <span key={m.label} className="pointer-events-none absolute top-0.5 ml-px rounded bg-ink-950/80 px-0.5 text-[10px] font-semibold leading-3 text-ink-200" style={{ left: `${percent(m.x)}%` }} aria-hidden>
+            {m.label}
+          </span>
+        ) : null,
+      )}
+      {hoverPoint && tip && (
+        // Shifting by its own share of the width keeps the tooltip inside the graph at both ends.
+        <div
+          className="pointer-events-none absolute top-1 z-10 whitespace-nowrap rounded-lg border border-ink-600 bg-ink-900 px-2 py-1 text-xs text-ink-100 shadow-lg"
+          style={{ left: `${percent(hoverPoint.x)}%`, transform: `translateX(-${percent(hoverPoint.x)}%)` }}
+          aria-hidden
+        >
+          <span className="font-bold">{tip.move}</span> <span className="font-mono">{tip.score}</span>
+          {tip.cls && <span className="block text-ink-300">{MOVE_CLASS_META[tip.cls].label}</span>}
+        </div>
+      )}
+    </div>
   );
 });
 
 /* -------------------------------- move list -------------------------------- */
 
-const MoveCell = memo(function MoveCell({ m, active, classified, onSelect }: { m: AnalysedMove | null; active: boolean; classified: boolean; onSelect: (index: number) => void }) {
+const MoveCell = memo(function MoveCell({ m, time, active, classified, onSelect }: { m: AnalysedMove | null; time: number | null; active: boolean; classified: boolean; onSelect: (index: number) => void }) {
   if (!m) return <span />;
   const marked = classified && moveHasIcon(m.class);
+  const spent = time === null ? null : formatSpent(time);
   return (
     <button
       type="button"
       data-active={active ? 'true' : undefined}
       onClick={() => onSelect(m.ply + 1)}
-      aria-label={`${m.moveNumber}${m.color === 'w' ? '.' : '...'} ${m.san}${classified ? `, ${MOVE_CLASS_META[m.class].label}` : ''}`}
-      className={`flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm font-bold transition-colors ${active ? 'bg-ink-600 ring-1 ring-ink-400/60' : 'hover:bg-ink-800'} ${marked ? MOVE_CLASS_META[m.class].text : 'text-ink-100'}`}
+      aria-label={`${m.moveNumber}${m.color === 'w' ? '.' : '...'} ${m.san}${classified ? `, ${MOVE_CLASS_META[m.class].label}` : ''}${spent ? `, took ${spent}` : ''}`}
+      className={`@container flex min-w-0 items-center gap-1.5 rounded-lg px-2 py-1 text-left text-sm font-bold transition-colors ${active ? 'bg-ink-600 ring-1 ring-ink-400/60' : 'hover:bg-ink-800'} ${marked ? MOVE_CLASS_META[m.class].text : 'text-ink-100'}`}
     >
       {marked && <MoveGlyph cls={m.class} size={16} />}
       <span className="truncate">{figurineSan(m.san, m.color)}</span>
+      {spent && <span className="ml-auto hidden shrink-0 font-mono text-[11px] font-medium text-ink-400 @[6.5rem]:inline">{spent}</span>}
     </button>
   );
 });
 
-export const MoveList = memo(function MoveList({ moves, classified, current, onSelect }: { moves: readonly AnalysedMove[]; classified: boolean; current: number; onSelect: (index: number) => void }) {
+export const MoveList = memo(function MoveList({ moves, times = [], classified, current, onSelect }: { moves: readonly AnalysedMove[]; times?: readonly (number | null)[]; classified: boolean; current: number; onSelect: (index: number) => void }) {
   const rows: MoveRow[] = useMemo(() => moveRows(moves), [moves]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -250,12 +297,12 @@ export const MoveList = memo(function MoveList({ moves, classified, current, onS
   }, [current]);
   if (!rows.length) return <p className="py-3 text-center text-sm text-ink-400">No moves.</p>;
   return (
-    <div ref={box} className="h-40 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none] lg:h-56" role="list" aria-label="Moves">
+    <div ref={box} className="h-40 overflow-y-auto overscroll-contain pr-1 [overflow-anchor:none] lg:h-50" role="list" aria-label="Moves">
       {rows.map((r) => (
         <div key={`${r.moveNumber}-${r.white?.ply ?? r.black?.ply}`} role="listitem" className="grid grid-cols-[2.25rem_1fr_1fr] items-center gap-1">
           <span className="text-right font-mono text-xs text-ink-400">{r.moveNumber}.</span>
-          <MoveCell m={r.white} active={r.white?.ply === current - 1} classified={classified} onSelect={onSelect} />
-          <MoveCell m={r.black} active={r.black?.ply === current - 1} classified={classified} onSelect={onSelect} />
+          <MoveCell m={r.white} time={r.white ? (times[r.white.ply] ?? null) : null} active={r.white?.ply === current - 1} classified={classified} onSelect={onSelect} />
+          <MoveCell m={r.black} time={r.black ? (times[r.black.ply] ?? null) : null} active={r.black?.ply === current - 1} classified={classified} onSelect={onSelect} />
         </div>
       ))}
     </div>

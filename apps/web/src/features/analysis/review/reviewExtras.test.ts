@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import type { MoveClass, ParsedGame, PositionEval } from '@knightfall/core';
-import { scoreTone, lineStepText, lineClamps, LINE_START_TEXT, engineLineRows, exploreWithLine, lineNextAction, lineStartIndex, lineTokens, linesView, nextLineSpeed, parseLineSpeed, parseLinesOn, variationTokens, barLabel, capitalise, keyMomentIndex, keyMomentLabel, keyMomentStep, keyMoments, parseKeyMomentsParam, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide } from './reviewExtras.ts';
+import { scoreTone, lineStepText, lineClamps, LINE_START_TEXT, engineLineRows, exploreWithLine, lineNextAction, lineStartIndex, lineTokens, linesView, nextLineSpeed, parseLineSpeed, parseLinesOn, variationTokens, barLabel, capitalise, keyMomentIndex, keyMomentLabel, keyMomentStep, keyMoments, parseKeyMomentsParam, figurineSan, formatScore, lineRows, lineSteps, reviewLine, moveHasIcon, moveLabel, provisionalMoves, soundKind, squarePos, swingOf, userSide, graphTip, phaseRows, siteAccuracyLine } from './reviewExtras.ts';
 
 describe('formatScore / barLabel', () => {
   it('formats centipawns and mates', () => {
@@ -301,5 +301,43 @@ describe('key moments', () => {
     expect(parseKeyMomentsParam('1')).toBe(true);
     expect(parseKeyMomentsParam(null)).toBe(false);
     expect(parseKeyMomentsParam('0')).toBe(false);
+  });
+});
+
+describe('graphTip', () => {
+  const moves = [{ moveNumber: 12, color: 'w' as const, san: 'Nf3', class: 'blunder' as const }];
+  const evals = [undefined, { fen: '', depth: 1, source: 'engine' as const, lines: [], score: { cp: -150 } }];
+
+  it('names the move, its evaluation and its class', () => {
+    expect(graphTip(1, moves, evals, true)).toEqual({ move: '12. Nf3', score: '-1.5', cls: 'blunder' });
+  });
+  it('has no class before the game is analysed, and no move at the start', () => {
+    expect(graphTip(1, moves, evals, false)).toEqual({ move: '12. Nf3', score: '-1.5', cls: null });
+    expect(graphTip(0, moves, evals, true)).toEqual({ move: 'Start', score: '–', cls: null });
+  });
+});
+
+describe('phaseRows', () => {
+  const n = (white: number | null, black: number | null) => ({ white, black });
+  it('lists phases, tactics and strategy, without rows neither side has', () => {
+    const rows = phaseRows({
+      phases: { opening: n(90, 80), middlegame: n(70, null), endgame: n(null, null) },
+      advanced: { opening: n(1, 1), tactics: n(null, null), strategy: n(60, 65), endgame: n(1, 1) },
+    });
+    expect(rows).toEqual([{ label: 'Opening', white: 90, black: 80 }, { label: 'Middlegame', white: 70, black: null }, { label: 'Strategy', white: 60, black: 65 }]);
+  });
+});
+
+describe('siteAccuracyLine', () => {
+  const siteAccuracy = { white: 66.4, black: 58.2 };
+  it('names the site the game came from', () => {
+    expect(siteAccuracyLine({ source: 'chesscom', siteAccuracy })).toBe('chess.com: 66.4 / 58.2');
+    expect(siteAccuracyLine({ source: 'lichess', siteAccuracy: { white: 84, black: 79 } })).toBe('Lichess: 84.0 / 79.0');
+  });
+  it('is null without numbers, for other sources or out of range', () => {
+    expect(siteAccuracyLine({ source: 'lichess' })).toBeNull();
+    expect(siteAccuracyLine({ source: 'pgn', siteAccuracy })).toBeNull();
+    expect(siteAccuracyLine({ source: 'chesscom', siteAccuracy: { white: 101, black: 50 } })).toBeNull();
+    expect(siteAccuracyLine({ source: 'chesscom', siteAccuracy: { white: 50, black: -1 } })).toBeNull();
   });
 });

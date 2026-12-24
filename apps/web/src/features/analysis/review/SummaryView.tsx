@@ -1,7 +1,7 @@
 import { memo, useMemo, useState, type ReactNode } from 'react';
 import { motion } from 'motion/react';
 import { Link } from 'react-router-dom';
-import { accuracyGrade, coachSummary, gameSummary, type GameReport, type GameSummary, type MoveClass, type Side } from '@knightfall/core';
+import { accuracyGrade, coachSummary, gameSummary, type FindNote, type GameReport, type GameSummary, type MoveClass, type Side } from '@knightfall/core';
 import { MOVE_CLASS_META, MoveGlyph, REPORT_TABLE_CLASSES } from '../../../shared/analysis/index.ts';
 import type { StoredGame } from '../../../shared/db.ts';
 import { motionOff } from '../../../shared/settings.ts';
@@ -118,13 +118,14 @@ function SummaryCard({ summary, onSeek }: { summary: GameSummary; onSeek: (index
                   <button
                     type="button"
                     onClick={() => onSeek(t.ply + 1)}
-                    aria-label={`Open move ${label}, ${m.label.toLowerCase()}. ${t.reason}`}
+                    aria-label={`Open move ${label}, ${m.label.toLowerCase()}. ${t.reason}${t.find ? ` ${t.find}` : ''}`}
                     className="grid min-h-11 w-full grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-2 rounded-lg px-2 py-1.5 text-left hover:bg-ink-700 focus-visible:outline-2 focus-visible:outline-ember-400"
                   >
                     <MoveGlyph cls={t.cls} size={20} className="mt-0.5" title={m.label} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-ink-100">{label}</span>
                       <span className="block break-words text-sm text-ink-300">{t.reason}</span>
+                      {t.find && <span className="block break-words text-xs font-semibold text-ink-400">{t.find}</span>}
                     </span>
                   </button>
                 </li>
@@ -194,6 +195,8 @@ export const SummaryView = memo(function SummaryView(props: {
   report: GameReport;
   game: StoredGame;
   mySide: Side | null;
+  /** Find notes by move index. */
+  notes: readonly (FindNote | null)[];
   geom: GraphGeometry;
   dots: GraphDot[];
   /** Time spent on each move in ms, by ply; null when unknown. */
@@ -215,11 +218,11 @@ export const SummaryView = memo(function SummaryView(props: {
   onPractise: (side?: Side) => void;
   onReanalyse: () => void;
 }) {
-  const { report, game, mySide, geom, dots, mistakeCount, sideKnown, practiseBusy, staleEngine } = props;
+  const { report, game, mySide, notes, geom, dots, mistakeCount, sideKnown, practiseBusy, staleEngine } = props;
   const [open, setOpen] = useState(true);
   const [asking, setAsking] = useState(false);
   const instant = motionOff();
-  const summary = useMemo(() => gameSummary(report, mySide), [report, mySide]);
+  const summary = useMemo(() => gameSummary(report, mySide, notes), [report, mySide, notes]);
   const phases = useMemo(() => phaseMarks(report.moves, geom), [report, geom]);
   const site = siteAccuracyLine(game);
 

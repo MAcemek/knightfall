@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, type ReactNode } from 'react';
-import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBestMove, type AnalysedMove, type EvalScore, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
+import { coachBestText, coachExplainText, coachMoveText, moveSentence, showsBestMove, type AnalysedMove, type EvalScore, type FindNote, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
 import { MOVE_CLASS_META, MoveGlyph } from '../../../shared/analysis/index.ts';
 import { Button, Icons } from '../../../shared/ui.tsx';
 import { CoachBubble } from './CoachBubble.tsx';
@@ -292,6 +292,8 @@ const RETRY_TITLE: Record<RetryTone, string> = { ask: 'text-ink-900', bad: 'text
  */
 export const PhoneCoach = memo(function PhoneCoach(props: {
   move: AnalysedMove | null;
+  /** How hard the best move was to find, for the shown game move. */
+  find: FindNote | null;
   evalAfter: PositionEval | undefined;
   bestLine: string[];
   previewing: boolean;
@@ -333,6 +335,8 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
         : ''
     : '';
   const shownTip = longTip || tip;
+  const find = longTip || line ? null : props.find;
+  const bestRow = !!move && !longTip && showsBestMove(move.class) && !!bestSan;
   // What the open line says under the headline, and how the three free lines are shared between it and the explanation.
   const stepText = !line ? '' : stepRow ? lineStepText(line.current, line.rows.length, stepRow.label, stepRow.note) : LINE_START_TEXT;
   const clamp = lineClamps(stepText);
@@ -368,9 +372,9 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
             {stepText}
           </p>
         )}
-        {!longTip && showsBestMove(move.class) && bestSan && (
+        {bestRow && bestSan && (
           <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium leading-5 text-ink-700">
-            <span className="min-w-0 truncate">
+            <span className={find ? 'shrink-0' : 'min-w-0 truncate'}>
               Best was <span className="font-bold text-ink-900">{figurineSan(bestSan, move.color)}</span>
             </span>
             {bestLine.length > 0 && (
@@ -386,7 +390,16 @@ export const PhoneCoach = memo(function PhoneCoach(props: {
                 </button>
               </>
             )}
+            {find && (
+              <>
+                <span className="max-[359px]:hidden" aria-hidden>{'·'}</span>
+                <span className="min-w-0 truncate text-xs font-bold text-ink-500 max-[359px]:hidden" title={find.text}>{find.short}</span>
+              </>
+            )}
           </div>
+        )}
+        {!bestRow && find?.kind === 'found' && (
+          <p className="mt-0.5 truncate text-xs font-bold text-ink-500" title={find.text}>Hard find: {find.short}</p>
         )}
       </div>
     );
@@ -424,6 +437,8 @@ export const ReviewView = memo(function ReviewView(props: {
   evals: readonly (PositionEval | undefined)[];
   /** The move shown on the board (null at the start position). */
   move: AnalysedMove | null;
+  /** How hard the best move was to find, for the shown game move. */
+  find: FindNote | null;
   /** Position index shown / highlighted in the list. */
   ply: number;
   /** Evaluation of the position after the shown move. */
@@ -484,10 +499,11 @@ export const ReviewView = memo(function ReviewView(props: {
         : ''
     : '';
   const spent = move ? (props.times[move.ply] ?? null) : null;
+  const find = retry || longTip || props.line ? null : props.find;
   const headline = move && (
     <div className="flex items-center gap-2">
       <MoveGlyph cls={move.class} size={22} title={MOVE_CLASS_META[move.class].label} />
-      <span className={retry || longTip ? 'min-w-0 truncate' : ''}>{moveSentence(figurineSan(move.san, move.color), move.class)}</span>
+      <span className={retry || longTip || find ? 'min-w-0 truncate' : ''}>{moveSentence(figurineSan(move.san, move.color), move.class)}</span>
       {spent !== null && <span className="shrink-0 font-mono text-xs font-medium text-ink-500">{formatSpent(spent)}</span>}
     </div>
   );
@@ -515,7 +531,7 @@ export const ReviewView = memo(function ReviewView(props: {
       );
     }
     return (
-      <div className="space-y-1.5">
+      <div className={find ? 'space-y-1 [&>:not(:last-child)]:mr-14' : 'space-y-1.5'}>
         {headline}
         {tip && <p className="line-clamp-2 text-sm font-medium text-ink-700" title={tip}>{tip}</p>}
         {showsBestMove(move.class) && bestSan && (
@@ -535,6 +551,8 @@ export const ReviewView = memo(function ReviewView(props: {
             )}
           </div>
         )}
+        {/* Full bubble width (the eval chip only covers the top, the rows above keep clear of it) and tight lines: two fit the fixed height. */}
+        {find && <p className="line-clamp-2 text-xs font-bold leading-[0.9375rem] text-ink-500" title={find.text}>{find.text}</p>}
       </div>
     );
   })();
@@ -580,7 +598,7 @@ export const ReviewView = memo(function ReviewView(props: {
       ) : (
         <>
           <CoachBubble right={chip} className="[&>div:last-child]:h-[9.25rem] max-lg:hidden">
-            <div className="h-[7.75rem] overflow-hidden">{bubble}</div>
+            <div className={`h-[7.75rem] overflow-hidden ${find ? '-mr-14' : ''}`}>{bubble}</div>
           </CoachBubble>
 
           <ActionRow a={props.actions} onExplain={props.onExplain} onBest={props.onBest} onRetry={props.onRetry} onNext={props.onNext} className="max-lg:hidden" />

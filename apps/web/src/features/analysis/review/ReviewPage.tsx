@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { coachExplainText, parsePgnGame, terminalEval, type MoveClass, type ParsedGame, type PositionEval, type Side } from '@knightfall/core';
+import { coachExplainText, findNotes, parsePgnGame, terminalEval, type MoveClass, type ParsedGame, type PositionEval, type Side } from '@knightfall/core';
 import { addMistakesToPractice, practicePuzzles, useAnalysisPrefs, useAnalysisSession } from '../../../shared/analysis/index.ts';
 import { Board, type BoardArrow } from '../../../shared/Board/index.ts';
 import { ENGINES, getEnginePool } from '../../../shared/engine/index.ts';
@@ -28,7 +28,7 @@ import { variationCoach } from './variationLogic.ts';
 import { WoodSlot } from './WoodSlot.tsx';
 import { woodSlotState } from './woodSlotLogic.ts';
 import { exploreWithLine, keyMomentIndex, keyMomentStep, keyMoments, LINE_SPEED_MS, lineNextAction, linesView, lineStartIndex, moveLabel, nextLineSpeed, parseKeyMomentsParam, parseLinesOn, parseLineSpeed, provisionalMoves, reviewLine, sideToMoveOf, soundKind, userSide, type LineSpeed, type LineStep } from './reviewExtras.ts';
-import { barFraction, graphGeometry, initialPly, lineJump, lineToSan, movesOfClass, playUci, positionInClass, stepInClass } from './reviewLogic.ts';
+import { barFraction, graphGeometry, initialPly, lineJump, lineToSan, movesOfClass, playUci, positionInClass, ratingScale, stepInClass } from './reviewLogic.ts';
 import { moveTimes } from './timeLogic.ts';
 import { judgeRetryMove, retryCanMove, retryFinished, retryHint, retryJudge, retryMessage, retryResume, retryStart, type RetryState } from './retryLogic.ts';
 import { MOVE_CLASS_META } from '../../../shared/analysis/index.ts';
@@ -721,6 +721,12 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
   const shownEval: PositionEval | undefined = exploring ? exploreEval : evals[retry || preview?.kind === 'best' ? Math.max(0, ply - 1) : ply];
   const fraction = barFraction(shownEval);
 
+  /* How hard the best move of each game move was to find. Not for bot games: their rating is the app's own, a different scale. */
+  const findNotesList = useMemo(
+    () => (report && g.source !== 'bot' ? findNotes(report, { white: g.white.rating, black: g.black.rating }, ratingScale(g), mySide) : []),
+    [report, g, mySide],
+  );
+
   /* Graph */
   const geom = useMemo(() => graphGeometry(evals, GRAPH_W, GRAPH_H, 4), [evals]);
   const dots = useMemo<GraphDot[]>(() => {
@@ -950,6 +956,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
             report={report}
             game={g}
             mySide={mySide}
+            notes={findNotesList}
             geom={geom}
             dots={dots}
             times={times}
@@ -976,6 +983,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
         times={times}
         evals={evals}
         move={shownMove}
+        find={shownMove ? findNotesList[shownMove.ply] ?? null : null}
         ply={curIndex}
         evalAfter={evals[ply]}
         bestLine={bestLine}
@@ -1055,6 +1063,7 @@ function ReviewBody({ s, gameKey }: { s: ReturnType<typeof useAnalysisSession>; 
               <PhoneCoach
                 variation={explore && exploreCoach ? { startFen: explore.startFen, sans: explore.moves.map((m) => m.san), cursor: explore.cursor, onCursor: setCursor, onBack: () => setExplore(null), coach: exploreCoach, labels: variation.labels, onShowBest: showVariationBest } : null}
                 move={shownMove}
+                find={shownMove ? findNotesList[shownMove.ply] ?? null : null}
                 evalAfter={evals[ply]}
                 bestLine={bestLine}
                 previewing={preview !== null}

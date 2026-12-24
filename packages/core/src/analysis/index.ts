@@ -11,3 +11,4 @@ export * from './pgn.ts';
 export * from './report.ts';
 export * from './lineNotes.ts';
 export * from './gameSummary.ts';
+export * from './findChance.ts';

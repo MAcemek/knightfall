@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AnalysedMove, EvalScore, PositionEval } from '@knightfall/core';
-import { barFraction, formatAccuracy, graphGeometry, initialPly, lineJump, lineToSan, moveRows, movesOfClass, nearestPoint, phaseMarks, playUci, positionInClass, sliderStep, resultLabel, stepInClass } from './reviewLogic.ts';
+import { barFraction, formatAccuracy, graphGeometry, initialPly, lineJump, lineToSan, moveRows, movesOfClass, nearestPoint, phaseMarks, playUci, positionInClass, ratingScale, sliderStep, resultLabel, stepInClass } from './reviewLogic.ts';
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ev = (score: EvalScore): PositionEval => ({ fen: START, depth: 16, source: 'engine', lines: [], score });
@@ -167,5 +167,14 @@ describe('sliderStep', () => {
   it('leaves other keys, and a graph without a cursor, alone', () => {
     expect(sliderStep('ArrowUp', 3, 5)).toBeNull();
     expect(sliderStep('ArrowLeft', null, 5)).toBeNull();
+  });
+});
+
+describe('ratingScale', () => {
+  it('is Lichess for Lichess games and links, chess.com otherwise', () => {
+    expect(ratingScale({ source: 'lichess' })).toBe('lichess');
+    expect(ratingScale({ source: 'pgn', url: 'https://lichess.org/abcdefgh' })).toBe('lichess');
+    expect(ratingScale({ source: 'chesscom' })).toBe('chesscom');
+    expect(ratingScale({ source: 'pgn' })).toBe('chesscom');
   });
 });

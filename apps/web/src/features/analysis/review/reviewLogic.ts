@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
-import { uciToMove, winPercent, type AnalysedMove, type GameResult, type MoveClass, type PositionEval, type Side } from '@knightfall/core';
+import { uciToMove, winPercent, type AnalysedMove, type GameResult, type MoveClass, type PositionEval, type RatingScale, type Side } from '@knightfall/core';
+import type { StoredGame } from '../../../shared/db.ts';
 
 /** Pure helpers of the review page (no React, no IndexedDB). */
 
@@ -201,4 +202,9 @@ export function lineJump(idx: number, len: number, to: LineJump): number {
   if (to === 'last') return len - 1;
   if (to === 'back') return Math.max(-1, at - 1);
   return Math.min(len - 1, at + 1);
+}
+
+/** The scale a game's ratings are on: Lichess for Lichess games, chess.com for everything else. */
+export function ratingScale(game: Pick<StoredGame, 'source' | 'url'>): RatingScale {
+  return game.source === 'lichess' || /lichess\.org/.test(game.url ?? '') ? 'lichess' : 'chesscom';
 }

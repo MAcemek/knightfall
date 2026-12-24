@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { FindNote } from './findChance.ts';
 import { gameSummary, MOTIF_PRACTISE } from './gameSummary.ts';
 import type { MoveInsight } from './insight.ts';
 import type { GamePhase, GameReport, MoveClass, Side } from './types.ts';
@@ -154,5 +155,40 @@ describe('gameSummary: practise this', () => {
   it('only points at themes that exist as Train themes', () => {
     const themes = Object.values(MOTIF_PRACTISE).flatMap((m) => (m?.drill && m.drill.kind === 'theme' ? [m.drill.theme] : []));
     expect(themes.sort()).toEqual(['defensiveMove', 'fork', 'mateIn2']);
+  });
+});
+
+describe('gameSummary: how hard the best move was to find', () => {
+  const note = (kind: FindNote['kind'], chance: number): FindNote => ({ kind, chance, text: `${kind} ${chance}.`, short: '' });
+  const notesAt = (n: number, at: Record<number, FindNote>) => Array.from({ length: n }, (_, i) => at[i] ?? null);
+
+  it('names the hardest move each side found, after the great move and before the rest', () => {
+    const specs = quiet(20);
+    specs[6] = { cls: 'best', san: 'Re1' };
+    specs[8] = { cls: 'best', san: 'Nd2' };
+    const notes = notesAt(20, { 6: note('found', 0.3), 8: note('found', 0.1) });
+    expect(gameSummary(report(specs), 'w', notes).wentWell).toEqual(['You found Nd2 on move 5. found 0.1.', 'You made no blunders.']);
+    expect(gameSummary(report(specs), null, notes).wentWell[0]).toBe('White found Nd2 on move 5. found 0.1.');
+  });
+  it('does not name the brilliant move twice, and takes the next hardest', () => {
+    const specs = quiet(20);
+    specs[6] = { cls: 'brilliant', san: 'Nxe5' };
+    specs[8] = { cls: 'best', san: 'Nd2' };
+    const notes = notesAt(20, { 6: note('found', 0.1), 8: note('found', 0.3) });
+    expect(gameSummary(report(specs), 'w', notes).wentWell).toEqual(['You played a brilliant move on move 4: Nxe5.', 'You found Nd2 on move 5. found 0.3.']);
+    expect(gameSummary(report(specs), 'w', notesAt(20, { 6: note('found', 0.1) })).wentWell.join(' ')).not.toContain('found');
+  });
+  it('adds how hard the best move was to the turning points', () => {
+    const specs = quiet(12);
+    specs[2] = { cls: 'mistake', epLoss: 0.2 };
+    specs[4] = { cls: 'blunder', epLoss: 0.4 };
+    specs[6] = { cls: 'mistake', epLoss: 0.2 };
+    const tp = gameSummary(report(specs), 'w', notesAt(12, { 2: note('reach', 0.8), 4: note('hard', 0.2) })).turningPoints;
+    expect(tp.map((t) => t.find)).toEqual(['reach 0.8.', 'hard 0.2.', undefined]);
+  });
+  it('is unchanged without notes', () => {
+    const specs = quiet(20);
+    specs[4] = { cls: 'blunder', epLoss: 0.4 };
+    expect(gameSummary(report(specs), 'w', notesAt(20, {}))).toEqual(gameSummary(report(specs), 'w'));
   });
 });

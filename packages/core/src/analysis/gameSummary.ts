@@ -1,5 +1,6 @@
 import { coachMoveText } from './coach.ts';
 import { meanAccuracy } from './expectedPoints.ts';
+import type { FindNote } from './findChance.ts';
 import type { Motif } from './insight.ts';
 import type { AnalysedMove, GamePhase, GameReport, MoveClass, Side } from './types.ts';
 
@@ -19,6 +20,8 @@ export interface TurningPoint {
   epLoss: number;
   /** One short sentence about what went wrong. */
   reason: string;
+  /** How hard the best move was to find, when it was within reach or hard to see. */
+  find?: string;
 }
 
 export type PractiseKind = 'theme' | 'blunder-check' | 'endgames';
@@ -92,20 +95,31 @@ interface Fact {
   text: string;
 }
 
-function wentWellFor(moves: AnalysedMove[], side: Side, known: boolean): Fact[] {
+function wentWellFor(moves: AnalysedMove[], side: Side, known: boolean, notes: readonly (FindNote | null)[]): Fact[] {
   const mine = moves.filter((m) => m.color === side);
   const who = known ? 'You' : sideName(side);
   const poss = known ? 'Your' : `${sideName(side)}'s`;
   const out: Fact[] = [];
+  /** Moves already named by the brilliant or great fact. */
+  const named = new Set<AnalysedMove>();
   const found = (cls: MoveClass, rank: number, adj: string) => {
     const m = mine.find((x) => x.class === cls);
     if (!m) return;
+    named.add(m);
     const n = mine.filter((x) => x.class === cls).length;
     const extra = n > 1 ? `, one of ${n}` : '';
     out.push({ rank, side, text: `${who} played a ${adj} move on move ${m.moveNumber}: ${m.san}${extra}.` });
   };
   found('brilliant', 0, 'brilliant');
   found('great', 1, 'great');
+  // The hardest move the side found.
+  const [hardest] = mine
+    .flatMap((m) => {
+      const note = notes[m.ply];
+      return note?.kind === 'found' && !named.has(m) ? [{ m, note }] : [];
+    })
+    .sort((a, b) => a.note.chance - b.note.chance);
+  if (hardest) out.push({ rank: 1.5, side, text: `${who} found ${hardest.m.san} on move ${hardest.m.moveNumber}. ${hardest.note.text}` });
   const phaseAcc = (phase: GamePhase) => {
     const xs = mine.filter((m) => m.phase === phase).map((m) => m.accuracy);
     return xs.length >= MIN_PHASE_MOVES ? meanAccuracy(xs) : null;
@@ -122,7 +136,7 @@ function wentWellFor(moves: AnalysedMove[], side: Side, known: boolean): Fact[] 
   return out;
 }
 
-function turningPointsFor(moves: AnalysedMove[], sides: readonly Side[], perspective: Side | null): TurningPoint[] {
+function turningPointsFor(moves: AnalysedMove[], sides: readonly Side[], perspective: Side | null, notes: readonly (FindNote | null)[]): TurningPoint[] {
   return moves
     .filter((m) => sides.includes(m.color) && BAD.has(m.class) && m.epLoss >= MIN_TURNING_LOSS)
     .sort((a, b) => b.epLoss - a.epLoss || a.ply - b.ply)
@@ -136,7 +150,9 @@ function turningPointsFor(moves: AnalysedMove[], sides: readonly Side[], perspec
         : best
           ? `The engine preferred ${best}.`
           : `${perspective ? 'Your' : sideName(m.color) + "'s"} win chance fell from ${Math.round(m.winBefore)}% to ${Math.round(m.winAfter)}%.`;
-      return { ply: m.ply, moveNumber: m.moveNumber, color: m.color, san: m.san, cls: m.class, epLoss: m.epLoss, reason };
+      const note = notes[m.ply];
+      const find = note && note.kind !== 'found' ? { find: note.text } : {};
+      return { ply: m.ply, moveNumber: m.moveNumber, color: m.color, san: m.san, cls: m.class, epLoss: m.epLoss, reason, ...find };
     });
 }
 
@@ -176,16 +192,19 @@ function practiseFor(moves: AnalysedMove[], sides: readonly Side[], known: boole
   };
 }
 
-/** Summary of the game for `side` (the reader), or for both sides when it is not known which one they played. */
-export function gameSummary(report: GameReport, side: Side | null): GameSummary {
+/**
+ * Summary of the game for `side` (the reader), or for both sides when it is not known which one they played.
+ * `notes` are the find notes by move index (findNotes).
+ */
+export function gameSummary(report: GameReport, side: Side | null, notes: readonly (FindNote | null)[] = []): GameSummary {
   const moves = report.moves;
   const sides: readonly Side[] = side ? [side] : ['w', 'b'];
   const facts = sides
-    .flatMap((s) => wentWellFor(moves, s, side !== null))
+    .flatMap((s) => wentWellFor(moves, s, side !== null, notes))
     .sort((a, b) => a.rank - b.rank || (a.side === b.side ? 0 : a.side === 'w' ? -1 : 1));
   return {
     wentWell: facts.slice(0, 2).map((f) => f.text),
-    turningPoints: turningPointsFor(moves, sides, side),
+    turningPoints: turningPointsFor(moves, sides, side, notes),
     practise: practiseFor(moves, sides, side !== null),
   };
 }

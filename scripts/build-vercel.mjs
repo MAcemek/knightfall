@@ -50,6 +50,8 @@ await writeFile(
         // workbox-<hash>.js is content-hashed, so it can stay immutable.
         { src: '^/workbox-[^/]+\\.js$', headers: { 'Cache-Control': 'public, max-age=31536000, immutable' }, continue: true },
         { src: '^/(api(?:/.*)?)$', dest: '/api?path=/$1' },
+        // The page, not the data folder of the same name: Vercel would answer with puzzles/index.json.
+        { src: '^/puzzles/?$', dest: '/index.html' },
         { handle: 'filesystem' },
         { src: '^/(.*)$', dest: '/index.html' },
       ],

@@ -7,6 +7,7 @@ import { useProfile } from './shared/profile.ts';
 import { ProgressWatcher, useReviewSummary } from './shared/progress/index.ts';
 import { setSetting, useSettings } from './shared/settings.ts';
 import { UpdateWatcher } from './shared/pwa/UpdateWatcher.tsx';
+import { SyncWatcher } from './shared/sync/SyncWatcher.tsx';
 import { ToastHost } from './shared/toast.tsx';
 import { ChallengeInbox } from './shared/battle/ChallengeInbox.tsx';
 import { startBattleNetwork } from './shared/battle/store.ts';
@@ -280,6 +281,7 @@ export function App() {
       </nav>
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} returnFocus={moreRef} />
       <ProgressWatcher />
+      <SyncWatcher />
       <ToastHost />
       <UpdateWatcher />
       <ChallengeInbox />

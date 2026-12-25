@@ -380,6 +380,8 @@ export const KEYS = {
   legacyOtbPrefs: 'legacyOtbPrefs',
   /** ISO time a backup file was last saved from this device (shared/backup). Device-only: never in a backup. */
   lastBackupAt: 'lastBackupAt',
+  /** Device sync (shared/sync): the code and what was last synced. Device-only: never in a backup, transfer or synced copy. */
+  sync: 'sync',
   /** This person's id on club assignment results (string, features/assignments). Not a device key: it survives a restore so a resent result replaces the old one. */
   assignMemberId: 'assignMemberId',
   /** Whether the first-visit tour was finished or skipped (features/tour): { status, at }. Not a device key. */

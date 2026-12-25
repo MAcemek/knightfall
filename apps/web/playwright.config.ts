@@ -29,7 +29,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'desktop', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { channel: 'chrome', viewport: { width: 1280, height: 800 } } },
+    { name: 'desktop', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts', 'sync.spec.ts'], use: { channel: 'chrome', viewport: { width: 1280, height: 800 } } },
     {
       name: 'phone',
       testMatch: ['phone.spec.ts', 'features.spec.ts'],
@@ -44,9 +44,9 @@ export default defineConfig({
     // iPhone: Safari's engine (WebKit) with an iPhone 13 screen, the same phone flow.
     { name: 'iphone', testMatch: ['phone.spec.ts', 'features.spec.ts'], use: { ...devices['iPhone 13'] } },
     // The desktop flows on WebKit too, so every battle and club path is checked in Safari's engine.
-    { name: 'webkit', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts'], use: { browserName: 'webkit', viewport: { width: 1280, height: 800 } } },
+    { name: 'webkit', testIgnore: ['phone.spec.ts', 'cross-device.spec.ts', 'assignments.spec.ts', 'sync.spec.ts'], use: { browserName: 'webkit', viewport: { width: 1280, height: 800 } } },
     // An Android phone (Chrome) and an iPhone (WebKit) together: a battle, a club race, a club assignment.
-    { name: 'android-vs-iphone', testMatch: ['cross-device.spec.ts', 'assignments.spec.ts'] },
+    { name: 'android-vs-iphone', testMatch: ['cross-device.spec.ts', 'assignments.spec.ts', 'sync.spec.ts'] },
   ],
   webServer: [
     {

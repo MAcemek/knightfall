@@ -26,7 +26,7 @@ export function shouldRemindBackup(p: ProgressSize, lastBackupAt: string | null 
 
 export function reminderText(lastBackupAt: string | null | undefined, now: number): string {
   const t = lastBackupAt ? Date.parse(lastBackupAt) : NaN;
-  if (Number.isNaN(t)) return 'Your progress lives only in this browser and has never been backed up.';
+  if (Number.isNaN(t)) return 'Your progress is kept in this browser and has never been backed up.';
   const days = Math.max(1, Math.floor((now - t) / DAY_MS));
-  return `Your last backup was ${days} days ago. Your progress lives only in this browser.`;
+  return `Your last backup was ${days} days ago. Your progress is kept in this browser.`;
 }

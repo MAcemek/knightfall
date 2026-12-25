@@ -61,15 +61,18 @@ export async function isThisDeviceFresh(): Promise<boolean> {
 /**
  * Replace everything on this device with a validated backup, in ONE transaction: any error aborts it and nothing changes.
  * This device's own battle code and token are kept, ratedPending is never restored.
+ * Sync is turned off (its key is not kept): an old backup would otherwise look like mass deletion. Resolves to true when it was on.
  * When a later db.version(n) adds an upgrade() function, older backups must be migrated here too before they are written.
  */
-export async function restoreBackup(clean: CleanBackup): Promise<void> {
-  await db.transaction('rw', db.tables, async () => {
-    const own = (await db.kv.bulkGet([...DEVICE_KEYS.filter((k) => k !== 'ratedPending')])).filter((r) => r !== undefined);
+export async function restoreBackup(clean: CleanBackup): Promise<boolean> {
+  return db.transaction('rw', db.tables, async () => {
+    const wasSynced = !!(await db.kv.get(KEYS.sync));
+    const own = (await db.kv.bulkGet([...DEVICE_KEYS.filter((k) => k !== 'ratedPending' && k !== KEYS.sync)])).filter((r) => r !== undefined);
     for (const name of BACKUP_TABLES) await db.table(name).clear();
     for (const name of BACKUP_TABLES) {
       if (clean.tables[name].length) await db.table(name).bulkAdd(clean.tables[name]);
     }
     if (own.length) await db.kv.bulkPut(own);
+    return wasSynced;
   });
 }

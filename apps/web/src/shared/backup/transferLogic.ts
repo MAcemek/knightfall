@@ -16,14 +16,19 @@ const enc = new TextEncoder();
 
 const randomBytes = (n: number): Uint8Array => crypto.getRandomValues(new Uint8Array(n));
 
-/** 12 random characters (about 59 bits). Bytes past the last whole round of the alphabet are skipped, so no letter is favoured. */
+/** 12 random characters (about 59 bits). */
 export function newTransferCode(random: (n: number) => Uint8Array = randomBytes): string {
+  return newCode(TRANSFER_CODE_LENGTH, random);
+}
+
+/** Random characters of the alphabet. Bytes past the last whole round of the alphabet are skipped, so no letter is favoured. */
+export function newCode(length: number, random: (n: number) => Uint8Array = randomBytes): string {
   const n = BATTLE_CODE_ALPHABET.length;
   const limit = 256 - (256 % n);
   let out = '';
-  while (out.length < TRANSFER_CODE_LENGTH) {
-    for (const b of random(TRANSFER_CODE_LENGTH)) {
-      if (b < limit && out.length < TRANSFER_CODE_LENGTH) out += BATTLE_CODE_ALPHABET[b % n];
+  while (out.length < length) {
+    for (const b of random(length)) {
+      if (b < limit && out.length < length) out += BATTLE_CODE_ALPHABET[b % n];
     }
   }
   return out;
@@ -31,8 +36,12 @@ export function newTransferCode(random: (n: number) => Uint8Array = randomBytes)
 
 /** A typed code, cleaned up (case, spaces, dashes); null unless it is 12 characters of the alphabet. */
 export function parseTransferCode(raw: string): string | null {
+  return parseCode(raw, TRANSFER_CODE_LENGTH);
+}
+
+export function parseCode(raw: string, length: number): string | null {
   const c = normalizeCode(raw);
-  if (c.length !== TRANSFER_CODE_LENGTH) return null;
+  if (c.length !== length) return null;
   for (const ch of c) if (!BATTLE_CODE_ALPHABET.includes(ch)) return null;
   return c;
 }
@@ -43,10 +52,15 @@ export function formatTransferCode(code: string): string {
 }
 
 /** From the code: the id the server stores under (16 bytes as hex) and the AES-GCM key (32 bytes), from one derivation. */
-export async function transferSecrets(code: string): Promise<{ id: string; key: CryptoKey }> {
+export function transferSecrets(code: string): Promise<{ id: string; key: CryptoKey }> {
+  return codeSecrets(code, 'knightfall-transfer');
+}
+
+/** The same derivation for any use of a code; a different salt gives unrelated ids and keys. */
+export async function codeSecrets(code: string, salt: string): Promise<{ id: string; key: CryptoKey }> {
   const base = await crypto.subtle.importKey('raw', enc.encode(code), 'PBKDF2', false, ['deriveBits']);
   const bits = new Uint8Array(
-    await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode('knightfall-transfer'), iterations: KEY_ITERATIONS, hash: 'SHA-256' }, base, 48 * 8),
+    await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: KEY_ITERATIONS, hash: 'SHA-256' }, base, 48 * 8),
   );
   const id = Array.from(bits.slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
   const key = await crypto.subtle.importKey('raw', bits.slice(16), 'AES-GCM', false, ['encrypt', 'decrypt']);

@@ -8,3 +8,4 @@ export * from './protocol.ts';
 export * from './battleCode.ts';
 export * from './analysis/index.ts';
 export * from './transfer.ts';
+export * from './sync.ts';

@@ -446,7 +446,7 @@ export function ImportPage() {
           </div>
           {!deepOk && <span className="text-xs text-ink-400">Deep needs npm run engine:deep</span>}
         </div>}
-        <p className="text-xs text-ink-400">Games are fetched from Lichess / chess.com and stored only in your browser.</p>
+        <p className="text-xs text-ink-400">Games are fetched from Lichess / chess.com and stored in your browser.</p>
       </div>
     </div>
   );

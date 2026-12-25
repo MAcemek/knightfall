@@ -61,9 +61,9 @@ export const BACKUP_TABLES: readonly TableName[] = [
 /**
  * kv keys that belong to this device only: never written to a backup and never taken from one.
  * battleToken is a secret that proves ownership of the friend code; a restored ratedPending could be settled as a miss;
- * botGame, otbGame and legacyAiGame are games in progress with running clocks; legacyAiPrefs and legacyOtbPrefs are setup choices; lastBackupAt is when a backup file was last saved FROM this device.
+ * botGame, otbGame and legacyAiGame are games in progress with running clocks; legacyAiPrefs and legacyOtbPrefs are setup choices; lastBackupAt is when a backup file was last saved FROM this device; sync holds this device's sync code and what was last synced.
  */
-export const DEVICE_KEYS: readonly string[] = ['battleCode', 'battleToken', 'ratedPending', 'botGame', 'otbGame', 'legacyAiGame', 'legacyAiPrefs', 'legacyOtbPrefs', 'lastBackupAt'];
+export const DEVICE_KEYS: readonly string[] = ['battleCode', 'battleToken', 'ratedPending', 'botGame', 'otbGame', 'legacyAiGame', 'legacyAiPrefs', 'legacyOtbPrefs', 'lastBackupAt', 'sync'];
 
 export interface BackupFile {
   format: string;
@@ -400,6 +400,12 @@ function kvValueOk(key: string, v: unknown): boolean {
     default:
       return true;
   }
+}
+
+/** Whether a row would survive parseBackup (duplicates aside). Sync only compares and sends rows that would. */
+export function isValidRow(table: TableName, row: unknown): boolean {
+  if (table !== 'kv') return SPECS[table].valid(row);
+  return isObj(row) && isStr(row.key) && !isDeviceKey(row.key) && kvValueOk(row.key, row.value);
 }
 
 /* ---------- parse ---------- */

@@ -81,11 +81,12 @@ players today's goal ring, the Daily, a code box for battles and their stats.
 | **Play offline** | `/legacy` (Computer and Over the board are also cards on Play) | The offline play of the very first Lichess phone app, rebuilt. **Computer**: levels 1 to 8 in nine variants, as White, Black or a random side, with take back; the game is kept if you leave. Stockfish plays them all; in Trap Door it plays the first six moves and then Knightfall's own engine takes over, because Stockfish does not know the rule. **Over the board** (`/legacy/otb`; `/otb` still works): two players on one phone or tablet in ten variants (Standard, Crazyhouse with drops, Chess960, King of the Hill, Three-check, Antichess, Atomic, Horde, Racing Kings, Trap Door, where the outer ring of the board and every piece on it drop away after Black's 12th move) with no clock or one of seven kinds: sudden death, increment (presets from 1 + 0 bullet to 30 + 0, or your own), increment with a handicap, simple delay, Bronstein delay, hourglass and stage. Players can be named. The board turns to the player to move, or stays put for face-to-face play with the far player's pieces and clock turned to face them, or stays put while every piece turns round after each move to face the player whose move it is. Take back, pause, draw and resign; the screen stays on while you play. A finished standard game opens in Game Review |
 | **Coach** | `/coach` | A 12-week plan: a short list of tasks for each day (Woodpecker, Rush, blunder check, study, Daily games, weekend rapid games and reviews), a bullet limit of 10 a week, a blitz stop rule after two losses in a row, a task list that adapts to you (a focus theme from your mistakes, Woodpecker catch-up advice, a higher blunder check target after many blunders), a Week page with a review of each plan week (the same weeks as the Today page) and advice for the next one, a rating chart against your targets, a helper for Daily games with no board or engine, a **Patterns** page (name the tactic or checkmate in a position, and see the mistakes your reviewed games repeat), and a library of videos, books and tools that you can filter by topic. Everything stays in this browser |
 | **Stats** | `/stats` | Rating chart, theme strengths, activity heatmap and achievements |
-| **Settings** | `/settings` | Board theme, coordinates, sound and volume, vibration on right and wrong moves (Android), a daily puzzle goal shown on Home, animation speed, auto-next, and **Backup**: save all progress to a file and restore it here or on another device, or **move it to another device** with a one-time 12-character code (Send on the old device, Receive on the new one, also inside an iPhone home-screen app; the new device keeps its own friend code). Replacing progress first saves a backup of this device unless it has no progress yet, a reminder appears after 14 days without a backup, and the app asks the browser to keep its storage. **Report a problem** puts the app version, device, browser and connection state in a note the player sends through their own share sheet or clipboard; the app sends nothing itself |
+| **Settings** | `/settings` | Board theme, coordinates, sound and volume, vibration on right and wrong moves (Android), a daily puzzle goal shown on Home, animation speed, auto-next, and **Backup**: save all progress to a file and restore it here or on another device, or **move it to another device** with a one-time 12-character code (Send on the old device, Receive on the new one, also inside an iPhone home-screen app; the new device keeps its own friend code), or **keep devices in sync**: **Turn on sync** makes a 16-character code, **I have a sync code** on another device combines both sets of progress, and from then on each picks up the other's changes when it is opened or left (never in the middle of a puzzle or game), or with **Sync now**. Anyone with the code can see and change that progress; without a device or the code the online copy cannot be opened. Turn it off on one device or delete the online copy at any time; restoring a backup turns sync off on that device. Replacing progress first saves a backup of this device unless it has no progress yet, a reminder appears after 14 days without a backup, and the app asks the browser to keep its storage. **Report a problem** puts the app version, device, browser and connection state in a note the player sends through their own share sheet or clipboard; the app sends nothing itself |
 
 </details>
 
-All progress is stored locally in your browser (IndexedDB). There are no accounts, so keep a backup file
+All progress is stored locally in your browser (IndexedDB). There are no accounts (sync is off until you turn it
+on, and needs only its code), so keep a backup file
 (Settings, then Backup). Restoring replaces everything on that device; the file never contains your friend code or its
 secret token.
 
@@ -125,6 +126,13 @@ install prompt, over-the-board games and a game against the computer in a varian
 defaults: `vercel.json` runs `scripts/build-vercel.mjs`, which writes the Vite build and a small function
 for `/api/*` (the chess.com lookup) in Vercel's Build Output format. Every mode except live Battle works
 on Vercel as is.
+
+**Sync store (optional).** Keep devices in sync needs a Redis database with an Upstash REST API, connected to the
+Vercel project: the function reads `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` and
+`UPSTASH_REDIS_REST_TOKEN`). Without them the sync buttons are hidden. The database may be shared with another
+project: every key starts with `knightfall:sync:`, no other key is touched, and Knightfall stops well inside the free
+plan (100 MB stored, 200,000 commands and 4 GB of traffic a month). Copies not used for 180 days are dropped. The
+battle server keeps no synced progress; in development (`npm run dev`) it is held in memory.
 
 **Battle server (optional).** Vercel functions can't hold WebSocket connections, so live Battle needs
 `apps/server` on a Node host. `render.yaml` sets it up on Render's free plan (New → Blueprint → this repo);
@@ -179,6 +187,11 @@ Knightfall talks only to public endpoints and never sends credentials:
 - Moving progress to another device uploads it to Knightfall's battle server, compressed and encrypted on the sending
   device with a key made from the transfer code. The server stores it under a hash of the code (it never gets the code
   itself), keeps it in memory for at most 15 minutes and deletes it as soon as the new device has restored it.
+- With sync turned on (Settings), the site's own `/api/sync` stores one copy of your progress, encrypted on your
+  device with a key made from the sync code. The server gets an id derived from the code, never the code, and cannot
+  read the copy. It is checked when the app is opened (or comes back after half an hour), sent after changes when you
+  leave the app or open Home (at most every 15 minutes), whenever it is checked, and on **Sync now**. To limit abuse the server counts uploads
+  per network address, stored only as a salted hash that expires. Opening Settings asks the site whether it offers sync.
 - While the app is open it keeps a connection to Knightfall's battle server (for friend challenges and Puzzle Battle).
   The connection shares your display name and battle rating with that server, plus a random friend code and token. In a friend battle your friend code is shared with your opponent so they can re-challenge you.
 

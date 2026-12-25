@@ -4,6 +4,7 @@ import { forgetTransfer, receiveProgress, sendProgress } from '../../shared/back
 import { formatTransferCode } from '../../shared/backup/transferLogic.ts';
 import { MAX_BACKUP_BYTES, parseBackup, type BackupSummary, type CleanBackup } from '../../shared/backup/backupLogic.ts';
 import { useBackupReminder } from '../../shared/backup/useBackupReminder.ts';
+import { SyncSection } from './SyncSection.tsx';
 import { db } from '../../shared/db.ts';
 import { toast } from '../../shared/toast.tsx';
 import { Button, Modal, Panel } from '../../shared/ui.tsx';
@@ -50,8 +51,10 @@ export function BackupPanel() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('restored') !== '1') return;
-    toast({ title: 'Progress restored', icon: 'check', tone: 'good' });
+    const syncOff = params.get('syncoff') === '1';
+    toast({ title: 'Progress restored', ...(syncOff ? { body: 'Sync was turned off on this device.' } : {}), icon: 'check', tone: 'good' });
     params.delete('restored');
+    params.delete('syncoff');
     const qs = params.toString();
     window.history.replaceState(window.history.state, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
   }, []);
@@ -155,8 +158,9 @@ export function BackupPanel() {
       setBusy(false);
       return;
     }
+    let wasSynced: boolean;
     try {
-      await restoreBackup(pending.backup);
+      wasSynced = await restoreBackup(pending.backup);
     } catch {
       setRestoreError('Restore failed. Nothing was changed.');
       setBusy(false);
@@ -164,7 +168,7 @@ export function BackupPanel() {
     }
     if (pending.transferId) await forgetTransfer(pending.transferId);
     // A full page load: settings, sound and the battle connection hold in-memory copies of the old data.
-    window.location.assign('/settings?restored=1');
+    window.location.assign(`/settings?restored=1${wasSynced ? '&syncoff=1' : ''}`);
   };
 
   const saveFirst = async () => {
@@ -192,7 +196,7 @@ export function BackupPanel() {
             {reminder} Press Save backup to keep a copy.
           </p>
         )}
-        <p className="text-sm text-ink-400">Your progress is stored only in this browser. Save a backup file to keep it safe.</p>
+        <p className="text-sm text-ink-400">Your progress is stored in this browser. Save a backup file to keep it safe.</p>
         <div className="flex flex-wrap gap-3">
           <Button variant="primary" disabled={busy} onClick={() => void save()}>
             Save backup
@@ -214,6 +218,8 @@ export function BackupPanel() {
             {error}
           </p>
         )}
+
+        <SyncSection />
 
         <div className="space-y-3 border-t border-ink-700/60 pt-4">
           <h3 className="font-bold">Move to another device</h3>

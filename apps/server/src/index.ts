@@ -6,6 +6,7 @@ import { isClientMessage } from './clientTypes.ts';
 import { guard } from './guard.ts';
 import { createHttpHandler } from './http.ts';
 import { BattleHub, Session } from './hub.ts';
+import { MemorySyncStore } from './sync.ts';
 import { TransferStore } from './transfer.ts';
 import { MessageRateLimiter } from './rateLimit.ts';
 
@@ -14,6 +15,7 @@ import { MessageRateLimiter } from './rateLimit.ts';
  *   - WebSocket /ws      Puzzle Battle (matchmaking + authoritative rooms)
  *   - HTTP GET /api/...  small JSON API (chess.com game lookup for Game Review)
  *   - HTTP /api/transfer progress moving to another device (encrypted, in memory, 15 minutes, read once)
+ *   - HTTP /api/sync     synced progress, in development only (the deployed site keeps it in Redis, see vercelApi.ts)
  */
 
 const PORT = Number(process.env.KF_SERVER_PORT ?? (process.env.NODE_ENV === 'production' ? process.env.PORT : undefined) ?? 8787);
@@ -27,7 +29,12 @@ const hub = new BattleHub((line) => console.log(`[battle] ${line}`));
 hub.startTicking();
 
 const server = createServer(
-  createHttpHandler({ chesscom: createChesscomLookup({ fetch: (url, init) => fetch(url, init) }), transfers: new TransferStore() }),
+  createHttpHandler({
+    chesscom: createChesscomLookup({ fetch: (url, init) => fetch(url, init) }),
+    transfers: new TransferStore(),
+    // A copy that vanishes on every restart is not sync, so the deployed battle server offers none.
+    sync: process.env.NODE_ENV === 'production' ? undefined : new MemorySyncStore(),
+  }),
 );
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4 * 1024 });
 const alive = new WeakMap<WebSocket, boolean>();

@@ -38,6 +38,8 @@ test('club race: lobby, same puzzles, live ranking, a late joiner, results and a
   await cai.page.getByRole('button', { name: 'Play', exact: true }).click();
   // An unknown code is tried as a friend's code, which opens the Battle page: type the room code there.
   await expect(cai.page).toHaveURL(/\/battle/);
+  // Home's own box is still there until the Battle page has loaded, and what is typed into it is lost.
+  await expect(cai.page.getByRole('button', { name: 'Create room' })).toBeVisible();
   await expect(cai.page.getByText('No club room or player has that code.')).toBeVisible();
   await cai.page.getByLabel('Enter a code').fill(code);
   await cai.page.getByRole('button', { name: 'Play', exact: true }).click();

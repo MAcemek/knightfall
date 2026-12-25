@@ -161,7 +161,7 @@ export function PlanForm({ initial, submitLabel, onSubmit, note }: {
         </Disclosure>
       </div>
 
-      <p className="text-sm text-ink-400">{note ?? 'Starting turns on "Review it yourself first" for slow games. Everything stays in this browser.'}</p>
+      <p className="text-sm text-ink-400">{note ?? 'Starting turns on "Review it yourself first" for slow games. Your plan is saved in this browser.'}</p>
       {error && (
         <p className="text-sm font-semibold text-bad-400" role="alert">
           {error}

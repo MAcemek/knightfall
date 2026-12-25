@@ -72,7 +72,7 @@ export function SettingsPage({ plan }: { plan: CoachPlan }) {
           key={fresh ? 'fresh' : `edit-${plan.startDate}-${plan.username}`}
           initial={fresh ? blankForm(plan.username, today) : formFromPlan(plan)}
           submitLabel={fresh ? 'Start the plan' : 'Save changes'}
-          note="Everything stays in this browser."
+          note="Your plan is saved in this browser."
           onSubmit={async (p) => {
             setSaved(false);
             const failed = await save(p);

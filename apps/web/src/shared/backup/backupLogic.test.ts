@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { REPORT_VERSION } from '@knightfall/core';
 import { db } from '../db.ts';
 import { BACKUP_FORMAT, sanitizeNameForFile, BACKUP_TABLES, BACKUP_VERSION, DEVICE_KEYS, backupFileName, buildBackup, parseBackup, type TableName, isFreshDevice } from './backupLogic.ts';
+import { emptyTables } from '../sync/mergeLogic.ts';
 
 const DB_VERSION = 6;
 
@@ -415,5 +416,14 @@ describe('isFreshDevice', () => {
     expect(isFreshDevice({ ...empty, rushRuns: 1 }, [])).toBe(false);
     expect(isFreshDevice(empty, ['coachPlan'])).toBe(false);
     expect(isFreshDevice(empty, ['puzzleRating'])).toBe(false);
+  });
+});
+
+describe('the theme guides a player has read', () => {
+  it('survive a backup and restore', () => {
+    const file = buildBackup({ ...emptyTables(), kv: [{ key: 'themeGuidesRead', value: ['fork', 'pin'] }] }, 6, '2026-01-01T00:00:00.000Z');
+    const r = parseBackup(JSON.stringify(file), 6);
+    expect(r.ok && r.backup.tables.kv).toEqual([{ key: 'themeGuidesRead', value: ['fork', 'pin'] }]);
+    expect(r.ok && r.summary.skipped).toBe(0);
   });
 });

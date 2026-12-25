@@ -1,11 +1,11 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import type { Glicko } from '@knightfall/core';
 import { defaults, getKV, KEYS } from '../../shared/db.ts';
 import { themedPuzzleNear } from '../../shared/puzzleSource.ts';
 import { themeLabel } from '../../shared/themes.ts';
-import { EmptyState, Icons, Pill } from '../../shared/ui.tsx';
-import { DIFFICULTIES, parseDifficulty, parseThemeParam, trainTargetRating } from './trainLogic.ts';
+import { Button, EmptyState, Icons, Pill } from '../../shared/ui.tsx';
+import { allSeen, DIFFICULTIES, parseDifficulty, parseThemeParam, trainTargetRating } from './trainLogic.ts';
 import { recordTheme } from './recordTheme.ts';
 import { SessionGuide } from './SessionGuide.tsx';
 import { TrainSession, type TrainSource } from './TrainSession.tsx';
@@ -17,12 +17,20 @@ export function ThemeTrainer() {
   const themes = useMemo(() => parseThemeParam(keys), [keys]);
   const difficulty = parseDifficulty(params.get('d'));
   const seen = useRef(new Set<string>());
+  /** Set when every puzzle of the chosen themes has come up in this session. */
+  const [exhausted, setExhausted] = useState(false);
+  /** "Start again" remounts the session, which holds its own finished state. */
+  const [round, setRound] = useState(0);
 
   const source = useMemo<TrainSource>(
     () => ({
       next: async () => {
         const rating = (await getKV<Glicko>(KEYS.puzzleRating, defaults.puzzleRating)).rating;
         const p = await themedPuzzleNear(trainTargetRating(rating, difficulty), themes, seen.current);
+        if (allSeen(p, seen.current)) {
+          setExhausted(true);
+          return null;
+        }
         if (p) seen.current.add(p.id);
         return p;
       },
@@ -35,6 +43,7 @@ export function ThemeTrainer() {
 
   return (
     <TrainSession
+      key={round}
       title="Theme training"
       subtitle="Unrated · puzzles near your level"
       icon={Icons.target('h-6 w-6')}
@@ -51,17 +60,38 @@ export function ThemeTrainer() {
       }
       source={source}
       finished={
-        <EmptyState
-          icon={Icons.target('h-6 w-6')}
-          title="No puzzles for this theme"
-          action={
-            <Link to="/train" className="font-bold text-ember-400">
-              Pick another theme
-            </Link>
-          }
-        >
-          The bundled puzzle set has nothing for this combination.
-        </EmptyState>
+        exhausted ? (
+          <EmptyState
+            icon={Icons.target('h-6 w-6')}
+            title="You have done all of them"
+            action={
+              <Button
+                variant="primary"
+                onClick={() => {
+                  seen.current.clear();
+                  setExhausted(false);
+                  setRound((n) => n + 1);
+                }}
+              >
+                Start again
+              </Button>
+            }
+          >
+            Every puzzle here has come up in this session.
+          </EmptyState>
+        ) : (
+          <EmptyState
+            icon={Icons.target('h-6 w-6')}
+            title="No puzzles for this theme"
+            action={
+              <Link to="/train" className="font-bold text-ember-400">
+                Pick another theme
+              </Link>
+            }
+          >
+            The bundled puzzle set has nothing for this combination.
+          </EmptyState>
+        )
       }
     />
   );

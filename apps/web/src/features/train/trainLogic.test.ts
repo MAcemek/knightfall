@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewItem } from '../../shared/db.ts';
-import { difficultyOffset, EMPTY_TALLY, MAX_THEMES, parseDifficulty, parseThemeParam, reviewOutcomeLine, tally, tallyAccuracy, themeParam, toggleTheme, trainTargetRating, trainGroups } from './trainLogic.ts';
+import { difficultyOffset, EMPTY_TALLY, MAX_THEMES, parseDifficulty, parseThemeParam, reviewOutcomeLine, tally, tallyAccuracy, themeParam, toggleTheme, trainTargetRating, trainGroups, allSeen } from './trainLogic.ts';
 
 describe('parseThemeParam / themeParam', () => {
   it('keeps valid themes, drops junk and duplicates', () => {
@@ -60,6 +60,15 @@ describe('reviewOutcomeLine', () => {
     expect(reviewOutcomeLine({ item: null, graduated: false }, true, 0)).toBeNull();
     expect(reviewOutcomeLine({ item, graduated: false }, true, 1_000_000)).toMatch(/^Next review in /);
     expect(reviewOutcomeLine({ item, graduated: false }, false, 1_000_000)).toMatch(/^Back in /);
+  });
+});
+
+describe('allSeen', () => {
+  it('is true only when a puzzle comes round again', () => {
+    const seen = new Set(['a']);
+    expect(allSeen({ id: 'a' }, seen)).toBe(true);
+    expect(allSeen({ id: 'b' }, seen)).toBe(false);
+    expect(allSeen(null, seen)).toBe(false);
   });
 });
 

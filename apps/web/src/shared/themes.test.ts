@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { bucketSearchOrder, isTrainableTheme, matchesThemes, sortThemes, THEME_GROUPS, themeLabel, TRAINABLE_THEMES } from './themes.ts';
+import { bucketSearchOrder, isTrainableTheme, matchesThemes, sortThemes, THEME_GROUPS, themeLabel, themeLabelInSentence, TRAINABLE_THEMES } from './themes.ts';
 
 describe('themeLabel', () => {
   it('humanises camelCase tags', () => {
     expect(themeLabel('advancedPawn')).toBe('Advanced pawn');
     expect(themeLabel('mateIn2')).toBe('Mate in 2');
     expect(themeLabel('fork')).toBe('Fork');
+  });
+});
+
+describe('named mates', () => {
+  it('have their proper names', () => {
+    const group = THEME_GROUPS.find((g) => g.id === 'namedMates')!;
+    expect(group.themes.map(themeLabel)).toEqual([
+      'Smothered mate', "Anastasia's mate", 'Arabian mate', 'Opera mate', 'Epaulette mate', "Pillsbury's mate", 'Hook mate', "Boden's mate", 'Dovetail mate',
+    ]);
+  });
+  it('keep the capital of a proper name inside a sentence', () => {
+    expect(['fork', 'mateIn2', 'smotheredMate'].map(themeLabelInSentence)).toEqual(['fork', 'mate in 2', 'smothered mate']);
+    expect(['anastasiaMate', 'arabianMate', 'operaMate', 'pillsburysMate', 'bodenMate'].map(themeLabelInSentence)).toEqual([
+      "Anastasia's mate", 'Arabian mate', 'Opera mate', "Pillsbury's mate", "Boden's mate",
+    ]);
   });
 });
 

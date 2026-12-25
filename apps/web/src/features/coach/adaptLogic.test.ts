@@ -37,6 +37,12 @@ describe('pickFocus', () => {
   });
 });
 
+describe('pickFocus with a named mate', () => {
+  it('keeps the capital of a proper name', () => {
+    expect(pickFocus(rows('bodenMate', 3, 4), [], 0)?.reason).toBe("You solve 43% of Boden's mate puzzles");
+  });
+});
+
 describe('countFocusAttempts', () => {
   it('counts only theme-trainer attempts of that theme', () => {
     const list = [

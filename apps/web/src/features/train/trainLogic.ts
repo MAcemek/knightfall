@@ -65,3 +65,8 @@ export type TrainGroup = 'mistakes' | 'learn' | 'club';
 export function trainGroups(todo: number): TrainGroup[] {
   return todo > 0 ? ['club', 'mistakes', 'learn'] : ['mistakes', 'learn', 'club'];
 }
+
+/** themedPuzzleNear only hands out a seen puzzle again when every match has been seen. */
+export function allSeen(puzzle: { id: string } | null, seen: ReadonlySet<string>): boolean {
+  return puzzle !== null && seen.has(puzzle.id);
+}

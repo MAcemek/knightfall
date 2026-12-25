@@ -384,9 +384,9 @@ function kvValueOk(key: string, v: unknown): boolean {
       return isBool(v);
     case 'puzzleDifficulty':
       return isStr(v);
-    case 'themeGuidesRead':
     case 'openingLessons':
       return isObj(v) && isObj(v.done) && Object.values(v.done).every(isStrArr);
+    case 'themeGuidesRead':
     case 'woodNext':
     case 'coachLibrary':
       return isStrArr(v);

@@ -325,6 +325,14 @@ describe('parseBackup', () => {
     expect(r.summary.puzzleRating).toBeNull();
   });
 
+  it('keeps the list of theme guides already read', () => {
+    const good = { key: 'themeGuidesRead', value: ['fork', 'pin'] };
+    const kept = parse(wrap({ kv: [good], daily: rows().daily }));
+    if (!kept.ok) throw new Error('backup rejected');
+    expect(kept.backup.tables.kv).toEqual([good]);
+    expect(kept.summary.skipped).toBe(0);
+  });
+
   it('keeps lesson progress and drops a damaged one', () => {
     const good = { key: 'openingLessons', value: { voice: false, done: { 'italian-game': ['watch'] } } };
     const kept = parse(wrap({ kv: [good], daily: rows().daily }));

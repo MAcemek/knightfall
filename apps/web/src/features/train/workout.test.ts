@@ -37,6 +37,13 @@ describe('stepText', () => {
   });
 });
 
+describe('stepText with a named mate', () => {
+  it('keeps the capital of a proper name', () => {
+    const [step] = chooseSteps({ ...NEW, weak: { theme: 'anastasiaMate', percent: 41 } });
+    expect(stepText(step).reason).toBe("You solve 41% of Anastasia's mate puzzles. Do 5 of them.");
+  });
+});
+
 describe('isStepDone', () => {
   const step = (f: Partial<WorkoutFacts>) => chooseSteps({ ...NEW, ...f })[0];
   it('reads today from stored activity', () => {

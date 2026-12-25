@@ -1,6 +1,6 @@
 /** Today's workout: three short steps picked from what the player has really done. No React, no storage. */
 
-import { themeLabel } from '../../shared/themes.ts';
+import { themeLabel, themeLabelInSentence } from '../../shared/themes.ts';
 import type { ThemeMastery } from './themeMastery.ts';
 
 export const STEP_KINDS = ['missed', 'lines', 'theme', 'endgame', 'lesson', 'vision', 'blunder'] as const;
@@ -113,7 +113,7 @@ export function stepText(s: Step): StepText {
     case 'lines':
       return { title: 'Refresh your openings', reason: `${count(s.goal, 'opening line')} to go over before you forget.`, button: 'Practise', to: '/train/openings' };
     case 'theme':
-      return { title: `Work on: ${themeLabel(s.target)}`, reason: `You solve ${s.base}% of ${themeLabel(s.target).toLowerCase()} puzzles. Do ${s.goal} of them.`, button: 'Train', to: `/train/theme/${s.target}` };
+      return { title: `Work on: ${themeLabel(s.target)}`, reason: `You solve ${s.base}% of ${themeLabelInSentence(s.target)} puzzles. Do ${s.goal} of them.`, button: 'Train', to: `/train/theme/${s.target}` };
     case 'endgame':
       return { title: s.name || 'Next endgame', reason: 'Your next endgame to learn.', button: 'Play it', to: `/train/endgames/${s.target}` };
     case 'lesson':

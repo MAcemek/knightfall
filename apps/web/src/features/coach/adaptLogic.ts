@@ -1,4 +1,4 @@
-import { isTrainableTheme, themeLabel } from '../../shared/themes.ts';
+import { isTrainableTheme, themeLabel, themeLabelInSentence } from '../../shared/themes.ts';
 import { motifSummary, MIN_INSIGHT_GAMES } from '../analysis/insights/insightsLogic.ts';
 import { weakThemes } from '../train/weakLogic.ts';
 import type { Pace } from '../woodpecker/woodLogic.ts';
@@ -48,7 +48,7 @@ export function pickFocus(rows: readonly ThemeRow[], motifs: readonly MotifCount
   const weak = weakThemes(rows)[0];
   if (weak) {
     const pct = Math.round((weak.solved / weak.attempts) * 100);
-    return { theme: weak.theme, source: 'weak', reason: `You solve ${pct}% of ${themeLabel(weak.theme).toLowerCase()} puzzles` };
+    return { theme: weak.theme, source: 'weak', reason: `You solve ${pct}% of ${themeLabelInSentence(weak.theme)} puzzles` };
   }
   return null;
 }

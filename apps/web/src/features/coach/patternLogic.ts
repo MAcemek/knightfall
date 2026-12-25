@@ -27,7 +27,7 @@ export interface Pattern {
 
 const p = (label: string, name: string, what: string, clue: string): Pattern => ({ label, name, what, clue });
 
-/** A tactic takes its text from the theme guide. */
+/** A tactic or named mate takes its label from the theme and its text from the theme guide. */
 const tactic = (id: string, name: string, label = themeLabel(id)): Pattern => p(label, name, THEME_GUIDES[id].what, THEME_GUIDES[id].tips[0]);
 
 export const PATTERNS: Readonly<Record<string, Pattern>> = {
@@ -46,33 +46,15 @@ export const PATTERNS: Readonly<Record<string, Pattern>> = {
   backRankMate: p('Back rank mate', 'a back rank mate',
     "A rook or queen mates on the last rank, and the king's own pawns block the way out.",
     'Look for a king with pawns in front of it that have not moved.'),
-  smotheredMate: p('Smothered mate', 'a smothered mate',
-    'A knight mates a king that is boxed in by its own pieces.',
-    'Look for a king whose own pieces fill the squares around it, and a knight that can reach it.'),
-  anastasiaMate: p("Anastasia's mate", "Anastasia's mate",
-    'A knight takes away the escape squares, and a rook or queen mates along the edge file.',
-    'Look for a king on the edge file with its own pawn beside it, and a knight that can cover its other squares, often from e7.'),
-  arabianMate: p('Arabian mate', 'an Arabian mate',
-    'A rook mates right next to the cornered king, protected by a knight that also covers the escape square.',
-    'Look for a king in the corner and a knight two diagonal squares away from that corner.'),
-  operaMate: p('Opera mate', 'the Opera mate',
-    'A rook mates right next to the king, often on the back rank, protected by a bishop.',
-    'Look for your bishop guarding a square next to the king where your rook can land with check.'),
-  epauletteMate: p('Epaulette mate', 'an epaulette mate',
-    "The king's own pieces, often rooks at its sides like shoulder pads, block its way out, and a queen or rook mates.",
-    'Look for a king with its own pieces right beside it, often rooks, that leave it little room.'),
-  pillsburysMate: p("Pillsbury's mate", "Pillsbury's mate",
-    'A rook mates, often along the back rank, while a bishop covers the squares the king would run to.',
-    'Look for your bishop already covering a square the king needs, and a rook that can give check.'),
-  hookMate: p('Hook mate', 'a hook mate',
-    'A rook mates next to the king, protected by a knight that a pawn protects.',
-    'Look for a rook, a knight and a pawn that can support each other in a chain next to the king.'),
-  bodenMate: p("Boden's mate", "Boden's mate",
-    'Two bishops on crossing diagonals mate a king that is blocked by its own pieces.',
-    'Look for a king hemmed in by its own pieces and two of your bishops that can reach crossing diagonals.'),
-  dovetailMate: p('Dovetail mate', 'a dovetail mate',
-    'A queen mates diagonally next to the king, and its two free squares are blocked by its own pieces.',
-    'Look for a king with two of its own pieces on one side, and a protected square diagonally next to it on the other side for your queen.'),
+  smotheredMate: tactic('smotheredMate', 'a smothered mate'),
+  anastasiaMate: tactic('anastasiaMate', "Anastasia's mate"),
+  arabianMate: tactic('arabianMate', 'an Arabian mate'),
+  operaMate: tactic('operaMate', 'the Opera mate'),
+  epauletteMate: tactic('epauletteMate', 'an epaulette mate'),
+  pillsburysMate: tactic('pillsburysMate', "Pillsbury's mate"),
+  hookMate: tactic('hookMate', 'a hook mate'),
+  bodenMate: tactic('bodenMate', "Boden's mate"),
+  dovetailMate: tactic('dovetailMate', 'a dovetail mate'),
 };
 
 /** "Right. It is a fork." */

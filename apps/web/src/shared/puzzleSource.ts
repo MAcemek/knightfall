@@ -155,10 +155,14 @@ export async function findPuzzle(id: string, rating: number): Promise<Puzzle | n
   return null;
 }
 
+/** How many matches themedPuzzleNear collects before picking one. */
+const MIN_CHOICES = 8;
+
 /**
  * Theme training: a random puzzle that has ANY of `themes`, as close to `rating` as the puzzle set allows.
- * Buckets are searched outward from the target (nearest first) and the first bucket with a match wins,
- * so rare themes still return something. `exclude` avoids repeats; when every match is excluded the
+ * Buckets are searched outward from the target (nearest first) until there are MIN_CHOICES matches to draw from.
+ * A common theme has that many in the first bucket; a rare one draws from several, so it does not keep
+ * opening on the same puzzle. `exclude` avoids repeats; when every match is excluded the
  * repeats are allowed again. Null only if no puzzle in the whole set has the theme.
  *
  * Deliberately separate from sequencePuzzle()/puzzleNear(): Battle and Rush sequences must stay untouched.
@@ -168,24 +172,27 @@ export async function themedPuzzleNear(
   themes: readonly string[],
   exclude: ReadonlySet<string> = new Set(),
   rand: () => number = Math.random,
+  load: (bucket: number) => Promise<Puzzle[]> = loadBucket,
 ): Promise<Puzzle | null> {
   const target = Math.round(rating + (rand() * 2 - 1) * 120);
   const order = bucketSearchOrder(bucketFor(target), MIN_BUCKET, MAX_BUCKET, BUCKET_SIZE);
+  const fresh: Puzzle[] = [];
   let fallback: Puzzle[] | null = null;
   for (const bucket of order) {
     let list: Puzzle[];
     try {
-      list = await loadBucket(bucket);
+      list = await load(bucket);
     } catch {
       continue;
     }
     const matches = list.filter((p) => matchesThemes(p.themes, themes));
     if (!matches.length) continue;
-    const fresh = matches.filter((p) => !exclude.has(p.id));
-    if (fresh.length) return fresh[Math.floor(rand() * fresh.length)];
+    fresh.push(...matches.filter((p) => !exclude.has(p.id)));
     fallback ??= matches;
+    if (fresh.length >= MIN_CHOICES) break;
   }
-  return fallback ? fallback[Math.floor(rand() * fallback.length)] : null;
+  const from = fresh.length ? fresh : fallback;
+  return from ? from[Math.floor(rand() * from.length)] : null;
 }
 
 export function loadDailyPool(): Promise<Puzzle[]> {

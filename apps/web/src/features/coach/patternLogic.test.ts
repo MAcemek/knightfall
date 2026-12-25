@@ -2,7 +2,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { rowToPuzzle, type PuzzleRow } from '@knightfall/core';
 import { describe, expect, it } from 'vitest';
+import { themeLabel } from '../../shared/themes.ts';
 import type { MotifRow } from '../analysis/insights/insightsLogic.ts';
+import { THEME_GUIDES } from '../train/themeGuides.ts';
 import {
   confusable, gamePatterns, level, nextPattern, options, PATTERN_SETS, PATTERNS, puzzleRatingFor, recordPattern, resultLine, sanitizePatternStats, usable,
   type PatternSet, type PatternStats,
@@ -26,6 +28,11 @@ describe('the pattern sets', () => {
       const x = PATTERNS[id];
       for (const s of [x.label, x.name, x.what, x.clue]) expect(s.length).toBeGreaterThan(0);
       expect(`${x.label} ${x.what} ${x.clue}`).not.toMatch(/[\u2014!]/);
+    }
+  });
+  it('takes a named mate from the theme label and guide', () => {
+    for (const id of PATTERN_SETS.mates.filter((x) => x !== 'backRankMate')) {
+      expect(PATTERNS[id]).toMatchObject({ label: themeLabel(id), what: THEME_GUIDES[id].what, clue: THEME_GUIDES[id].tips[0] });
     }
   });
   it('writes the result line', () => {
